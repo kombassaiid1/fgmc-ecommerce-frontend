@@ -26,6 +26,9 @@
 }
 
 .products-settings-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-left: auto;
 }
 
@@ -93,7 +96,7 @@
 }
 
 /*
- * Centred columns: Prix (HT), Prix (TTC), Quantité, Statut and Actions. Heading,
+ * Centred columns: Position, Prix (HT), Prix (TTC), Quantité, Statut and Actions. Heading,
  * filter and values share the column's centre line. The two columns that hold a
  * Min/Max pair are wide enough for it.
  */
@@ -101,9 +104,27 @@
   text-align: center;
 }
 
-.products-datatable table :is(th, td):nth-child(6),
-.products-datatable table :is(th, td):nth-child(8) {
+.products-datatable table :is(th, td):nth-child(7),
+.products-datatable table :is(th, td):nth-child(9) {
   min-width: 180px;
+}
+
+/* The position field: a short number box centred in its column. */
+.products-position {
+  width: 56px;
+  margin: 0 auto;
+}
+
+.products-position input {
+  text-align: center;
+  padding-inline: 4px;
+  -moz-appearance: textfield;
+}
+
+.products-position input::-webkit-outer-spin-button,
+.products-position input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 /* Status toggle: Polaris draws button icons grey, so colour them here. */

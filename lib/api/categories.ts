@@ -13,6 +13,8 @@ export type Category = {
   description: string | null;
   image: string | null;
   parentCategoryId: string | null;
+  /** Rank among its siblings in PrestaShop (0 = first); null until synchronised. */
+  position?: number | null;
   parentCategory?: CategorySummary | null;
   _count?: {
     products?: number;

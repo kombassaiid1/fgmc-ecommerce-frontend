@@ -3,12 +3,14 @@
 import { useRef, useState } from "react";
 import { Banner, BlockStack, Button, Checkbox, InlineStack, Text, TextField } from "@shopify/polaris";
 import { FileText, Trash2 } from "lucide-react";
-import { uploadMedia } from "@/lib/api/media";
+import { uploadMedia, type MediaOwner } from "@/lib/api/media";
 import type { ProductAttachment } from "@/lib/api/products";
 
 type Props = {
   value: ProductAttachment[];
   onChange: (next: ProductAttachment[]) => void;
+  /** Documents are filed in this item's Documents folder. */
+  owner?: MediaOwner;
 };
 
 function formatSize(bytes?: number) {
@@ -18,7 +20,7 @@ function formatSize(bytes?: number) {
     : `${Math.max(1, Math.round(bytes / 1024))} Ko`;
 }
 
-export function AttachmentsEditor({ value, onChange }: Props) {
+export function AttachmentsEditor({ value, onChange, owner }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +41,7 @@ export function AttachmentsEditor({ value, onChange }: Props) {
         continue;
       }
       try {
-        const media = await uploadMedia({ file }, { fileSize: file.size });
+        const media = await uploadMedia({ file, owner }, { fileSize: file.size });
         added.push({
           name: file.name.replace(/\.pdf$/i, ""),
           url: media.url,

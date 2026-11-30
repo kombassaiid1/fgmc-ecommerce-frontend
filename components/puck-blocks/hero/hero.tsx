@@ -582,56 +582,58 @@ export function CategoryPanel({
               <div
                 className={cn(
                   "invisible absolute top-0 z-50 rounded-[6px] border border-[#d5deee] border-t-[3px] border-t-[var(--panel)] bg-white opacity-0 shadow-xl transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100",
-                  category.menuImage ? "w-[min(720px,calc(100vw-2rem))]" : "w-64",
+                  category.menuImage ? "w-[min(760px,calc(100vw-2rem))]" : "w-72",
                   submenuSide === "right" ? "left-full" : "right-full",
                 )}
               >
-                <div className={cn("flex max-h-[420px]", category.menuImage && "gap-5 p-4")}>
-                  <ul
-                    aria-label={`${category.title} sous-catégories`}
-                    className={cn(
-                      "min-w-0 overflow-y-auto",
-                      // With a picture, sub-categories flow into two columns beside it.
-                      category.menuImage ? "flex-1 sm:columns-2 sm:gap-6" : "w-full py-2",
-                    )}
-                  >
-                    <li className={cn("break-inside-avoid", category.menuImage ? "pb-2" : "px-4 py-2.5")}>
+                <div className={cn("flex max-h-[440px]", category.menuImage ? "gap-6 p-5" : "p-1")}>
+                  <div className={cn("flex min-w-0 flex-1 flex-col", !category.menuImage && "w-full")}>
+                    {/* Header: the category itself, with one clear way to open it. */}
+                    <div className={cn("flex items-center justify-between gap-4 border-b border-dashed border-[#b4c2dc] pb-3", !category.menuImage && "px-3 pt-3")}>
+                      <span className="text-lg font-semibold leading-tight text-[#0f1f45]">{category.title}</span>
                       <Link
                         href={`/${category.slug}`}
                         onClick={onLinkClick}
-                        className="flex items-baseline justify-between gap-3 text-base font-semibold text-[#0f1f45] hover:underline focus-visible:outline-none focus-visible:underline"
+                        className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[var(--panel)] px-3 py-1 text-sm font-semibold text-[var(--panel)] transition-colors hover:bg-[var(--panel)] hover:text-white focus-visible:bg-[var(--panel)] focus-visible:text-white focus-visible:outline-none"
                       >
-                        {category.title}
-                        <span className="text-sm font-medium text-[#5b6b8a]">Tout voir</span>
+                        Tout voir
+                        <ChevronRight className="size-3.5" aria-hidden="true" />
                       </Link>
-                    </li>
-                    {category.children.map((child) => (
-                      <li key={child.id} className="break-inside-avoid">
-                        <Link
-                          href={`/${child.slug}`}
-                          onClick={onLinkClick}
-                          className={cn(
-                            "block text-[15px] text-[#0f1f45] transition-colors hover:bg-[#f2f5fa] focus-visible:bg-[#f2f5fa] focus-visible:outline-none",
-                            category.menuImage ? "rounded px-2 py-1.5" : "px-4 py-2",
-                          )}
-                        >
-                          {child.title}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
+                    </div>
+                    {/* Sub-categories: two even columns, scrolling vertically only. */}
+                    <ul
+                      aria-label={`${category.title} sous-catégories`}
+                      className={cn(
+                        "mt-2 grid min-h-0 flex-1 content-start gap-x-4 overflow-y-auto overflow-x-hidden overscroll-contain pr-1",
+                        category.menuImage ? "sm:grid-cols-2" : "px-2 pb-2",
+                      )}
+                    >
+                      {category.children.map((child) => (
+                        <li key={child.id} className="min-w-0">
+                          <Link
+                            href={`/${child.slug}`}
+                            onClick={onLinkClick}
+                            className="group/sub relative flex min-h-10 items-center justify-between gap-2 rounded-md px-3 py-2 text-[15px] leading-snug text-[#0f1f45] transition-colors before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:origin-center before:scale-y-0 before:rounded-full before:bg-[var(--panel)] before:transition-transform hover:bg-[#f2f5fa] hover:before:scale-y-100 focus-visible:bg-[#f2f5fa] focus-visible:outline-none focus-visible:before:scale-y-100 motion-reduce:transition-none motion-reduce:before:transition-none"
+                          >
+                            <span className="min-w-0">{child.title}</span>
+                            <ChevronRight className="size-3.5 shrink-0 -translate-x-1 text-[var(--panel)] opacity-0 transition-all group-hover/sub:translate-x-0 group-hover/sub:opacity-100 group-focus-visible/sub:translate-x-0 group-focus-visible/sub:opacity-100 motion-reduce:transition-none" aria-hidden="true" />
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                   {category.menuImage ? (
                     <Link
                       href={`/${category.slug}`}
                       onClick={onLinkClick}
                       tabIndex={-1}
                       aria-hidden="true"
-                      className="hidden w-[260px] shrink-0 items-center justify-center sm:flex"
+                      className="relative hidden w-[260px] shrink-0 self-stretch overflow-hidden rounded-lg bg-[#f2f5fa] sm:block"
                     >
                       <img
                         src={getImageUrl(category.menuImage)}
                         alt=""
-                        className="max-h-[388px] w-full rounded-md object-contain"
+                        className="absolute inset-0 h-full w-full object-cover"
                       />
                     </Link>
                   ) : null}

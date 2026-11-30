@@ -49,6 +49,7 @@ import { TabBar } from "../../tab-bar";
 import { shippingAdmin, type ProductShippingInput } from "@/lib/api/shipping-admin";
 import { EMPTY_PRODUCT_SHIPPING, ProductShippingTab } from "./product-shipping-tab";
 import { SeoTab } from "./seo-tab";
+import { ensureOwnerFolder, type MediaOwner } from "@/lib/api/media";
 import { createProduct, getProductForAdmin, updateProduct, type ProductAttachment, type SpecificPriceRule } from "@/lib/api/products";
 
 type ProductFormState = {
@@ -151,6 +152,8 @@ function buildCategoryChildrenMap(items: Category[]) {
 export default function AdminProductsPage() {
   const searchParams = useSearchParams();
   const productId = searchParams.get("id");
+  // Files uploaded before the product exists go to a temporary folder, taken over by the product when it is saved.
+  const [draftOwnerId, setDraftOwnerId] = useState(() => `draft-${globalThis.crypto.randomUUID()}`);
   const categoryIdParam = searchParams.get("categoryId");
   const [formState, setFormState] = useState<ProductFormState>(EMPTY_FORM);
   const [slugWasEdited, setSlugWasEdited] = useState(false);
@@ -175,6 +178,11 @@ export default function AdminProductsPage() {
   const [selectedTermIdsByAttribute, setSelectedTermIdsByAttribute] = useState<
     Record<string, string[]>
   >({});
+  const mediaOwner: MediaOwner = {
+    ownerType: "product",
+    ownerId: productId ?? draftOwnerId,
+    ownerName: formState.title.trim() || "Nouveau produit",
+  };
   const [categorySearch, setCategorySearch] = useState("");
   const [expandedCategoryIds, setExpandedCategoryIds] = useState<Set<string>>(
     new Set(),
@@ -1034,12 +1042,22 @@ export default function AdminProductsPage() {
     try {
       if (productId) {
         await updateProduct(productId, payload);
+        // Keep the media folder named after the product (nothing is created for a product with no files).
+        await ensureOwnerFolder(mediaOwner, { createIfMissing: false }).catch(() => undefined);
         const shippingSaved = await saveShipping(productId);
         setSuccess(shippingSaved ? "Produit mis a jour avec succes." : "Produit mis a jour, mais la livraison n'a pas pu etre enregistree.");
         return;
       }
 
       const created = (await createProduct(payload)) as { id?: string } | undefined;
+      if (created?.id) {
+        // The folder made for the files added before saving now belongs to the product.
+        await ensureOwnerFolder(
+          { ownerType: "product", ownerId: created.id, ownerName: payload.title, fromOwnerId: draftOwnerId },
+          { createIfMissing: false },
+        ).catch(() => undefined);
+        setDraftOwnerId(`draft-${globalThis.crypto.randomUUID()}`);
+      }
       const shippingSaved = created?.id ? await saveShipping(created.id) : true;
       setSuccess(shippingSaved ? "Produit cree avec succes." : "Produit cree, mais la livraison n'a pas pu etre enregistree : ouvrez-le pour la renseigner.");
       setShipping(EMPTY_PRODUCT_SHIPPING);
@@ -2095,7 +2113,7 @@ export default function AdminProductsPage() {
               <Text as="p" variant="bodySm" tone="subdued">
                 Ajoutez des fichiers PDF (fiche technique, notice…) téléchargeables depuis la fiche produit.
               </Text>
-              <AttachmentsEditor value={attachments} onChange={setAttachments} />
+              <AttachmentsEditor value={attachments} onChange={setAttachments} owner={mediaOwner} />
             </BlockStack>
           ) : null}
 
@@ -2491,6 +2509,7 @@ export default function AdminProductsPage() {
       <MediaPickerDialog
         open={isMediaPickerOpen}
         multiple
+        owner={mediaOwner}
         selectedUrls={images}
         onClose={() => setIsMediaPickerOpen(false)}
         onSelect={(item) => {

@@ -1,10 +1,13 @@
-import { apiRequest } from "./http-client";
+import { relayedPath } from "@/lib/admin-relay";
+import { ApiError, apiRequest } from "./http-client";
 
 /** `url` is absent on the storefront for restricted (isPublic === false) files. */
 export type ProductAttachment = { name: string; url?: string; size?: number; isPublic?: boolean };
 
 export type ProductListItem = {
   id: string;
+  /** Rank in the shop's product list (0 = first); null when not set. */
+  position?: number | null;
   title: string;
   slug: string;
   images: string[];
@@ -33,6 +36,8 @@ export type ProductListItem = {
   } | null;
   categories?: Array<{
     categoryId?: string;
+    /** Rank of the product inside this category (0 = first); null when not set. */
+    position?: number | null;
     category?: {
       id: string;
       title: string;
@@ -124,6 +129,7 @@ export type ProductVariantPayload = {
 };
 
 export type CreateProductPayload = {
+  position?: number | null;
   title: string;
   slug: string;
   description: string;
@@ -169,6 +175,43 @@ export async function createProduct(payload: CreateProductPayload) {
   });
 }
 
+export type CategoryOrderItem = {
+  id: string;
+  title: string;
+  reference: string;
+  image: string | null;
+  price: string;
+  status: "DRAFT" | "PUBLIC";
+  /** Rank in the category (0 = first); null when never ranked. */
+  position: number | null;
+};
+
+/** Every product of a category in shop order. */
+export async function getCategoryOrder(categoryId: string) {
+  return apiRequest<{ category: { id: string; title: string }; items: CategoryOrderItem[] }>({
+    path: `/products/category-order?categoryId=${encodeURIComponent(categoryId)}`,
+    method: "GET",
+  });
+}
+
+/** Saves the order of a category: the listed products get positions 0, 1, 2... in that order. */
+export async function saveCategoryOrder(categoryId: string, productIds: string[]) {
+  return apiRequest<{ categoryId: string; saved: number }>({
+    path: "/products/category-order",
+    method: "PUT",
+    body: JSON.stringify({ categoryId, productIds }),
+  });
+}
+
+/** Sets the rank of a product inside one category (null clears it). */
+export async function setProductCategoryPosition(id: string, categoryId: string, position: number | null) {
+  return apiRequest({
+    path: `/products/${id}/category-position`,
+    method: "PATCH",
+    body: JSON.stringify({ categoryId, position }),
+  });
+}
+
 export async function updateProduct(id: string, payload: Partial<CreateProductPayload>) {
   return apiRequest({
     path: `/products/${id}`,
@@ -191,6 +234,8 @@ export async function getProducts(params?: {
   categoryId?: string;
   includeDescendants?: boolean;
   status?: "DRAFT" | "PUBLIC";
+  /** "position" = ordered by product position, unpositioned last. */
+  sort?: "position";
 }): Promise<PaginatedProductsResponse> {
   const query = new URLSearchParams();
   if (params?.page) {
@@ -208,6 +253,9 @@ export async function getProducts(params?: {
   if (params?.includeDescendants) {
     query.set("includeDescendants", "true");
   }
+  if (params?.sort) {
+    query.set("sort", params.sort);
+  }
   if (params?.status) {
     query.set("status", params.status);
   }
@@ -217,6 +265,29 @@ export async function getProducts(params?: {
     path: `/products${qs ? `?${qs}` : ""}`,
     method: "GET",
   });
+}
+
+/**
+ * Mondial Tissus product sheet (.xlsx): the listed products, or every product matching the
+ * filters when no id is given. Not through apiRequest, which only reads JSON.
+ */
+export async function exportMondialTissus(request: {
+  ids?: string[];
+  search?: string;
+  categoryId?: string;
+  status?: "DRAFT" | "PUBLIC";
+}): Promise<Blob> {
+  const response = await fetch(relayedPath("POST", "/products/export/mondialtissus")!, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as { message?: string } | null;
+    throw new ApiError(payload?.message ?? "L'export a échoué.", response.status);
+  }
+  return response.blob();
 }
 
 export async function getProductById(id: string): Promise<ProductDetails> {

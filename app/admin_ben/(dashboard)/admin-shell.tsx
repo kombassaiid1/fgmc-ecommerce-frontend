@@ -90,6 +90,7 @@ const NAV_ITEMS = [
     permission: "products.view",
     subNavigationItems: [
       { label: "Categories", url: "/admin_ben/products/categories" },
+      { label: "Classer les produits", url: "/admin_ben/products/classer" },
       { label: "Attributs", url: "/admin_ben/products/attributs" },
       { label: "Marques", url: "/admin_ben/products/marques" },
     ],

@@ -16,6 +16,7 @@ type Config = { configured: boolean; shopUrl: string; apiKeySet: boolean };
 type RemoteProduct = { id: string; title: string; reference: string; priceHT: string; quantity: string; manufacturerId: string; categoryId: string; taxRulesGroupId: string };
 type Preview = { id: string; title: string; shortDescription: string; description: string; reference: string; priceHT: string; slug: string; brand: string; categories: string[]; taxRulesGroupId: string; images: number; features: number; combinations: number; quantity: string; active: boolean };
 type RemoteTax = { id: string; name: string; rate: number; active: boolean; imported: boolean };
+type RemoteCategory = { id: string; name: string; parentName: string; depth: number; position: number | null; active: boolean; imported: boolean; storePosition: number | null };
 type RemoteBrand = { id: string; name: string; active: boolean; imported: boolean };
 type ImportCandidate = { id: string; title: string; reference: string; priceHT: string; quantity: string; active: boolean; duplicate: boolean; duplicateTitle: string | null };
 const emptyConfig: Config = { configured: false, shopUrl: '', apiKeySet: false };
@@ -38,6 +39,8 @@ function PolarisActionButton({
     </Button>
   );
 }
+
+const PRODUCT_IMPORT_CONCURRENCY = 3;
 
 export default function PrestashopConfigForm() {
   const { showToast, hideToast } = useFrame();
@@ -66,6 +69,13 @@ export default function PrestashopConfigForm() {
   const [searching, setSearching] = useState(false);
   const [loadingTaxes, setLoadingTaxes] = useState(false);
   const [importingTaxes, setImportingTaxes] = useState(false);
+  const [categories, setCategories] = useState<RemoteCategory[]>([]);
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
+  const [loadingCategories, setLoadingCategories] = useState(false);
+  const [importingCategories, setImportingCategories] = useState(false);
+  const [syncingProductPositions, setSyncingProductPositions] = useState(false);
+  const [productPositionProgress, setProductPositionProgress] = useState({ done: 0, total: 0 });
+  const [categoryProgress, setCategoryProgress] = useState({ done: 0, total: 0 });
   const [loadingBrands, setLoadingBrands] = useState(false);
   const [importingBrands, setImportingBrands] = useState(false);
   const [scanningCatalog, setScanningCatalog] = useState(false);
@@ -167,6 +177,67 @@ export default function PrestashopConfigForm() {
     finally { setImportingTaxes(false); }
   }
 
+  async function syncProductPositions() {
+    setSyncingProductPositions(true); setError(''); setMessage('');
+    setProductPositionProgress({ done: 0, total: 0 });
+    let offset = 0;
+    let updated = 0;
+    try {
+      for (;;) {
+        const response = await fetch('/frontend-api/admin/prestashop-integration/products/sync-positions', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ offset, limit: 100 }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Synchronisation des positions impossible.');
+        offset += data.processed;
+        updated += data.updated;
+        setProductPositionProgress({ done: offset, total: data.total });
+        if (!data.hasMore || data.processed === 0) break;
+      }
+      setMessage(`Positions synchronisées : ${updated} produit(s) mis à jour sur ${offset}.`);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Synchronisation des positions impossible.'); }
+    finally { setSyncingProductPositions(false); }
+  }
+
+  async function loadCategories() {
+    setLoadingCategories(true); setError(''); setMessage('');
+    try {
+      const response = await fetch('/frontend-api/admin/prestashop-integration/categories', { cache: 'no-store' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Chargement des catégories impossible.');
+      const rows: RemoteCategory[] = data;
+      setCategories(rows);
+      setSelectedCategoryIds(rows.map((category) => category.id));
+      if (!rows.length) setMessage('Aucune catégorie trouvée dans PrestaShop.');
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Chargement des catégories impossible.'); }
+    finally { setLoadingCategories(false); }
+  }
+
+  async function importSelectedCategories() {
+    const ids = [...selectedCategoryIds];
+    const chunkSize = 25;
+    const totals = { created: 0, updated: 0, failed: 0, errors: [] as { name: string; message: string }[] };
+    setImportingCategories(true); setError(''); setMessage('');
+    setCategoryProgress({ done: 0, total: ids.length });
+    try {
+      for (let start = 0; start < ids.length; start += chunkSize) {
+        const chunk = ids.slice(start, start + chunkSize);
+        const response = await fetch('/frontend-api/admin/prestashop-integration/categories', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ categoryIds: chunk }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Import des catégories impossible.');
+        totals.created += data.created; totals.updated += data.updated; totals.failed += data.failed; totals.errors.push(...data.errors);
+        setCategoryProgress({ done: Math.min(start + chunk.length, ids.length), total: ids.length });
+      }
+      setMessage(`Catégories importées : ${totals.created} créée(s), ${totals.updated} mise(s) à jour${totals.failed ? `, ${totals.failed} en erreur (${totals.errors.slice(0, 20).map((item) => `${item.name} : ${item.message}`).join(' ; ')})` : ''}.`);
+      await loadCategories();
+    } catch (cause) {
+      setError(`${cause instanceof Error ? cause.message : 'Import des catégories impossible.'} (${totals.created + totals.updated} catégorie(s) importée(s) avant l'arrêt)`);
+    }
+    finally { setImportingCategories(false); }
+  }
+
   async function loadBrands() {
     setLoadingBrands(true); setError(''); setMessage('');
     try {
@@ -242,9 +313,13 @@ export default function PrestashopConfigForm() {
     const results = { ...catalogImportResults };
     let imported = 0;
     let failed = 0;
-    try {
-      for (let index = 0; index < ids.length; index++) {
-        const id = ids[index];
+    let finished = 0;
+    let nextIndex = 0;
+    // Three products at a time: each one waits mostly on PrestaShop, so they overlap well. The server creates the
+    // shared brands, categories and attributes one product at a time, so parallel imports cannot duplicate them.
+    const worker = async () => {
+      while (nextIndex < ids.length) {
+        const id = ids[nextIndex++];
         try {
           const response = await fetch(`/frontend-api/admin/prestashop-integration/products/${encodeURIComponent(id)}/import`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }),
@@ -257,11 +332,15 @@ export default function PrestashopConfigForm() {
           results[id] = cause instanceof Error ? `Échec : ${cause.message}` : 'Échec de l’import';
           failed++;
         }
-        if (index % 5 === 4 || index === ids.length - 1) {
+        finished++;
+        if (finished % 3 === 0 || finished === ids.length) {
           setCatalogImportResults({ ...results });
-          setCatalogImportProgress({ done: index + 1, total: ids.length });
+          setCatalogImportProgress({ done: finished, total: ids.length });
         }
       }
+    };
+    try {
+      await Promise.all(Array.from({ length: Math.min(PRODUCT_IMPORT_CONCURRENCY, ids.length) }, worker));
       setMessage(`Import terminé : ${imported} produit(s) ${status === 'PUBLIC' ? 'publié(s)' : 'en brouillon'}, ${failed} échec(s).`);
     } finally { setImportingCatalog(false); }
   }
@@ -344,6 +423,60 @@ export default function PrestashopConfigForm() {
             </table>
           </div>
         </>}
+      </Card>
+
+      <Card>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="text-base font-semibold text-[#24364b]">Catégories PrestaShop</h2>
+            <p className="mt-1 max-w-3xl text-sm text-[#667085]">Chargez la liste des catégories et sous-catégories de PrestaShop, vérifiez-la, puis importez la sélection : les nouvelles sont créées, les existantes mettent à jour leur URL, leur parent et leur position.</p>
+          </div>
+          <PolarisActionButton type="button" onClick={loadCategories} disabled={!config.configured || loadingCategories || importingCategories} className="rounded-lg border border-[#cbd5df] px-4 py-2.5 text-sm font-semibold text-[#344054] disabled:opacity-50">
+            {loadingCategories ? 'Chargement…' : categories.length ? 'Actualiser les catégories' : 'Charger les catégories'}
+          </PolarisActionButton>
+        </div>
+        {categories.length > 0 && <>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-[#667085]">{categories.length} catégorie(s) dans PrestaShop · {categories.filter((category) => !category.imported).length} nouvelle(s)</p>
+            <div className="flex flex-wrap gap-2">
+              <PolarisActionButton type="button" onClick={() => setSelectedCategoryIds(categories.map((category) => category.id))} disabled={importingCategories} className="rounded-md border border-[#cbd5df] px-3 py-2 text-xs font-semibold text-[#344054] disabled:opacity-50">Tout sélectionner</PolarisActionButton>
+              <PolarisActionButton type="button" onClick={() => setSelectedCategoryIds(categories.filter((category) => !category.imported).map((category) => category.id))} disabled={importingCategories} className="rounded-md border border-[#cbd5df] px-3 py-2 text-xs font-semibold text-[#344054] disabled:opacity-50">Seulement les nouvelles</PolarisActionButton>
+              <PolarisActionButton type="button" onClick={() => setSelectedCategoryIds([])} disabled={importingCategories} className="rounded-md border border-[#cbd5df] px-3 py-2 text-xs font-semibold text-[#344054] disabled:opacity-50">Tout désélectionner</PolarisActionButton>
+              <PolarisActionButton type="button" onClick={importSelectedCategories} disabled={!selectedCategoryIds.length || importingCategories || loadingCategories} className="rounded-md bg-[#1457a6] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                {importingCategories ? `Import… ${categoryProgress.done}/${categoryProgress.total}` : `Importer ${selectedCategoryIds.length} sélectionnée(s)`}
+              </PolarisActionButton>
+            </div>
+          </div>
+          {importingCategories && <div className="mt-3" role="progressbar" aria-valuemin={0} aria-valuemax={categoryProgress.total} aria-valuenow={categoryProgress.done} aria-label="Progression de l'import des catégories">
+            <div className="mb-1 flex justify-between text-xs text-[#667085]"><span>Import en cours…</span><span>{categoryProgress.done} / {categoryProgress.total} ({categoryProgress.total ? Math.round(categoryProgress.done / categoryProgress.total * 100) : 0} %)</span></div>
+            <div className="h-2 overflow-hidden rounded-full bg-[#e8edf3]"><div className="h-full rounded-full bg-[#1457a6] transition-all" style={{ width: `${categoryProgress.total ? Math.round(categoryProgress.done / categoryProgress.total * 100) : 0}%` }} /></div>
+          </div>}
+          <div className="mt-3 max-h-96 overflow-auto rounded-lg border border-[#dce4ea]">
+            <table className="w-full border-collapse text-left text-sm">
+              <thead className="sticky top-0 bg-white text-xs uppercase text-[#667085]"><tr className="border-b border-[#dce4ea]"><th className="w-12 py-3 pl-2">Choix</th><th className="py-3">Catégorie</th><th className="py-3">Parent</th><th className="py-3">Position PrestaShop</th><th className="py-3 text-right">État</th></tr></thead>
+              <tbody>{categories.map((category) => <tr key={category.id} className="border-b border-[#edf0f3]">
+                <td className="py-3 pl-2"><input type="checkbox" aria-label={`Sélectionner ${category.name}`} checked={selectedCategoryIds.includes(category.id)} disabled={importingCategories} onChange={(event) => setSelectedCategoryIds((current) => event.target.checked ? [...current, category.id] : current.filter((id) => id !== category.id))} /></td>
+                <td className="py-3 font-medium text-[#24364b]" style={{ paddingInlineStart: `${category.depth * 20}px` }}>{category.depth > 0 ? '↳ ' : ''}{category.name}<span className="ml-2 text-xs text-[#98a2b3]">ID {category.id}</span></td>
+                <td className="py-3 text-[#667085]">{category.parentName || '—'}</td>
+                <td className="py-3">{category.position ?? '—'}{category.imported && category.storePosition !== category.position ? <span className="ml-2 text-xs text-[#98a2b3]">(boutique : {category.storePosition ?? '—'})</span> : null}</td>
+                <td className="py-3 text-right">{category.imported ? <Badge tone="success">Déjà dans la boutique</Badge> : category.active ? <Badge tone="info">Nouvelle</Badge> : <Badge tone="warning">Inactive</Badge>}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+        </>}
+      </Card>
+
+      <Card>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="text-base font-semibold text-[#24364b]">Positions des produits</h2>
+            <p className="mt-1 max-w-3xl text-sm text-[#667085]">Copie l'ordre des produits dans chaque catégorie PrestaShop (module « Classer les produits ») vers les produits déjà importés. Nécessite le module FGMC pour PrestaShop en version 1.2.0 ou plus.</p>
+          </div>
+          <PolarisActionButton type="button" onClick={syncProductPositions} disabled={!config.configured || syncingProductPositions} className="rounded-lg border border-[#cbd5df] px-4 py-2.5 text-sm font-semibold text-[#344054] disabled:opacity-50">
+            {syncingProductPositions ? `Synchronisation… ${productPositionProgress.done}/${productPositionProgress.total}` : 'Synchroniser les positions'}
+          </PolarisActionButton>
+        </div>
+        {syncingProductPositions && productPositionProgress.total > 0 && <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#e8edf3]" role="progressbar" aria-valuemin={0} aria-valuemax={productPositionProgress.total} aria-valuenow={productPositionProgress.done} aria-label="Progression de la synchronisation des positions"><div className="h-full rounded-full bg-[#1457a6] transition-all" style={{ width: `${Math.round(productPositionProgress.done / productPositionProgress.total * 100)}%` }} /></div>}
       </Card>
 
       <Card>

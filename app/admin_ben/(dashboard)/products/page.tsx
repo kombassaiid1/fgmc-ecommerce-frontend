@@ -27,6 +27,7 @@ import {
   DeleteIcon,
   DuplicateIcon,
   EditIcon,
+  ExportIcon,
   ImageIcon,
   MenuHorizontalIcon,
   RefreshIcon,
@@ -38,8 +39,10 @@ import { getCategories, type Category } from "@/lib/api/categories";
 import {
   createProduct,
   deleteProduct,
+  exportMondialTissus,
   getProducts,
   getProductById,
+  setProductCategoryPosition,
   getProductForAdmin,
   updateProduct,
   type ProductListItem,
@@ -94,7 +97,7 @@ function matchesRange(value: number, min: string, max: string) {
   return (!min || value >= Number(min)) && (!max || value <= Number(max));
 }
 
-// Same ten columns as before. Polaris can only align a column left or right, so the
+// Same columns as before, plus the product position. Polaris can only align a column left or right, so the
 // five columns from "Prix (HT)" on are centred in products-table.css instead
 // (heading, filter, values), as in the reference layout.
 const COLUMN_TYPES: Array<"text" | "numeric"> = [
@@ -103,6 +106,7 @@ const COLUMN_TYPES: Array<"text" | "numeric"> = [
   "text", // name
   "text", // reference
   "text", // category
+  "text", // position
   "text", // price excl. tax
   "text", // price incl. tax
   "text", // quantity
@@ -116,6 +120,7 @@ const HEADINGS = [
   "Nom",
   "Référence",
   "Catégorie",
+  "Position",
   "Prix (HT)",
   "Prix (TTC)",
   "Quantité",
@@ -239,6 +244,7 @@ function AdminProductsList({
   const [notice, setNotice] = useState<string | null>(null);
   const [productsToDelete, setProductsToDelete] = useState<ProductListItem[]>([]);
   const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [page, setPage] = useState(initial.page);
   const [filters, setFilters] = useState<Filters>(initial.filters);
   const [categorySearch, setCategorySearch] = useState(initial.categorySearch);
@@ -252,6 +258,10 @@ function AdminProductsList({
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [statusBusyId, setStatusBusyId] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [sortByPosition, setSortByPosition] = useState(false);
+  // What was typed in a position field and not saved yet, by product id.
+  const [positionDrafts, setPositionDrafts] = useState<Record<string, string>>({});
+  const [positionBusyId, setPositionBusyId] = useState<string | null>(null);
   const mutationBusy = saving || bulkDeleting || actionBusyId !== null || statusBusyId !== null;
   const [meta, setMeta] = useState({
     total: 0,
@@ -281,6 +291,7 @@ function AdminProductsList({
           search: filters.name.trim() || undefined,
           categoryId: filters.category || undefined,
           status: filters.status || undefined,
+          sort: sortByPosition ? "position" : undefined,
         });
         if (!active) return;
         setItems(response.data);
@@ -302,7 +313,7 @@ function AdminProductsList({
       active = false;
       clearTimeout(timeout);
     };
-  }, [page, filters.name, filters.category, filters.status, refreshKey]);
+  }, [page, filters.name, filters.category, filters.status, sortByPosition, refreshKey]);
 
   // Keep the URL in step with the filters. replaceState (not router.replace) updates
   // the address without a server round trip or a new history entry, and Next.js
@@ -387,6 +398,40 @@ function AdminProductsList({
     }
   };
 
+  // The selected products, or without a selection every product matching the filters.
+  const exportForMondialTissus = async () => {
+    setError(null);
+    setNotice(null);
+    // These filters only narrow the page on screen: the server cannot apply them to a full export.
+    const pageOnlyFilter = [filters.reference, categorySearch, filters.minPrice, filters.maxPrice, filters.minQuantity, filters.maxQuantity].some((value) => value.trim());
+    if (!selectedIds.length && pageOnlyFilter) {
+      setError("Les filtres référence, recherche de catégorie, prix et quantité ne s’appliquent qu’à la page affichée. Sélectionnez les produits à exporter, ou effacez ces filtres.");
+      return;
+    }
+    setExporting(true);
+    try {
+      const file = await exportMondialTissus(
+        selectedIds.length
+          ? { ids: selectedIds }
+          : {
+              search: filters.name.trim() || undefined,
+              categoryId: filters.category || undefined,
+              status: filters.status || undefined,
+            },
+      );
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `mondialtissus-products-fr_FR-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (exportError) {
+      setError(exportError instanceof Error ? exportError.message : "L'export a échoué.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const toggleProductStatus = async (product: ProductListItem) => {
     const status = product.status === "PUBLIC" ? "DRAFT" : "PUBLIC";
     setStatusBusyId(product.id);
@@ -399,6 +444,70 @@ function AdminProductsList({
       setError(statusError instanceof Error ? statusError.message : "La mise a jour du statut a echoue.");
     } finally {
       setStatusBusyId(null);
+    }
+  };
+
+  // With a category chosen, the position column is the rank inside that category; otherwise it is the rank in the main category.
+  const positionCategoryId = filters.category;
+  const positionCategoryTitle = positionCategoryId
+    ? categories.find((category) => category.id === positionCategoryId)?.title ?? ""
+    : "";
+  const positionKey = (productId: string) => `${positionCategoryId || "main"}:${productId}`;
+  const positionOf = (product: ProductListItem) =>
+    positionCategoryId
+      ? product.categories?.find((link) => (link.categoryId ?? link.category?.id) === positionCategoryId)?.position ?? null
+      : product.position ?? null;
+
+  const savePosition = async (product: ProductListItem) => {
+    const key = positionKey(product.id);
+    const draft = positionDrafts[key];
+    if (draft === undefined) return;
+    const clearDraft = () =>
+      setPositionDrafts((current) => {
+        const { [key]: _removed, ...rest } = current;
+        void _removed;
+        return rest;
+      });
+    const text = draft.trim();
+    if (text !== "" && !/^\d+$/.test(text)) {
+      setError("La position doit être un nombre entier positif (0 = premier).");
+      clearDraft();
+      return;
+    }
+    const position = text === "" ? null : Number(text);
+    if (position === positionOf(product)) {
+      clearDraft();
+      return;
+    }
+    setPositionBusyId(product.id);
+    setError(null);
+    try {
+      if (positionCategoryId) {
+        await setProductCategoryPosition(product.id, positionCategoryId, position);
+        setItems((current) =>
+          current.map((item) =>
+            item.id !== product.id
+              ? item
+              : {
+                  ...item,
+                  ...(item.mainCategoryId === positionCategoryId ? { position } : {}),
+                  categories: item.categories?.map((link) =>
+                    (link.categoryId ?? link.category?.id) === positionCategoryId ? { ...link, position } : link,
+                  ),
+                },
+          ),
+        );
+      } else {
+        await updateProduct(product.id, { position });
+        setItems((current) => current.map((item) => (item.id === product.id ? { ...item, position } : item)));
+      }
+      clearDraft();
+      if (sortByPosition) refreshProducts();
+    } catch (positionError) {
+      setError(positionError instanceof Error ? positionError.message : "La position n'a pas pu être enregistrée.");
+      clearDraft();
+    } finally {
+      setPositionBusyId(null);
     }
   };
 
@@ -604,6 +713,7 @@ function AdminProductsList({
         }}
       />
     </div>,
+    "",
     <div key="price" className="products-filter products-filter-range">
       <TextField
         label="Prix (HT) minimum"
@@ -663,6 +773,20 @@ function AdminProductsList({
     </Button>,
   ];
 
+  // The Position heading says which category the numbers are for.
+  const headings = HEADINGS.map((heading, index) =>
+    index === 5 ? (
+      <span key="position-heading" title={positionCategoryTitle ? `Position dans « ${positionCategoryTitle} »` : "Position dans la catégorie principale du produit"}>
+        Position
+        <span style={{ display: "block", maxWidth: 140, fontWeight: 400, fontSize: 12, opacity: 0.7, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {positionCategoryTitle || "catégorie principale"}
+        </span>
+      </span>
+    ) : (
+      heading
+    ),
+  );
+
   const rows = visibleItems.map((product) => {
     const productCategories = (product.categories ?? [])
       .map((item) => item.category?.title)
@@ -688,6 +812,27 @@ function AdminProductsList({
       product.reference || product.sku || "—",
       <div key="category" className="products-cell-text products-cell-category">
         {productCategories.join(", ") || "—"}
+      </div>,
+      <div
+        key="position"
+        className="products-position"
+        onKeyDown={(event) => {
+          if (event.key === "Enter") (event.target as HTMLInputElement).blur();
+        }}
+      >
+        <TextField
+          label={`Position de ${product.title}${positionCategoryTitle ? ` dans ${positionCategoryTitle}` : ""}`}
+          labelHidden
+          size="slim"
+          type="number"
+          min={0}
+          autoComplete="off"
+          placeholder="—"
+          value={positionDrafts[positionKey(product.id)] ?? (positionOf(product) === null ? "" : String(positionOf(product)))}
+          onChange={(value) => setPositionDrafts((current) => ({ ...current, [positionKey(product.id)]: value }))}
+          onBlur={() => void savePosition(product)}
+          disabled={mutationBusy || positionBusyId === product.id}
+        />
       </div>,
       money(Number(product.price) || 0),
       money(priceWithTax(product)),
@@ -803,6 +948,16 @@ function AdminProductsList({
           </div>
           <div className="products-settings-button">
             <Button
+              pressed={sortByPosition}
+              onClick={() => {
+                setPage(1);
+                setSortByPosition((value) => !value);
+              }}
+              disabled={loading}
+            >
+              Trier par position
+            </Button>
+            <Button
               variant="tertiary"
               icon={RefreshIcon}
               accessibilityLabel="Actualiser la liste"
@@ -831,6 +986,16 @@ function AdminProductsList({
             >
               Supprimer la sélection
             </Button>
+            <Button
+              icon={ExportIcon}
+              onClick={() => void exportForMondialTissus()}
+              disabled={loading || mutationBusy || meta.total === 0}
+              loading={exporting}
+            >
+              {selectedIds.length
+                ? `Exporter Mondial Tissus (${selectedIds.length})`
+                : "Exporter Mondial Tissus (tous)"}
+            </Button>
             <Button url="/admin_ben/products/add_product" variant="primary">Ajouter un produit</Button>
           </div>
         </div>
@@ -838,7 +1003,7 @@ function AdminProductsList({
         <div className="products-datatable">
           <DataTable
             columnContentTypes={COLUMN_TYPES}
-            headings={HEADINGS}
+            headings={headings}
             totals={filterRow}
             totalsName={{ singular: null, plural: null }}
             rows={rows}

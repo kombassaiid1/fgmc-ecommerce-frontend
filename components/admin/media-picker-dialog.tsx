@@ -16,7 +16,7 @@ import {
 } from "@shopify/polaris";
 import { FileIcon, PlayIcon, SearchIcon } from "@shopify/polaris-icons";
 
-import { listMedia, uploadMedia, type MediaItem } from "@/lib/api/media";
+import { listMedia, uploadMedia, type MediaItem, type MediaOwner } from "@/lib/api/media";
 export type { MediaItem };
 import styles from "./media-picker-dialog.module.css";
 
@@ -26,6 +26,8 @@ type MediaPickerDialogProps = {
   selectedUrls?: string[];
   multiple?: boolean;
   imagesOnly?: boolean;
+  /** Files uploaded from the dialog go to this item's folder (Images / Documents / Vidéos by type). */
+  owner?: MediaOwner;
   onClose: () => void;
   onSelect: (item: MediaItem) => void;
   onSelectMany?: (items: MediaItem[]) => void;
@@ -48,6 +50,7 @@ export function MediaPickerDialog({
   selectedUrls,
   multiple = false,
   imagesOnly = false,
+  owner,
   onClose,
   onSelect,
   onSelectMany,
@@ -134,7 +137,7 @@ export function MediaPickerDialog({
     let latestUploaded: MediaItem | null = null;
 
     const results = await Promise.allSettled(
-      acceptedFiles.map((file) => uploadMedia({ file }))
+      acceptedFiles.map((file) => uploadMedia({ file, owner }))
     );
     const fulfilled = results.filter(
       (r): r is PromiseFulfilledResult<MediaItem> => r.status === "fulfilled"

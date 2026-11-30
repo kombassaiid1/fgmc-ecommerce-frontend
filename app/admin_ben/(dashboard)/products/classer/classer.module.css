@@ -1,0 +1,112 @@
+.tableWrap {
+  overflow-x: auto;
+  border: 1px solid #e3e3e3;
+  border-radius: 10px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 10px 12px;
+  text-align: left;
+  font-weight: 600;
+  background: #f6f6f7;
+  border-bottom: 1px solid #e3e3e3;
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid #eef0f2;
+  vertical-align: middle;
+}
+
+.row {
+  background: #ffffff;
+  transition: background-color 120ms ease;
+}
+
+.row:hover {
+  background: #f7f9fc;
+}
+
+.dragging {
+  opacity: 0.45;
+}
+
+/* Where the dragged product will land: a line above or below the row under the pointer. */
+.dropBefore td {
+  box-shadow: inset 0 3px 0 0 #2456b1;
+}
+
+.dropAfter td {
+  box-shadow: inset 0 -3px 0 0 #2456b1;
+}
+
+.handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 36px;
+  color: #6d7175;
+  cursor: grab;
+  border-radius: 6px;
+}
+
+.handle:active {
+  cursor: grabbing;
+}
+
+.handle:hover {
+  background: #eef0f2;
+}
+
+.position {
+  width: 64px;
+}
+
+.position input {
+  text-align: center;
+  padding-inline: 4px;
+  -moz-appearance: textfield;
+}
+
+.position input::-webkit-outer-spin-button,
+.position input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.thumb {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: #f1f1f1;
+  display: block;
+}
+
+.title {
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.moved td:first-child {
+  box-shadow: inset 3px 0 0 0 #f5a524;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row {
+    transition: none;
+  }
+}

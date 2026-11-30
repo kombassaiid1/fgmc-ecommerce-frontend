@@ -17,6 +17,34 @@ export type MediaItem = {
   description?: string | null;
   fileType?: string;
   fileSize?: number;
+  folderId?: string | null;
+};
+
+export type MediaFolder = {
+  id: string;
+  name: string;
+  parentId: string | null;
+  ownerType: string | null;
+  ownerId: string | null;
+  /** "container" | "image" | "file" | "video" for the automatic folders, null for the others. */
+  kind: string | null;
+  mediaCount: number;
+  folderCount: number;
+};
+
+export type MediaFolderListing = {
+  folders: MediaFolder[];
+  /** Folders leading to the one listed, from the top down. */
+  path: { id: string; name: string }[];
+};
+
+/** The item (product, brand...) whose folder an upload goes to; its Images / Documents / Vidéos sub-folder is picked by file type. */
+export type MediaOwner = {
+  ownerType: string;
+  ownerId: string;
+  ownerName: string;
+  /** Temporary id used while the item is unsaved; its folder is taken over by `ownerId`. */
+  fromOwnerId?: string;
 };
 
 export type MediaListResponse = {
@@ -35,6 +63,8 @@ type ListMediaParams = {
   page?: number;
   limit?: number;
   search?: string;
+  /** "root" = unfiled files; a folder id = that folder; absent = every file. */
+  folderId?: string;
 };
 
 type UploadMediaPayload = {
@@ -42,6 +72,8 @@ type UploadMediaPayload = {
   originalName?: string;
   altText?: string;
   description?: string;
+  folderId?: string;
+  owner?: MediaOwner;
 };
 
 type UploadProgress = {
@@ -83,9 +115,11 @@ function buildUploadCandidates(): Array<{
 async function mediaRequest<T>({
   pathSuffix,
   method,
+  body,
 }: {
   pathSuffix: string;
-  method: "GET" | "DELETE";
+  method: "GET" | "DELETE" | "POST" | "PATCH";
+  body?: unknown;
 }): Promise<T> {
   const candidates: MediaBasePath[] = [MEDIA_BASE_PATH];
   if (!candidates.includes("/media")) candidates.push("/media");
@@ -99,6 +133,7 @@ async function mediaRequest<T>({
       const result = await apiRequest<T>({
         path: `${candidate}${pathSuffix}`,
         method,
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       MEDIA_BASE_PATH = candidate;
       return result;
@@ -122,6 +157,7 @@ export async function listMedia(
   if (params.page) query.set("page", String(params.page));
   if (params.limit) query.set("limit", String(params.limit));
   if (params.search?.trim()) query.set("search", params.search.trim());
+  if (params.folderId) query.set("folderId", params.folderId);
   const qs = query.toString();
 
   return mediaRequest<MediaListResponse>({
@@ -139,6 +175,14 @@ export async function uploadMedia(
   if (payload.originalName?.trim()) form.append("originalName", payload.originalName.trim());
   if (payload.altText?.trim()) form.append("altText", payload.altText.trim());
   if (payload.description?.trim()) form.append("description", payload.description.trim());
+  if (payload.owner) {
+    form.append("ownerType", payload.owner.ownerType);
+    form.append("ownerId", payload.owner.ownerId);
+    form.append("ownerName", payload.owner.ownerName);
+    if (payload.owner.fromOwnerId) form.append("fromOwnerId", payload.owner.fromOwnerId);
+  } else if (payload.folderId) {
+    form.append("folderId", payload.folderId);
+  }
 
   if (typeof XMLHttpRequest === "undefined") {
     return apiRequest<MediaItem>({
@@ -232,5 +276,42 @@ export async function deleteMedia(path: string): Promise<void> {
   await mediaRequest<{ success: true }>({
     pathSuffix: `?${query.toString()}`,
     method: "DELETE",
+  });
+}
+
+export async function listMediaFolders(parentId?: string | null): Promise<MediaFolderListing> {
+  const qs = parentId ? `?parentId=${encodeURIComponent(parentId)}` : "";
+  return mediaRequest<MediaFolderListing>({ pathSuffix: `/folders${qs}`, method: "GET" });
+}
+
+export async function listAllMediaFolders(): Promise<{ id: string; label: string; kind: string | null }[]> {
+  return mediaRequest({ pathSuffix: "/folders/all", method: "GET" });
+}
+
+export async function createMediaFolder(name: string, parentId?: string | null): Promise<MediaFolder> {
+  return mediaRequest<MediaFolder>({ pathSuffix: "/folders", method: "POST", body: { name, parentId: parentId ?? null } });
+}
+
+export async function renameMediaFolder(id: string, name: string): Promise<MediaFolder> {
+  return mediaRequest<MediaFolder>({ pathSuffix: `/folders/${encodeURIComponent(id)}`, method: "PATCH", body: { name } });
+}
+
+export async function deleteMediaFolder(id: string): Promise<void> {
+  await mediaRequest<{ success: true }>({ pathSuffix: `/folders/${encodeURIComponent(id)}`, method: "DELETE" });
+}
+
+export async function moveMediaToFolder(mediaIds: string[], folderId: string | null): Promise<{ moved: number }> {
+  return mediaRequest<{ moved: number }>({ pathSuffix: "/move", method: "POST", body: { mediaIds, folderId } });
+}
+
+/** Creates (or renames, or takes over from a temporary id) the folder of a product, brand... and its sub-folders. */
+export async function ensureOwnerFolder(
+  owner: MediaOwner,
+  options?: { createIfMissing?: boolean },
+): Promise<{ folderId: string | null; name: string | null; subfolders: Record<string, string> }> {
+  return mediaRequest({
+    pathSuffix: "/folders/owner",
+    method: "POST",
+    body: { ownerType: owner.ownerType, ownerId: owner.ownerId, name: owner.ownerName, fromOwnerId: owner.fromOwnerId, createIfMissing: options?.createIfMissing },
   });
 }

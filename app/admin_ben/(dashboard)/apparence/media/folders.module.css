@@ -1,0 +1,59 @@
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.folderGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.folderCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #e3e3e3;
+  border-radius: 10px;
+  background: #ffffff;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.folderCard:hover,
+.folderCard:focus-within {
+  background: #f2f5fa;
+  border-color: #b4c2dc;
+}
+
+.folderOpen {
+  all: unset;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+  cursor: pointer;
+}
+
+.folderOpen:focus-visible {
+  outline: 2px solid #2456b1;
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.folderName {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folderCard {
+    transition: none;
+  }
+}

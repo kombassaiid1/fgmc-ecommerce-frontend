@@ -15,6 +15,7 @@ import {
   Modal,
   Pagination,
   ProgressBar,
+  Select,
   Spinner,
   Text,
   TextField,
@@ -22,7 +23,10 @@ import {
 } from "@shopify/polaris";
 import {
   DeleteIcon,
+  EditIcon,
   FileIcon,
+  FolderAddIcon,
+  FolderIcon,
   ImageIcon,
   PlayIcon,
   RefreshIcon,
@@ -31,14 +35,23 @@ import {
 } from "@shopify/polaris-icons";
 
 import {
+  createMediaFolder,
   deleteMedia,
+  deleteMediaFolder,
   getMediaUploadProgress,
+  listAllMediaFolders,
   listMedia,
+  listMediaFolders,
+  moveMediaToFolder,
+  renameMediaFolder,
   uploadMedia,
+  type MediaFolder,
+  type MediaFolderListing,
   type MediaItem,
   type MediaListResponse,
 } from "@/lib/api/media";
 import styles from "./media.module.css";
+import folderStyles from "./folders.module.css";
 
 type FileViewMode = "all" | "image" | "video" | "file";
 
@@ -86,6 +99,15 @@ export default function AdminMediaPage() {
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadStatusText, setUploadStatusText] = useState<string | null>(null);
+  const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
+  const [folderListing, setFolderListing] = useState<MediaFolderListing>({ folders: [], path: [] });
+  const [folderDialog, setFolderDialog] = useState<{ mode: "create" } | { mode: "rename"; folder: MediaFolder } | null>(null);
+  const [folderName, setFolderName] = useState("");
+  const [folderBusy, setFolderBusy] = useState(false);
+  const [folderToDelete, setFolderToDelete] = useState<MediaFolder | null>(null);
+  const [itemToMove, setItemToMove] = useState<MediaItem | null>(null);
+  const [moveOptions, setMoveOptions] = useState<{ label: string; value: string }[]>([]);
+  const [moveTarget, setMoveTarget] = useState("");
   const [itemToDelete, setItemToDelete] = useState<MediaItem | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,6 +132,17 @@ export default function AdminMediaPage() {
     return () => clearTimeout(timeout);
   }, [search]);
 
+  // Searching looks through every folder; otherwise the page shows the folder being browsed.
+  const searching = debouncedSearch.length > 0;
+
+  const loadFolders = async (folderId = currentFolderId) => {
+    try {
+      setFolderListing(await listMediaFolders(folderId));
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Impossible de charger les dossiers.");
+    }
+  };
+
   const loadMedia = async (targetPage = page) => {
     setLoading(true);
     setError(null);
@@ -118,6 +151,7 @@ export default function AdminMediaPage() {
         page: targetPage,
         limit: LIMIT,
         search: debouncedSearch,
+        folderId: searching ? undefined : currentFolderId ?? "root",
       });
       setResponse(data);
     } catch (loadError) {
@@ -134,7 +168,91 @@ export default function AdminMediaPage() {
   useEffect(() => {
     void loadMedia(page);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, debouncedSearch]);
+  }, [page, debouncedSearch, currentFolderId]);
+
+  useEffect(() => {
+    void loadFolders(currentFolderId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentFolderId]);
+
+  const openFolder = (folderId: string | null) => {
+    setPage(1);
+    setSearch("");
+    setDebouncedSearch("");
+    setCurrentFolderId(folderId);
+  };
+
+  const submitFolderDialog = async () => {
+    if (!folderDialog || !folderName.trim()) return;
+    setFolderBusy(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      if (folderDialog.mode === "create") {
+        await createMediaFolder(folderName.trim(), currentFolderId);
+        setSuccess(`Dossier « ${folderName.trim()} » cree.`);
+      } else {
+        await renameMediaFolder(folderDialog.folder.id, folderName.trim());
+        setSuccess("Dossier renomme.");
+      }
+      setFolderDialog(null);
+      await loadFolders();
+    } catch (folderError) {
+      setError(folderError instanceof Error ? folderError.message : "Operation impossible.");
+    } finally {
+      setFolderBusy(false);
+    }
+  };
+
+  const confirmDeleteFolder = async () => {
+    if (!folderToDelete) return;
+    setFolderBusy(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      await deleteMediaFolder(folderToDelete.id);
+      setSuccess("Dossier supprime.");
+      setFolderToDelete(null);
+      await loadFolders();
+    } catch (folderError) {
+      setError(folderError instanceof Error ? folderError.message : "Impossible de supprimer ce dossier.");
+      setFolderToDelete(null);
+    } finally {
+      setFolderBusy(false);
+    }
+  };
+
+  const startMove = async (item: MediaItem) => {
+    setItemToMove(item);
+    setMoveTarget(item.folderId ?? "");
+    try {
+      const all = await listAllMediaFolders();
+      setMoveOptions([
+        { label: "Non classes", value: "" },
+        ...all.map((folder) => ({ label: folder.label, value: folder.id })),
+      ]);
+    } catch (moveError) {
+      setError(moveError instanceof Error ? moveError.message : "Impossible de charger les dossiers.");
+      setItemToMove(null);
+    }
+  };
+
+  const confirmMove = async () => {
+    if (!itemToMove) return;
+    setFolderBusy(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      await moveMediaToFolder([itemToMove.id], moveTarget || null);
+      setSuccess("Fichier deplace.");
+      setItemToMove(null);
+      await Promise.all([loadMedia(page), loadFolders()]);
+    } catch (moveError) {
+      setError(moveError instanceof Error ? moveError.message : "Impossible de deplacer ce fichier.");
+    } finally {
+      setFolderBusy(false);
+    }
+  };
 
   const visibleItems = useMemo(() => {
     if (filterMode === "all") return response.data;
@@ -211,7 +329,7 @@ export default function AdminMediaPage() {
       const pollTask = pollBackendProgress();
 
       try {
-        await uploadMedia({ file }, { uploadId, fileSize });
+        await uploadMedia({ file, folderId: currentFolderId ?? undefined }, { uploadId, fileSize });
         okCount += 1;
       } catch (uploadError) {
         failCount += 1;
@@ -243,7 +361,7 @@ export default function AdminMediaPage() {
     setUploadProgress(100);
     setUploadStatusText("Televersement termine");
     setUploading(false);
-    await loadMedia(1);
+    await Promise.all([loadMedia(1), loadFolders()]);
     setPage(1);
     setTimeout(() => {
       setUploadProgress(0);
@@ -258,7 +376,7 @@ export default function AdminMediaPage() {
     try {
       await deleteMedia(item.path);
       setSuccess("Fichier supprime.");
-      await loadMedia(page);
+      await Promise.all([loadMedia(page), loadFolders()]);
       setItemToDelete(null);
     } catch (deleteError) {
       setError(
@@ -348,6 +466,15 @@ export default function AdminMediaPage() {
               />
             </Box>
             <InlineStack gap="200">
+              <Button
+                icon={FolderAddIcon}
+                onClick={() => {
+                  setFolderName("");
+                  setFolderDialog({ mode: "create" });
+                }}
+              >
+                Nouveau dossier
+              </Button>
               {TYPE_OPTIONS.map((option) => (
                 <Button
                   key={option.value}
@@ -368,6 +495,75 @@ export default function AdminMediaPage() {
             </InlineStack>
           </InlineStack>
 
+          {searching ? (
+            <Text as="p" tone="subdued">
+              Resultats de la recherche dans tous les dossiers.
+            </Text>
+          ) : (
+            <>
+              <nav aria-label="Chemin du dossier" className={folderStyles.crumbs}>
+                <Button variant="plain" onClick={() => openFolder(null)} disabled={currentFolderId === null}>
+                  Bibliotheque
+                </Button>
+                {folderListing.path.map((part, index) => (
+                  <span key={part.id} className={folderStyles.crumbs}>
+                    <Text as="span" tone="subdued">/</Text>
+                    <Button
+                      variant="plain"
+                      onClick={() => openFolder(part.id)}
+                      disabled={index === folderListing.path.length - 1}
+                    >
+                      {part.name}
+                    </Button>
+                  </span>
+                ))}
+              </nav>
+              {folderListing.folders.length > 0 ? (
+                <div className={folderStyles.folderGrid}>
+                  {folderListing.folders.map((folder) => (
+                    <div key={folder.id} className={folderStyles.folderCard}>
+                      <button type="button" className={folderStyles.folderOpen} onClick={() => openFolder(folder.id)}>
+                        <Icon source={FolderIcon} tone="subdued" />
+                        <span style={{ minWidth: 0 }}>
+                          <Text as="p" variant="bodyMd" fontWeight="medium">
+                            <span className={folderStyles.folderName}>{folder.name}</span>
+                          </Text>
+                          <Text as="p" variant="bodySm" tone="subdued">
+                            {folder.folderCount > 0
+                              ? `${folder.folderCount} dossier(s)`
+                              : `${folder.mediaCount} fichier(s)`}
+                          </Text>
+                        </span>
+                      </button>
+                      {!folder.kind && folder.ownerId === null ? (
+                        <InlineStack gap="100" wrap={false}>
+                          <Tooltip content="Renommer">
+                            <Button
+                              icon={EditIcon}
+                              accessibilityLabel={`Renommer ${folder.name}`}
+                              onClick={() => {
+                                setFolderName(folder.name);
+                                setFolderDialog({ mode: "rename", folder });
+                              }}
+                            />
+                          </Tooltip>
+                          <Tooltip content="Supprimer">
+                            <Button
+                              icon={DeleteIcon}
+                              tone="critical"
+                              accessibilityLabel={`Supprimer ${folder.name}`}
+                              onClick={() => setFolderToDelete(folder)}
+                            />
+                          </Tooltip>
+                        </InlineStack>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </>
+          )}
+
           {loading ? (
             <Box padding="600">
               <InlineStack align="center">
@@ -378,10 +574,16 @@ export default function AdminMediaPage() {
             <Box padding="500">
               <BlockStack gap="200">
                 <Text as="p" tone="subdued">
-                  Aucun media trouve.
+                  {searching
+                    ? "Aucun media trouve."
+                    : currentFolderId === null
+                      ? "Aucun fichier non classe a la racine."
+                      : "Ce dossier ne contient aucun fichier."}
                 </Text>
                 <Text as="p" tone="subdued">
-                  Ajoutez vos fichiers via la zone de televersement ci-dessus.
+                  {searching
+                    ? "Essayez un autre nom."
+                    : "Ajoutez vos fichiers via la zone de televersement ci-dessus, ils iront dans ce dossier."}
                 </Text>
               </BlockStack>
             </Box>
@@ -432,6 +634,15 @@ export default function AdminMediaPage() {
                             accessibilityLabel="Ouvrir le media"
                           />
                         </Tooltip>
+                        <Tooltip content="Deplacer vers un dossier">
+                          <Button
+                            icon={FolderIcon}
+                            accessibilityLabel="Deplacer le media"
+                            onClick={() => {
+                              void startMove(item);
+                            }}
+                          />
+                        </Tooltip>
                         <Tooltip content="Supprimer">
                           <Button
                             icon={DeleteIcon}
@@ -470,6 +681,88 @@ export default function AdminMediaPage() {
           </InlineStack>
         </BlockStack>
       </Card>
+
+      <Modal
+        open={folderDialog !== null}
+        onClose={() => {
+          if (!folderBusy) setFolderDialog(null);
+        }}
+        title={folderDialog?.mode === "rename" ? "Renommer le dossier" : "Nouveau dossier"}
+        primaryAction={{
+          content: folderDialog?.mode === "rename" ? "Renommer" : "Creer",
+          loading: folderBusy,
+          disabled: !folderName.trim(),
+          onAction: () => {
+            void submitFolderDialog();
+          },
+        }}
+        secondaryActions={[{ content: "Annuler", disabled: folderBusy, onAction: () => setFolderDialog(null) }]}
+      >
+        <Modal.Section>
+          <TextField
+            label="Nom du dossier"
+            value={folderName}
+            onChange={setFolderName}
+            autoComplete="off"
+            maxLength={120}
+            helpText={
+              folderDialog?.mode === "create" && folderListing.path.length > 0
+                ? `Sera cree dans ${folderListing.path.map((part) => part.name).join(" / ")}.`
+                : undefined
+            }
+          />
+        </Modal.Section>
+      </Modal>
+
+      <Modal
+        open={folderToDelete !== null}
+        onClose={() => {
+          if (!folderBusy) setFolderToDelete(null);
+        }}
+        title="Supprimer le dossier"
+        primaryAction={{
+          content: "Supprimer",
+          destructive: true,
+          loading: folderBusy,
+          onAction: () => {
+            void confirmDeleteFolder();
+          },
+        }}
+        secondaryActions={[{ content: "Annuler", disabled: folderBusy, onAction: () => setFolderToDelete(null) }]}
+      >
+        <Modal.Section>
+          <Text as="p">
+            {folderToDelete
+              ? `Supprimer le dossier « ${folderToDelete.name} » ? Seul un dossier vide peut etre supprime.`
+              : ""}
+          </Text>
+        </Modal.Section>
+      </Modal>
+
+      <Modal
+        open={itemToMove !== null}
+        onClose={() => {
+          if (!folderBusy) setItemToMove(null);
+        }}
+        title="Deplacer le fichier"
+        primaryAction={{
+          content: "Deplacer",
+          loading: folderBusy,
+          onAction: () => {
+            void confirmMove();
+          },
+        }}
+        secondaryActions={[{ content: "Annuler", disabled: folderBusy, onAction: () => setItemToMove(null) }]}
+      >
+        <Modal.Section>
+          <Select
+            label={itemToMove ? `Dossier de destination pour « ${itemToMove.name} »` : "Dossier de destination"}
+            options={moveOptions}
+            value={moveTarget}
+            onChange={setMoveTarget}
+          />
+        </Modal.Section>
+      </Modal>
 
       <Modal
         open={Boolean(itemToDelete)}
