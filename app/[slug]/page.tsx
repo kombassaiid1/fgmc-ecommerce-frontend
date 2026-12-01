@@ -133,7 +133,7 @@ export async function generateMetadata({
 const defaultProductsParams = {
   page: 1,
   limit: 12,
-  sortBy: "newest",
+  sortBy: "position",
 } as const;
 
 /**

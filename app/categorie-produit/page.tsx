@@ -30,7 +30,7 @@ export async function generateMetadata({
   };
 }
 
-const defaultProductsParams = { page: 1, limit: 12, sortBy: "newest" } as const;
+const defaultProductsParams = { page: 1, limit: 12, sortBy: "position" } as const;
 
 /**
  * /categorie-produit: the whole catalogue with the same page as any category (filters by category, brand, price and

@@ -62,6 +62,7 @@ import { useDebounce } from "@/hooks/use-debounce";
 
 const ITEMS_PER_PAGE = 12;
 const SORT_OPTIONS = [
+  { value: "position", label: "Par défaut" },
   { value: "newest", label: "Plus récent" },
   { value: "oldest", label: "Plus ancien" },
   { value: "price-low", label: "Prix croissant" },
@@ -97,7 +98,7 @@ function parseFilters(searchParams: Readonly<URLSearchParams>) {
 
   return {
     page: Math.max(1, parseInt(searchParams.get(URL_KEYS.page) ?? "1", 10) || 1),
-    sort: SORT_OPTIONS.some((o) => o.value === sortRaw) ? sortRaw! : "newest",
+    sort: SORT_OPTIONS.some((o) => o.value === sortRaw) ? sortRaw! : "position",
     search: searchParams.get(URL_KEYS.search)?.trim() ?? "",
     categories: new Set(
       (searchParams.get(URL_KEYS.categories) ?? "").split(",").filter(Boolean),
@@ -124,7 +125,7 @@ function buildSearchParams(params: {
 }) {
   const next = new URLSearchParams();
   if (params.page > 1) next.set(URL_KEYS.page, String(params.page));
-  if (params.sort !== "newest") next.set(URL_KEYS.sort, params.sort);
+  if (params.sort !== "position") next.set(URL_KEYS.sort, params.sort);
   if (params.search.trim()) next.set(URL_KEYS.search, params.search.trim());
   if (params.categories.size) {
     next.set(URL_KEYS.categories, Array.from(params.categories).sort().join(","));
@@ -168,7 +169,7 @@ export function BrandPageClient({ slug }: { slug: string }) {
   ]);
   const [priceFilterActive, setPriceFilterActive] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const [sortBy, setSortBy] = useState("newest");
+  const [sortBy, setSortBy] = useState("position");
   const [searchQuery, setSearchQuery] = useState("");
   const [hasInitializedFromUrl, setHasInitializedFromUrl] = useState(false);
 

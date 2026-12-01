@@ -66,6 +66,7 @@ import { getImageUrl } from "@/lib/api";
 
 const ITEMS_PER_PAGE = 12;
 const SORT_OPTIONS = [
+  { value: "position", label: "Par défaut" },
   { value: "newest", label: "Plus récent" },
   { value: "oldest", label: "Plus ancien" },
   { value: "price-low", label: "Prix croissant" },
@@ -105,7 +106,7 @@ function parseFiltersFromSearchParams(
   const sortRaw = searchParams.get(URL_KEYS.sort);
   const sort = SORT_OPTIONS.some((o) => o.value === sortRaw)
     ? sortRaw!
-    : "newest";
+    : "position";
   const search = searchParams.get(URL_KEYS.search)?.trim() ?? "";
 
   const catParam = searchParams.get(URL_KEYS.categories);
@@ -166,7 +167,7 @@ function buildSearchParams(params: {
   const next = new URLSearchParams();
 
   if (params.page > 1) next.set(URL_KEYS.page, String(params.page));
-  if (params.sort && params.sort !== "newest")
+  if (params.sort && params.sort !== "position")
     next.set(URL_KEYS.sort, params.sort);
   if (params.search.trim()) next.set(URL_KEYS.search, params.search.trim());
 
@@ -224,7 +225,7 @@ export function CategoryPageClient({ slug }: Props) {
   ]);
   const [priceFilterActive, setPriceFilterActive] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const [sortBy, setSortBy] = useState("newest");
+  const [sortBy, setSortBy] = useState("position");
   const [searchQuery, setSearchQuery] = useState("");
   const [hasInitializedFromUrl, setHasInitializedFromUrl] = useState(false);
 

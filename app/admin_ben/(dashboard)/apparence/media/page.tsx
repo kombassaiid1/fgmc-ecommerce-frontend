@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Badge,
   Banner,
@@ -101,6 +101,8 @@ export default function AdminMediaPage() {
   const [uploadStatusText, setUploadStatusText] = useState<string | null>(null);
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const [folderListing, setFolderListing] = useState<MediaFolderListing>({ folders: [], path: [] });
+  const [folderPage, setFolderPage] = useState(1);
+  const folderRequest = useRef(0);
   const [folderDialog, setFolderDialog] = useState<{ mode: "create" } | { mode: "rename"; folder: MediaFolder } | null>(null);
   const [folderName, setFolderName] = useState("");
   const [folderBusy, setFolderBusy] = useState(false);
@@ -127,6 +129,7 @@ export default function AdminMediaPage() {
   useEffect(() => {
     const timeout = setTimeout(() => {
       setPage(1);
+      setFolderPage(1);
       setDebouncedSearch(search.trim());
     }, 250);
     return () => clearTimeout(timeout);
@@ -135,9 +138,12 @@ export default function AdminMediaPage() {
   // Searching looks through every folder; otherwise the page shows the folder being browsed.
   const searching = debouncedSearch.length > 0;
 
-  const loadFolders = async (folderId = currentFolderId) => {
+  const loadFolders = async (folderId = currentFolderId, targetPage = folderPage) => {
+    const request = ++folderRequest.current;
     try {
-      setFolderListing(await listMediaFolders(folderId));
+      const listing = await listMediaFolders(folderId, targetPage, debouncedSearch);
+      // A slower answer for a folder or page already left is ignored.
+      if (request === folderRequest.current) setFolderListing(listing);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Impossible de charger les dossiers.");
     }
@@ -171,14 +177,16 @@ export default function AdminMediaPage() {
   }, [page, debouncedSearch, currentFolderId]);
 
   useEffect(() => {
-    void loadFolders(currentFolderId);
+    void loadFolders(currentFolderId, folderPage);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentFolderId]);
+  }, [currentFolderId, folderPage, debouncedSearch]);
 
   const openFolder = (folderId: string | null) => {
     setPage(1);
     setSearch("");
     setDebouncedSearch("");
+    setFolderPage(1);
+    setFolderListing({ folders: [], path: [] });
     setCurrentFolderId(folderId);
   };
 
@@ -457,12 +465,12 @@ export default function AdminMediaPage() {
           <InlineStack align="space-between" blockAlign="end" gap="200">
             <Box minWidth="300px" width="55%">
               <TextField
-                label="Rechercher un media"
+                label="Rechercher un media ou un dossier"
                 value={search}
                 onChange={setSearch}
                 autoComplete="off"
                 prefix={<Icon source={SearchIcon} />}
-                placeholder="Nom, description..."
+                placeholder="Fichier ou dossier..."
               />
             </Box>
             <InlineStack gap="200">
@@ -500,69 +508,84 @@ export default function AdminMediaPage() {
               Resultats de la recherche dans tous les dossiers.
             </Text>
           ) : (
-            <>
-              <nav aria-label="Chemin du dossier" className={folderStyles.crumbs}>
-                <Button variant="plain" onClick={() => openFolder(null)} disabled={currentFolderId === null}>
-                  Bibliotheque
-                </Button>
-                {folderListing.path.map((part, index) => (
-                  <span key={part.id} className={folderStyles.crumbs}>
-                    <Text as="span" tone="subdued">/</Text>
-                    <Button
-                      variant="plain"
-                      onClick={() => openFolder(part.id)}
-                      disabled={index === folderListing.path.length - 1}
-                    >
-                      {part.name}
-                    </Button>
-                  </span>
-                ))}
-              </nav>
-              {folderListing.folders.length > 0 ? (
-                <div className={folderStyles.folderGrid}>
-                  {folderListing.folders.map((folder) => (
-                    <div key={folder.id} className={folderStyles.folderCard}>
-                      <button type="button" className={folderStyles.folderOpen} onClick={() => openFolder(folder.id)}>
-                        <Icon source={FolderIcon} tone="subdued" />
-                        <span style={{ minWidth: 0 }}>
-                          <Text as="p" variant="bodyMd" fontWeight="medium">
-                            <span className={folderStyles.folderName}>{folder.name}</span>
-                          </Text>
-                          <Text as="p" variant="bodySm" tone="subdued">
-                            {folder.folderCount > 0
-                              ? `${folder.folderCount} dossier(s)`
-                              : `${folder.mediaCount} fichier(s)`}
-                          </Text>
-                        </span>
-                      </button>
-                      {!folder.kind && folder.ownerId === null ? (
-                        <InlineStack gap="100" wrap={false}>
-                          <Tooltip content="Renommer">
-                            <Button
-                              icon={EditIcon}
-                              accessibilityLabel={`Renommer ${folder.name}`}
-                              onClick={() => {
-                                setFolderName(folder.name);
-                                setFolderDialog({ mode: "rename", folder });
-                              }}
-                            />
-                          </Tooltip>
-                          <Tooltip content="Supprimer">
-                            <Button
-                              icon={DeleteIcon}
-                              tone="critical"
-                              accessibilityLabel={`Supprimer ${folder.name}`}
-                              onClick={() => setFolderToDelete(folder)}
-                            />
-                          </Tooltip>
-                        </InlineStack>
-                      ) : null}
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-            </>
+            <nav aria-label="Chemin du dossier" className={folderStyles.crumbs}>
+              <Button variant="plain" onClick={() => openFolder(null)} disabled={currentFolderId === null}>
+                Bibliotheque
+              </Button>
+              {folderListing.path.map((part, index) => (
+                <span key={part.id} className={folderStyles.crumbs}>
+                  <Text as="span" tone="subdued">/</Text>
+                  <Button
+                    variant="plain"
+                    onClick={() => openFolder(part.id)}
+                    disabled={index === folderListing.path.length - 1}
+                  >
+                    {part.name}
+                  </Button>
+                </span>
+              ))}
+            </nav>
           )}
+          {folderListing.folders.length > 0 ? (
+            <div className={folderStyles.folderGrid}>
+              {folderListing.folders.map((folder) => (
+                <div key={folder.id} className={folderStyles.folderCard}>
+                  <button type="button" className={folderStyles.folderOpen} onClick={() => openFolder(folder.id)}>
+                    <Icon source={FolderIcon} tone="subdued" />
+                    <span style={{ minWidth: 0 }}>
+                      <Text as="p" variant="bodyMd" fontWeight="medium">
+                        <span className={folderStyles.folderName}>{folder.name}</span>
+                      </Text>
+                      <Text as="p" variant="bodySm" tone="subdued">
+                        {folder.folderCount > 0
+                          ? `${folder.folderCount} dossier(s)`
+                          : `${folder.mediaCount} fichier(s)`}
+                      </Text>
+                    </span>
+                  </button>
+                  {folder.kind !== "container" ? (
+                    <InlineStack gap="100" wrap={false}>
+                      {!folder.kind && folder.ownerId === null ? (
+                        <Tooltip content="Renommer">
+                          <Button
+                            icon={EditIcon}
+                            accessibilityLabel={`Renommer ${folder.name}`}
+                            onClick={() => {
+                              setFolderName(folder.name);
+                              setFolderDialog({ mode: "rename", folder });
+                            }}
+                          />
+                        </Tooltip>
+                      ) : null}
+                      <Tooltip content="Supprimer">
+                        <Button
+                          icon={DeleteIcon}
+                          tone="critical"
+                          accessibilityLabel={`Supprimer ${folder.name}`}
+                          onClick={() => setFolderToDelete(folder)}
+                        />
+                      </Tooltip>
+                    </InlineStack>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {(folderListing.meta?.totalPages ?? 1) > 1 ? (
+            <InlineStack align="space-between" blockAlign="center">
+              <Text as="p" tone="subdued">
+                {`Dossiers : page ${folderListing.meta?.page} / ${folderListing.meta?.totalPages} - ${folderListing.meta?.total} dossier(s)`}
+              </Text>
+              <Pagination
+                type="table"
+                accessibilityLabel="Pages de dossiers"
+                hasPrevious={(folderListing.meta?.page ?? 1) > 1}
+                hasNext={(folderListing.meta?.page ?? 1) < (folderListing.meta?.totalPages ?? 1)}
+                onPrevious={() => setFolderPage((folderListing.meta?.page ?? 1) - 1)}
+                onNext={() => setFolderPage((folderListing.meta?.page ?? 1) + 1)}
+              />
+            </InlineStack>
+          ) : null}
 
           {loading ? (
             <Box padding="600">
@@ -733,7 +756,7 @@ export default function AdminMediaPage() {
         <Modal.Section>
           <Text as="p">
             {folderToDelete
-              ? `Supprimer le dossier « ${folderToDelete.name} » ? Seul un dossier vide peut etre supprime.`
+              ? `Supprimer le dossier « ${folderToDelete.name} » et ses sous-dossiers vides ? Un dossier qui contient des fichiers ne peut pas etre supprime.`
               : ""}
           </Text>
         </Modal.Section>
@@ -795,7 +818,7 @@ export default function AdminMediaPage() {
         <Modal.Section>
           <Text as="p">
             {itemToDelete
-              ? `Voulez-vous vraiment supprimer "${itemToDelete.name}" ?`
+              ? `Voulez-vous vraiment supprimer "${itemToDelete.name}" ? La suppression est definitive : les pages et produits qui utilisent ce fichier ne l'afficheront plus.`
               : ""}
           </Text>
         </Modal.Section>

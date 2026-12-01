@@ -14,7 +14,7 @@ export function categoryProductsQueryKey(params: CategoryProductsParams) {
     params.slug,
     params.page ?? 1,
     params.limit ?? 12,
-    params.sortBy ?? "newest",
+    params.sortBy ?? "position",
     params.search ?? "",
     params.filterCategories ?? [],
     params.brands ?? [],

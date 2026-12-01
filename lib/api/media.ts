@@ -36,6 +36,7 @@ export type MediaFolderListing = {
   folders: MediaFolder[];
   /** Folders leading to the one listed, from the top down. */
   path: { id: string; name: string }[];
+  meta?: { total: number; page: number; limit: number; totalPages: number };
 };
 
 /** The item (product, brand...) whose folder an upload goes to; its Images / Documents / Vidéos sub-folder is picked by file type. */
@@ -279,9 +280,18 @@ export async function deleteMedia(path: string): Promise<void> {
   });
 }
 
-export async function listMediaFolders(parentId?: string | null): Promise<MediaFolderListing> {
-  const qs = parentId ? `?parentId=${encodeURIComponent(parentId)}` : "";
-  return mediaRequest<MediaFolderListing>({ pathSuffix: `/folders${qs}`, method: "GET" });
+/** With a search, lists the matching folders of the whole library instead of the content of `parentId`. */
+export async function listMediaFolders(parentId?: string | null, page = 1, search = ""): Promise<MediaFolderListing> {
+  const query = new URLSearchParams({ page: String(page) });
+  if (parentId) query.set("parentId", parentId);
+  if (search.trim()) query.set("search", search.trim());
+  return mediaRequest<MediaFolderListing>({ pathSuffix: `/folders?${query.toString()}`, method: "GET" });
+}
+
+/** The Images folder of a product, brand..., or null when it has no folder yet. */
+export async function findOwnerImageFolder(ownerType: string, ownerId: string): Promise<{ folderId: string | null }> {
+  const query = new URLSearchParams({ ownerType, ownerId });
+  return mediaRequest<{ folderId: string | null }>({ pathSuffix: `/folders/owner?${query.toString()}`, method: "GET" });
 }
 
 export async function listAllMediaFolders(): Promise<{ id: string; label: string; kind: string | null }[]> {
