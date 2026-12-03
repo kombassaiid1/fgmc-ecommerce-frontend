@@ -10,6 +10,7 @@ import {
   Box,
   Button,
   Card,
+  Checkbox,
   Divider,
   IndexTable,
   InlineStack,
@@ -48,6 +49,7 @@ type CategoryFormState = {
   description: string;
   image: string;
   parentCategoryId: string;
+  showSubcategories: boolean;
 };
 
 const EMPTY_FORM: CategoryFormState = {
@@ -56,6 +58,7 @@ const EMPTY_FORM: CategoryFormState = {
   description: "",
   image: "",
   parentCategoryId: "",
+  showSubcategories: false,
 };
 
 function slugify(value: string) {
@@ -281,6 +284,7 @@ export default function CategoriesManager({ parentId }: { parentId?: string }) {
       description: item.description ?? "",
       image: item.image ?? "",
       parentCategoryId: item.parentCategoryId ?? "",
+      showSubcategories: Boolean(item.showSubcategories),
     });
     setSlugWasEdited(true);
     setModalTitle("Modifier la categorie");
@@ -343,6 +347,7 @@ export default function CategoriesManager({ parentId }: { parentId?: string }) {
       description: formState.description.trim() || null,
       image: formState.image.trim() || null,
       parentCategoryId: formState.parentCategoryId || null,
+      showSubcategories: formState.showSubcategories,
     };
 
     try {
@@ -561,12 +566,19 @@ export default function CategoriesManager({ parentId }: { parentId?: string }) {
                           {item.title}
                         </Text>
                         {hasChildren ? <Icon source={ChevronRightIcon} tone="subdued" /> : null}
+                        {item.showSubcategories ? <Badge tone="info">Affiche les sous-catégories</Badge> : null}
                       </div>
                     </IndexTable.Cell>
                     <IndexTable.Cell>{item.position ?? "-"}</IndexTable.Cell>
                     <IndexTable.Cell>{item._count?.products ?? 0}</IndexTable.Cell>
                     <IndexTable.Cell>{item._count?.subcategories ?? 0}</IndexTable.Cell>
                     <IndexTable.Cell>
+                      {/* The row opens the sub-categories: clicks on the action buttons must not reach it. */}
+                      <div
+                        onClick={(event) => event.stopPropagation()}
+                        onKeyDown={(event) => event.stopPropagation()}
+                        role="presentation"
+                      >
                       <InlineStack gap="100" align="end" blockAlign="center">
                         <Tooltip content="Ajouter un produit">
                           <Button
@@ -602,6 +614,7 @@ export default function CategoriesManager({ parentId }: { parentId?: string }) {
                           />
                         </Tooltip>
                       </InlineStack>
+                      </div>
                     </IndexTable.Cell>
                   </IndexTable.Row>
                 );
@@ -737,6 +750,12 @@ export default function CategoriesManager({ parentId }: { parentId?: string }) {
               onChange={(value) =>
                 setFormState((prev) => ({ ...prev, parentCategoryId: value }))
               }
+            />
+            <Checkbox
+              label="Afficher les sous-catégories au lieu des produits"
+              helpText="Sur la boutique, la page de cette catégorie montre ses sous-catégories. Ses sous-catégories font de même, jusqu'au dernier niveau, qui montre les produits."
+              checked={formState.showSubcategories}
+              onChange={(checked) => setFormState((prev) => ({ ...prev, showSubcategories: checked }))}
             />
           </BlockStack>
         </Modal.Section>

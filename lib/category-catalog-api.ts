@@ -33,6 +33,8 @@ export interface CategoryFilterBrand {
 }
 
 export interface CategoryFiltersResponse {
+  /** The page lists the sub-categories instead of the products (set in the admin, inherited down the tree). */
+  showSubcategories?: boolean;
   priceRange: CategoryPriceRange;
   subcategories: CategoryFilterSubcategory[];
   brands?: CategoryFilterBrand[];

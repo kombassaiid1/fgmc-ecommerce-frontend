@@ -235,6 +235,8 @@ export function CategoryPageClient({ slug }: Props) {
   const filterData = filtersQuery.data ?? null;
 
   const subcategories = filterData?.subcategories ?? [];
+  // Set in the admin: this page lists its sub-categories; the products are on the last level.
+  const showSubcategoryGrid = Boolean(filterData?.showSubcategories) && subcategories.length > 0;
   const attributes = filterData?.attributes ?? [];
 
   const brandOptionsQuery = useCategoryProducts(
@@ -971,12 +973,17 @@ export function CategoryPageClient({ slug }: Props) {
 
         <div className="cat-tape absolute inset-x-0 bottom-0" aria-hidden="true" />
         <p className="absolute bottom-2.5 left-4 rounded-[3px] bg-[var(--cat-thread)] px-3 py-1 text-sm font-medium tabular-nums text-white shadow-[0_2px_0_rgba(15,31,69,0.35)] sm:left-6 lg:left-8">
-          {loadingProducts
-            ? "Chargement"
-            : `${totalCount} produit${totalCount !== 1 ? "s" : ""}`}
+          {showSubcategoryGrid
+            ? `${subcategories.length} sous-catégorie${subcategories.length !== 1 ? "s" : ""}`
+            : loadingProducts
+              ? "Chargement"
+              : `${totalCount} produit${totalCount !== 1 ? "s" : ""}`}
         </p>
       </header>
 
+      {showSubcategoryGrid ? (
+        <SubcategoryGrid subcategories={subcategories} />
+      ) : (
       <div className="container mx-auto max-w-450 px-4 py-6 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:w-full">
           <aside className="hidden w-72 shrink-0 lg:block xl:w-80">
@@ -1328,6 +1335,47 @@ export function CategoryPageClient({ slug }: Props) {
           </div>
         </div>
       </div>
+      )}
     </main>
+  );
+}
+
+/** The sub-categories of a category, as large cards (when the category is set to list them instead of its products). */
+function SubcategoryGrid({ subcategories }: { subcategories: CategoryFilterSubcategory[] }) {
+  return (
+    <div className="container mx-auto max-w-450 px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+      <nav aria-label="Sous-catégories">
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+          {subcategories.map((sc) => {
+            const imgUrl = sc.image?.trim() ? getImageUrl(sc.image) : null;
+            return (
+              <li key={sc.id}>
+                <Link
+                  href={`/${sc.slug}`}
+                  className="group flex h-full flex-col overflow-hidden rounded-[6px] border border-[var(--cat-line)] bg-white text-[var(--cat-ink)] transition-[border-color,box-shadow] duration-200 hover:border-[var(--cat-royal)] hover:shadow-[0_6px_18px_rgba(15,31,69,0.10)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cat-royal)]">
+                  <span className="grid aspect-[4/3] place-items-center overflow-hidden bg-white p-4">
+                    {imgUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={imgUrl}
+                        alt=""
+                        loading="lazy"
+                        className="size-full object-contain transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                      />
+                    ) : (
+                      <Package className="size-12 text-[var(--cat-seam)]" aria-hidden />
+                    )}
+                  </span>
+                  <span className="flex min-h-14 flex-1 items-center justify-between gap-2 border-t border-dashed border-[var(--cat-seam)] px-4 py-3">
+                    <span className="text-base font-semibold leading-snug">{sc.title}</span>
+                    <ChevronRight className="size-4 shrink-0 text-[var(--cat-thread)] transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </div>
   );
 }
