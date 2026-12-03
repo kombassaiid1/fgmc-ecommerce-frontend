@@ -30,6 +30,10 @@ export type BrandsProps = {
   hideWithoutLogo: boolean;
   /** Logos stay grey until pointed at. */
   greyLogos: boolean;
+  /** "round": each logo in a circle, like the category slider. "plain": logos side by side between stitched seams. */
+  shape: "round" | "plain";
+  /** Diameter of the circles (px), in the round shape. */
+  circleSize: number;
   /** Seconds between two moves (0 = the visitor slides by hand). */
   autoplaySeconds: number;
   showArrows: boolean;
@@ -49,6 +53,8 @@ export const BRANDS_DEFAULTS: BrandsProps = {
   sort: "alpha",
   hideWithoutLogo: false,
   greyLogos: false,
+  shape: "round",
+  circleSize: 110,
   autoplaySeconds: 3,
   showArrows: true,
   showProgress: true,
@@ -84,7 +90,7 @@ const ROYAL = "#153675";
  * stops under the pointer, on keyboard focus and with the pause button.
  */
 export function Brands(props: Partial<BrandsProps> & { isEditing?: boolean }) {
-  const { title, captionPrefix, columns, mobileColumns, maxBrands, sort, hideWithoutLogo, greyLogos, autoplaySeconds, showArrows, showProgress, accentColor, background, maxWidth } = {
+  const { title, captionPrefix, columns, mobileColumns, maxBrands, sort, hideWithoutLogo, greyLogos, shape, circleSize, autoplaySeconds, showArrows, showProgress, accentColor, background, maxWidth } = {
     ...BRANDS_DEFAULTS,
     ...props,
   };
@@ -181,18 +187,32 @@ export function Brands(props: Partial<BrandsProps> & { isEditing?: boolean }) {
               {isLoading
                 ? Array.from({ length: columns }, (_, index) => (
                     <div key={index} className={cn("min-w-0 shrink-0 grow-0 px-3", MOBILE_CLASS[mobileColumns], COLUMN_CLASS[columns])}>
-                      <div className="h-36 animate-pulse bg-[#eef2f9] motion-reduce:animate-none" />
+                      {shape === "round" ? (
+                        <div className="flex flex-col items-center gap-3 py-2">
+                          <span
+                            className="block aspect-square animate-pulse rounded-full bg-[#eef2f9] motion-reduce:animate-none"
+                            style={{ width: Math.min(200, Math.max(64, circleSize)), maxWidth: "100%" }}
+                          />
+                          <span className="h-3 w-2/3 animate-pulse rounded bg-[#eef2f9] motion-reduce:animate-none" />
+                        </div>
+                      ) : (
+                        <div className="h-36 animate-pulse bg-[#eef2f9] motion-reduce:animate-none" />
+                      )}
                     </div>
                   ))
                 : brands.map((brand) => (
                     <div
                       key={brand.id}
-                      className={cn("min-w-0 shrink-0 grow-0 border-r-2 border-dashed", MOBILE_CLASS[mobileColumns], COLUMN_CLASS[columns])}
-                      style={{ borderColor: LINE }}
+                      className={cn("min-w-0 shrink-0 grow-0", shape === "plain" && "border-r-2 border-dashed", MOBILE_CLASS[mobileColumns], COLUMN_CLASS[columns])}
+                      style={shape === "plain" ? { borderColor: LINE } : undefined}
                       role="group"
                       aria-roledescription="slide"
                       aria-label={brand.title}>
-                      <BrandItem brand={brand} captionPrefix={captionPrefix} grey={greyLogos} onClick={guardClick} />
+                      {shape === "round" ? (
+                        <RoundBrandItem brand={brand} captionPrefix={captionPrefix} grey={greyLogos} size={circleSize} onClick={guardClick} />
+                      ) : (
+                        <BrandItem brand={brand} captionPrefix={captionPrefix} grey={greyLogos} onClick={guardClick} />
+                      )}
                     </div>
                   ))}
             </div>
@@ -288,6 +308,59 @@ function BrandItem({
         )}
       </span>
       <span className="line-clamp-2 text-sm leading-snug transition-colors duration-200 group-hover:text-[#153675]" style={{ color: MUTED }}>
+        {caption}
+      </span>
+    </Link>
+  );
+}
+
+/** A brand logo in a white circle with the name under it (same look as the category slider). */
+function RoundBrandItem({
+  brand,
+  captionPrefix,
+  grey,
+  size,
+  onClick,
+}: {
+  brand: Brand;
+  captionPrefix: string;
+  grey: boolean;
+  size: number;
+  onClick: (event: React.MouseEvent) => void;
+}) {
+  const [failed, setFailed] = useState(false);
+  const logo = brand.image?.trim() ? getImageUrl(brand.image) : "";
+  const caption = [captionPrefix.trim(), brand.title].filter(Boolean).join(" ");
+  const diameter = Math.min(200, Math.max(64, size));
+
+  return (
+    <Link
+      href={`/b/${brand.slug}`}
+      onClick={onClick}
+      title={caption}
+      className="group flex flex-col items-center gap-3 px-2 py-2 text-center focus-visible:outline-none">
+      <span
+        className="grid aspect-square place-items-center overflow-hidden rounded-full border-2 bg-white transition duration-300 group-hover:scale-105 group-hover:border-[#153675] group-focus-visible:ring-2 group-focus-visible:ring-[#153675] group-focus-visible:ring-offset-2 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+        style={{ width: diameter, maxWidth: "100%", borderColor: LINE }}>
+        {logo && !failed ? (
+          <img
+            src={logo}
+            alt=""
+            loading="lazy"
+            onError={() => setFailed(true)}
+            className={cn(
+              "h-full w-full object-contain p-[18%]",
+              grey && "opacity-70 grayscale transition duration-300 group-hover:opacity-100 group-hover:grayscale-0 group-focus-visible:opacity-100 group-focus-visible:grayscale-0 motion-reduce:transition-none",
+            )}
+          />
+        ) : (
+          // No logo, or it does not load: the brand's initial keeps the circle meaningful.
+          <span className="text-3xl font-semibold" style={{ color: ROYAL }} aria-hidden="true">
+            {brand.title.charAt(0).toUpperCase()}
+          </span>
+        )}
+      </span>
+      <span className="line-clamp-2 w-full text-sm leading-snug transition-colors duration-200 group-hover:text-[#153675]" style={{ color: MUTED }}>
         {caption}
       </span>
     </Link>

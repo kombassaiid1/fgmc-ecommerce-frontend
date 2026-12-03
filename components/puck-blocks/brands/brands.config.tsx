@@ -43,6 +43,15 @@ export const brandsBlock: ComponentConfig<BrandsProps> = {
     showProgress: { type: "radio", label: "Ligne de progression", options: yesNoOptions },
 
     // ---- Style
+    shape: {
+      type: "radio",
+      label: "Forme des logos",
+      options: [
+        { label: "Ronds", value: "round" },
+        { label: "Simples", value: "plain" },
+      ],
+    },
+    circleSize: { type: "number", label: "Taille des cercles (px)", min: 64, max: 200 },
     greyLogos: {
       type: "radio",
       label: "Logos en gris jusqu’au survol",

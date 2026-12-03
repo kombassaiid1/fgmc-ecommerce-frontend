@@ -1239,6 +1239,7 @@ export function CategoryPageClient({ slug }: Props) {
                           product={product}
                           variant={grid ? "grid" : "list"}
                           categorySlug={slug}
+                          showStock={Boolean(filterData?.showStock)}
                         />
                       </div>
                     ))}

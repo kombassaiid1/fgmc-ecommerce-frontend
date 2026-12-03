@@ -50,6 +50,7 @@ type CategoryFormState = {
   image: string;
   parentCategoryId: string;
   showSubcategories: boolean;
+  showStock: boolean;
 };
 
 const EMPTY_FORM: CategoryFormState = {
@@ -59,6 +60,7 @@ const EMPTY_FORM: CategoryFormState = {
   image: "",
   parentCategoryId: "",
   showSubcategories: false,
+  showStock: false,
 };
 
 function slugify(value: string) {
@@ -285,6 +287,7 @@ export default function CategoriesManager({ parentId }: { parentId?: string }) {
       image: item.image ?? "",
       parentCategoryId: item.parentCategoryId ?? "",
       showSubcategories: Boolean(item.showSubcategories),
+      showStock: Boolean(item.showStock),
     });
     setSlugWasEdited(true);
     setModalTitle("Modifier la categorie");
@@ -348,6 +351,7 @@ export default function CategoriesManager({ parentId }: { parentId?: string }) {
       image: formState.image.trim() || null,
       parentCategoryId: formState.parentCategoryId || null,
       showSubcategories: formState.showSubcategories,
+      showStock: formState.showStock,
     };
 
     try {
@@ -567,6 +571,7 @@ export default function CategoriesManager({ parentId }: { parentId?: string }) {
                         </Text>
                         {hasChildren ? <Icon source={ChevronRightIcon} tone="subdued" /> : null}
                         {item.showSubcategories ? <Badge tone="info">Affiche les sous-catégories</Badge> : null}
+                        {item.showStock ? <Badge tone="success">Affiche le stock</Badge> : null}
                       </div>
                     </IndexTable.Cell>
                     <IndexTable.Cell>{item.position ?? "-"}</IndexTable.Cell>
@@ -756,6 +761,12 @@ export default function CategoriesManager({ parentId }: { parentId?: string }) {
               helpText="Sur la boutique, la page de cette catégorie montre ses sous-catégories. Ses sous-catégories font de même, jusqu'au dernier niveau, qui montre les produits."
               checked={formState.showSubcategories}
               onChange={(checked) => setFormState((prev) => ({ ...prev, showSubcategories: checked }))}
+            />
+            <Checkbox
+              label="Afficher la quantité en stock sur les produits"
+              helpText="Sur la boutique, chaque produit de cette catégorie et de ses sous-catégories indique « Quantité en stock : 3 » ou « Plus de stock disponible »."
+              checked={formState.showStock}
+              onChange={(checked) => setFormState((prev) => ({ ...prev, showStock: checked }))}
             />
           </BlockStack>
         </Modal.Section>

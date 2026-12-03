@@ -28,6 +28,9 @@ const MUTED = "#5b6b8a";
 const LINE = "#d5deee";
 const SURFACE = "#eef2f9";
 const PLACEHOLDER = "#9fb0cc";
+// Stock line: dark enough for 4.5:1 on white.
+const STOCK_IN = "#15803d";
+const STOCK_OUT = "#b91c1c";
 
 // Literal class names so Tailwind can see them.
 const RATIO_CLASS = {
@@ -70,7 +73,9 @@ export type ProductCardProduct = {
   brand?: { title?: string | null } | null;
   categories?: unknown[] | null;
   /** Combinations (size, colour…). With at least one active, the customer must choose on the product page. */
-  combinaisons?: Array<{ isActive?: boolean | null }> | null;
+  combinaisons?: Array<{ isActive?: boolean | null; qty?: string | null }> | null;
+  /** Quantity in stock, as stored (a number in text). */
+  qty?: string | null;
   createdAt?: string;
 };
 
@@ -87,6 +92,8 @@ export type ProductCardProps = {
   /** Page-builder preview: links are inert and the real cart is never touched. */
   isEditing?: boolean;
   onLinkClick?: (event: MouseEvent) => void;
+  /** Show the quantity in stock under the price (turned on per category in the admin). */
+  showStock?: boolean;
 };
 
 /* -------------------------------------------------------------------------- */
@@ -120,6 +127,18 @@ function splitPrice(value: number) {
     euros: new Intl.NumberFormat("fr-FR").format(Math.floor(totalCents / 100)),
     cents: String(totalCents % 100).padStart(2, "0"),
   };
+}
+
+function parseQty(value: string | null | undefined): number {
+  const n = Number.parseInt(String(value ?? "").trim(), 10);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/** Stock of the product: its own, or the total of its active combinations when it has some. */
+function stockOf(product: ProductCardProduct): number {
+  const active = (product.combinaisons ?? []).filter((combination) => combination.isActive !== false);
+  if (active.length > 0) return active.reduce((total, combination) => total + parseQty(combination.qty), 0);
+  return parseQty(product.qty);
 }
 
 function buildProductHref(categorySlug: string | undefined, productSlug: string): string {
@@ -175,6 +194,7 @@ export function ProductCard({
   style,
   isEditing = false,
   onLinkClick,
+  showStock = false,
 }: ProductCardProps) {
   const { accentColor, buttonColor, cardRadius, imageFit, imageRatio } = { ...DEFAULT_PRODUCT_CARD_STYLE, ...style };
   const isList = variant === "list";
@@ -308,6 +328,8 @@ export function ProductCard({
             <span>{formatEur(priceHt)} HT</span>
           </p>
 
+          {showStock ? <StockLine quantity={stockOf(product)} /> : null}
+
           {hasOptions ? (
             <Link
               href={href}
@@ -350,5 +372,18 @@ export function ProductCard({
         </div>
       </div>
     </article>
+  );
+}
+
+/** « Quantité en stock : 3 » in green, or « Plus de stock disponible » in red: the words carry the meaning, the colour repeats it. */
+function StockLine({ quantity }: { quantity: number }) {
+  const inStock = quantity > 0;
+  return (
+    <p
+      className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold"
+      style={{ color: inStock ? STOCK_IN : STOCK_OUT }}>
+      <span className="size-2 shrink-0 rounded-full" style={{ background: "currentColor" }} aria-hidden="true" />
+      {inStock ? `Quantité en stock : ${quantity}` : "Plus de stock disponible"}
+    </p>
   );
 }

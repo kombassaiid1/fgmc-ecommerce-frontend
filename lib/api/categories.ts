@@ -17,6 +17,8 @@ export type Category = {
   position?: number | null;
   /** Storefront: the page lists its sub-categories instead of its products. */
   showSubcategories?: boolean;
+  /** Storefront: product cards of the category show the quantity in stock. */
+  showStock?: boolean;
   parentCategory?: CategorySummary | null;
   _count?: {
     products?: number;
@@ -33,6 +35,7 @@ export type CreateCategoryPayload = {
   image?: string | null;
   parentCategoryId?: string | null;
   showSubcategories?: boolean;
+  showStock?: boolean;
 };
 
 export type UpdateCategoryPayload = Partial<CreateCategoryPayload>;

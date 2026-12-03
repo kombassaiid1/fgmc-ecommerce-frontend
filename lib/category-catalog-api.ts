@@ -35,6 +35,8 @@ export interface CategoryFilterBrand {
 export interface CategoryFiltersResponse {
   /** The page lists the sub-categories instead of the products (set in the admin, inherited down the tree). */
   showSubcategories?: boolean;
+  /** Product cards show the quantity in stock (set in the admin, inherited down the tree). */
+  showStock?: boolean;
   priceRange: CategoryPriceRange;
   subcategories: CategoryFilterSubcategory[];
   brands?: CategoryFilterBrand[];
