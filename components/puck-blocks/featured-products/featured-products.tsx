@@ -123,15 +123,18 @@ export function FeaturedProducts(props: Partial<FeaturedProductsProps> & { isEdi
     staleTime: 60_000,
   });
   const productsQuery = useQuery({
-    queryKey: ["home-featured-products", "block", categoryId],
-    queryFn: () =>
-      getProducts({
-        page: 1,
-        limit: 100,
-        status: "PUBLIC",
-        categoryId: categoryId || undefined,
-        includeDescendants: Boolean(categoryId),
-      }),
+    queryKey: ["home-featured-products", "block", "ranked", categoryId],
+    queryFn: async () => {
+      if (!categoryId) return getProducts({ page: 1, limit: 100, status: "PUBLIC" });
+      // Products of the category itself, in the order set in « Classer les produits »,
+      // then the products of its sub-categories that are not linked to it directly.
+      const [ranked, all] = await Promise.all([
+        getProducts({ page: 1, limit: 100, status: "PUBLIC", categoryId, sort: "position" }),
+        getProducts({ page: 1, limit: 100, status: "PUBLIC", categoryId, includeDescendants: true }),
+      ]);
+      const seen = new Set(ranked.data.map((product) => product.id));
+      return { ...all, data: [...ranked.data, ...all.data.filter((product) => !seen.has(product.id))] };
+    },
     enabled: !isRecommendations,
     staleTime: 60_000,
   });

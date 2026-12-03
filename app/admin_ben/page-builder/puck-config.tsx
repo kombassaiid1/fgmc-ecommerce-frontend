@@ -1,10 +1,11 @@
 import type { Config, Data, Fields, Slot } from "@puckeditor/core";
 
-import { brandsBlock, contactFormBlock, contactInfoBlock, dailyOffersBlock, faqBlock, featuredProductsBlock, headingBlock, heroBlock, hoursBlock, imageBlock, imageMosaicBlock, mapBlock, spacerBlock, textBlock } from "@/components/puck-blocks";
+import { brandsBlock, categorySliderBlock, contactFormBlock, contactInfoBlock, dailyOffersBlock, faqBlock, featuredProductsBlock, headingBlock, heroBlock, hoursBlock, imageBlock, imageMosaicBlock, mapBlock, spacerBlock, textBlock } from "@/components/puck-blocks";
 import type { ContactFormProps, ContactInfoProps, HoursProps, MapProps } from "@/components/puck-blocks/contact/contact-blocks";
 import type { FaqProps, HeadingProps, ImageBlockProps, SpacerProps, TextProps } from "@/components/puck-blocks/content/content-blocks";
 import { colorField, yesNoOptions as yesNo } from "@/components/puck-blocks/fields";
 import type { BrandsProps } from "@/components/puck-blocks/brands/brands";
+import type { CategorySliderProps } from "@/components/puck-blocks/category-slider/category-slider";
 import type { DailyOffersProps } from "@/components/puck-blocks/daily-offers/daily-offers";
 import type { FeaturedProductsProps } from "@/components/puck-blocks/featured-products/featured-products";
 import type { ImageMosaicProps } from "@/components/puck-blocks/image-mosaic/image-mosaic";
@@ -16,6 +17,7 @@ type Props = {
   FeaturedProducts: FeaturedProductsProps;
   ImageMosaic: ImageMosaicProps;
   BrandsShowcase: BrandsProps;
+  CategorySlider: CategorySliderProps;
   Heading: HeadingProps;
   Text: TextProps;
   Image: ImageBlockProps;
@@ -99,7 +101,7 @@ export const puckConfig: Config<Props> = {
   categories: {
     content: { title: "Contenu", components: ["Heading", "Text", "Image", "Faq", "Spacer"] },
     contact: { title: "Contact", components: ["ContactForm", "ContactInfo", "Map", "Hours"] },
-    home: { title: "Accueil", components: ["Hero", "DailyOffers", "FeaturedProducts", "ImageMosaic", "BrandsShowcase"] },
+    home: { title: "Accueil", components: ["Hero", "DailyOffers", "FeaturedProducts", "ImageMosaic", "BrandsShowcase", "CategorySlider"] },
     layout: { title: "Mise en page", components: ["Container", "Grid"] },
     basic: { title: "Basique", components: ["Button", "Input"] },
   },
@@ -117,6 +119,7 @@ export const puckConfig: Config<Props> = {
     FeaturedProducts: featuredProductsBlock,
     ImageMosaic: imageMosaicBlock,
     BrandsShowcase: brandsBlock,
+    CategorySlider: categorySliderBlock,
     Heading: headingBlock,
     Text: textBlock,
     Image: imageBlock,
