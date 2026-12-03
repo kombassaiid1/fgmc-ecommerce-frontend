@@ -15,9 +15,11 @@ type MediaImageInputProps = {
   value: string;
   onChange: (value: string) => void;
   readOnly?: boolean;
+  /** Short help text under the picker, e.g. the recommended image size. */
+  hint?: string;
 };
 
-function MediaImageInput({ label, value, onChange, readOnly }: MediaImageInputProps) {
+function MediaImageInput({ label, value, onChange, readOnly, hint }: MediaImageInputProps) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -46,6 +48,7 @@ function MediaImageInput({ label, value, onChange, readOnly }: MediaImageInputPr
               Retirer l’image
             </button>
           ) : null}
+          {hint ? <p className={styles.hint}>{hint}</p> : null}
         </div>
       </FieldLabel>
       {open ? (
@@ -67,12 +70,12 @@ function MediaImageInput({ label, value, onChange, readOnly }: MediaImageInputPr
   );
 }
 
-export function mediaImageField(label = "Image"): CustomField<string> {
+export function mediaImageField(label = "Image", hint?: string): CustomField<string> {
   return {
     type: "custom",
     label,
     render: ({ value, onChange, field, readOnly }) => (
-      <MediaImageInput label={field.label ?? label} value={value ?? ""} onChange={onChange} readOnly={readOnly} />
+      <MediaImageInput label={field.label ?? label} value={value ?? ""} onChange={onChange} readOnly={readOnly} hint={hint} />
     ),
   };
 }

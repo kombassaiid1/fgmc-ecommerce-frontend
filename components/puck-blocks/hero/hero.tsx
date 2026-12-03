@@ -24,6 +24,8 @@ export type HeroCustomSlide = {
 
 export type HeroProps = {
   slides: HeroCustomSlide[];
+  /** Two images shown side by side under the slider. */
+  promoImages: HeroCustomSlide[];
   autoplaySeconds: number;
   showArrows: boolean;
   showDots: boolean;
@@ -70,6 +72,18 @@ export const HERO_DEFAULTS: HeroProps = {
     {
       imageUrl: "https://supabase.elbootic.tn/storage/v1/object/public/fgmc/image/1790679411207-zaaraeurope-slider.webp",
       altText: "Zaara Europe slider",
+      href: "/categorie-produit",
+    },
+  ],
+  promoImages: [
+    {
+      imageUrl: "https://supabase.elbootic.tn/storage/v1/object/public/fgmc/image/1790679411314-MERIOMA 2026-AA.webp",
+      altText: "MERIOMA 2026-AA",
+      href: "/categorie-produit",
+    },
+    {
+      imageUrl: "https://supabase.elbootic.tn/storage/v1/object/public/fgmc/image/1790679411207-zaaraeurope-slider.webp",
+      altText: "Zaara Europe",
       href: "/categorie-produit",
     },
   ],
@@ -160,6 +174,7 @@ export function getAudienceCategories(
 export function Hero(props: Partial<HeroProps> & { isEditing?: boolean }) {
   const {
     slides: customSlides,
+    promoImages,
     autoplaySeconds,
     showArrows,
     showDots,
@@ -205,6 +220,7 @@ export function Hero(props: Partial<HeroProps> & { isEditing?: boolean }) {
   const slides: Slide[] = customSlides
     .filter((slide) => slide.imageUrl)
     .map((slide, index) => ({ key: `slide-${index}`, ...slide }));
+  const promoList = (promoImages ?? []).filter((promo) => promo.imageUrl).slice(0, 2);
 
   // Autoplay runs one timer per slide, so the progress thread and the slide change stay in step.
   // It pauses while the visitor hovers or focuses the slider, or after pressing the pause button.
@@ -269,10 +285,11 @@ export function Hero(props: Partial<HeroProps> & { isEditing?: boolean }) {
         ) : null}
 
         <div
-          className={cn(
-            "relative order-4 aspect-[1046/657] w-full overflow-hidden bg-[#0a224f] shadow-sm lg:order-2",
-            showPanels && "col-span-2 lg:col-span-1",
-          )}
+          className={cn("order-4 flex min-w-0 flex-col lg:order-2", showPanels && "col-span-2 lg:col-span-1")}
+          style={{ gap: panelGap }}
+        >
+        <div
+          className="relative aspect-[2092/657] w-full overflow-hidden bg-[#0a224f] shadow-sm"
           style={{ borderRadius: sliderRadius }}
           onMouseEnter={() => setHoverPaused(true)}
           onMouseLeave={() => setHoverPaused(false)}
@@ -383,6 +400,30 @@ export function Hero(props: Partial<HeroProps> & { isEditing?: boolean }) {
               </Link>
             </div>
           )}
+        </div>
+
+        {promoList.length > 0 ? (
+          <div className="grid grid-cols-2" style={{ gap: panelGap }}>
+            {promoList.map((promo, index) => (
+              <Link
+                key={`promo-${index}`}
+                href={promo.href || "/categorie-produit"}
+                onClick={guardClick}
+                className="group relative block aspect-[1046/657] overflow-hidden bg-[#0a224f] shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#153675]"
+                style={{ borderRadius: sliderRadius }}
+              >
+                <img
+                  width={1046}
+                  height={657}
+                  src={getImageUrl(promo.imageUrl)}
+                  alt={promo.altText || ""}
+                  loading="lazy"
+                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                />
+              </Link>
+            ))}
+          </div>
+        ) : null}
         </div>
 
         {showPanels ? (

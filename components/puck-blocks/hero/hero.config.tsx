@@ -21,7 +21,19 @@ export const heroBlock: ComponentConfig<HeroProps> = {
       getItemSummary: (item) => item.altText || item.imageUrl || "Image",
       defaultItemProps: { imageUrl: "", altText: "", href: "" },
       arrayFields: {
-        imageUrl: mediaImageField(),
+        imageUrl: mediaImageField("Image", "Taille recommandée : 2092 × 657 px (format paysage 3,2:1)."),
+        altText: { type: "text", label: "Texte alternatif" },
+        href: { type: "text", label: "Lien" },
+      },
+    },
+    promoImages: {
+      type: "array",
+      label: "Images sous le slider (2)",
+      max: 2,
+      getItemSummary: (item) => item.altText || item.imageUrl || "Image",
+      defaultItemProps: { imageUrl: "", altText: "", href: "" },
+      arrayFields: {
+        imageUrl: mediaImageField("Image", "Taille recommandée : 1046 × 657 px (format 1,6:1)."),
         altText: { type: "text", label: "Texte alternatif" },
         href: { type: "text", label: "Lien" },
       },
