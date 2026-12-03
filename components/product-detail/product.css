@@ -217,6 +217,16 @@
 .pd-tab:hover { color: var(--pd-ink); }
 .pd-tab[aria-selected="true"] { border-top-color: var(--pd-red); background: #fff; color: var(--pd-ink); }
 
+.pd-docs { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.pd-doc {
+  display: flex; align-items: center; gap: 10px; min-height: 48px; min-width: 0; cursor: pointer; padding: 10px 14px;
+  border: 2px solid var(--pd-line); border-radius: 12px; background: #fff; text-align: left;
+  font: inherit; font-size: 0.9375rem; font-weight: 600; color: var(--pd-muted); transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.pd-doc:hover { color: var(--pd-ink); border-color: #c3cde0; }
+.pd-doc svg:first-child { color: var(--pd-red); }
+.pd-doc[aria-selected="true"] { border-color: var(--pd-blue); background: #eef4fd; color: var(--pd-ink); }
+
 .pd-spec { margin: 0; width: 100%; border-collapse: collapse; font-size: 1.0625rem; }
 .pd-spec th, .pd-spec td { padding: 13px 16px; text-align: left; border-bottom: 2px dotted var(--pd-line); }
 .pd-spec th { width: 36%; font-weight: 700; color: var(--pd-ink); }

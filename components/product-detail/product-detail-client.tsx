@@ -23,6 +23,7 @@ import {
   PiSpinnerGapBold as LoaderCircle,
   PiStarFill as Star,
   PiTruckDuotone as Truck,
+  PiFilePdfDuotone as FilePdf,
 } from "react-icons/pi";
 
 import { canClientReviewProduct, fetchProductReviews, getAttachmentAccess, submitProductReview, type ProductDetailsResponse, type ProductReviewsResponse } from "@/lib/product-details-api";
@@ -161,6 +162,7 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
   const [tab, setTab] = useState<string>(
     "description",
   );
+  const [attachmentIndex, setAttachmentIndex] = useState(0);
 
   const recordedViewRef = useRef<string | null>(null);
   useEffect(() => {
@@ -799,7 +801,9 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
             {[
               { id: "description", label: "Description" },
               { id: "details", label: "Détail de produit" },
-              ...(product.attachments ?? []).map((file, index) => ({ id: `attachment-${index}`, label: file.name })),
+              ...((product.attachments ?? []).length > 0
+                ? [{ id: "attachments", label: `Pièces jointes (${(product.attachments ?? []).length})` }]
+                : []),
             ].map((item) => (
               <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} onClick={() => setTab(item.id)} className="pd-tab">
                 {item.label}
@@ -840,18 +844,39 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
               )
             ) : null}
 
-            {tab.startsWith("attachment-") ? (() => {
-              const index = Number(tab.slice("attachment-".length));
-              const file = (product.attachments ?? [])[index];
-              return file ? (
-                <ProductAttachmentPanel
-                  key={tab}
-                  productId={product.id}
-                  index={index}
-                  file={file}
-                  token={clientSession?.token}
-                />
-              ) : null;
+            {tab === "attachments" ? (() => {
+              const files = product.attachments ?? [];
+              const index = Math.min(attachmentIndex, files.length - 1);
+              const file = files[index];
+              if (!file) return null;
+              return (
+                <div className="space-y-5">
+                  {files.length > 1 ? (
+                    <div className="pd-docs" role="listbox" aria-label="Documents du produit">
+                      {files.map((f, i) => (
+                        <button
+                          key={`${f.name}-${i}`}
+                          type="button"
+                          role="option"
+                          aria-selected={i === index}
+                          onClick={() => setAttachmentIndex(i)}
+                          className="pd-doc">
+                          <FilePdf aria-hidden="true" className="h-5 w-5 flex-none" />
+                          <span className="truncate">{f.name}</span>
+                          {f.isPublic === false ? <LockKey aria-label="Réservé aux clients" className="h-4 w-4 flex-none" /> : null}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                  <ProductAttachmentPanel
+                    key={`attachment-${index}`}
+                    productId={product.id}
+                    index={index}
+                    file={file}
+                    token={clientSession?.token}
+                  />
+                </div>
+              );
             })() : null}
 
             {tab === "comments" ? (
