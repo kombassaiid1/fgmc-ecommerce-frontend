@@ -917,7 +917,8 @@ export function CategoryPageClient({ slug }: Props) {
       {/* The category opens on a tailor's tape: the product count is pinned to it. */}
       <header className="relative bg-[var(--cat-ink)] text-white">
         <div className="container mx-auto max-w-450 px-4 pb-20 pt-6 sm:px-6 lg:px-8 lg:pb-24">
-          <nav aria-label="Breadcrumb">
+          {/* Above the title: its tall letters reach up into this row and would otherwise take the clicks. */}
+          <nav aria-label="Breadcrumb" className="relative z-10 mb-8">
             <ol className="flex flex-wrap items-center gap-1.5 text-sm text-white/70">
               <li>
                 <Link
