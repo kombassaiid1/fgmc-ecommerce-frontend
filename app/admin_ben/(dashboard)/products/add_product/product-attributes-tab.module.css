@@ -1,0 +1,105 @@
+/* The product's features, laid out like a machine's spec plate: name, values, remove. */
+
+.sheet {
+  border: 1px solid var(--p-color-border);
+  border-radius: var(--p-border-radius-300);
+  background: var(--p-color-bg-surface);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(150px, 210px) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--p-space-300) var(--p-space-400);
+  padding: var(--p-space-400);
+}
+
+/* Dashed seams between rows, the same stitch line as the storefront. */
+.row + .row {
+  border-top: 1px dashed var(--p-color-border);
+}
+
+.name {
+  display: flex;
+  flex-direction: column;
+  gap: var(--p-space-050);
+  padding-top: var(--p-space-150);
+  min-width: 0;
+}
+
+.values {
+  display: flex;
+  flex-direction: column;
+  gap: var(--p-space-200);
+  min-width: 0;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--p-space-150);
+}
+
+.picker {
+  max-width: 340px;
+}
+
+.remove {
+  padding-top: var(--p-space-100);
+}
+
+/* A row just added: a short highlight shows where it went. */
+.added {
+  animation: added 1.4s ease-out;
+}
+
+@keyframes added {
+  from {
+    background: var(--p-color-bg-surface-info);
+  }
+  to {
+    background: transparent;
+  }
+}
+
+.add {
+  max-width: 420px;
+}
+
+.empty {
+  border: 1px dashed var(--p-color-border);
+  border-radius: var(--p-border-radius-300);
+  padding: var(--p-space-600) var(--p-space-400);
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .name {
+    grid-column: 1;
+    padding-top: var(--p-space-100);
+  }
+
+  .remove {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .values {
+    grid-column: 1 / -1;
+  }
+
+  .picker,
+  .add {
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .added {
+    animation: none;
+  }
+}
