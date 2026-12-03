@@ -48,6 +48,7 @@ import {
   type ProductListItem,
 } from "@/lib/api/products";
 import { SparePartsPicker } from "@/components/admin/spare-parts-picker";
+import { CategoryFilterCombobox } from "@/components/admin/category-filter-combobox";
 import "./products-table.css";
 
 const PAGE_SIZE = 20;
@@ -912,14 +913,9 @@ function AdminProductsList({
       <Card padding="0">
         <div className="admin-products-toolbar">
           <div className="products-category-filter">
-            <Select
-              label="Filtrer par catégorie"
-              labelHidden
+            <CategoryFilterCombobox
+              categories={categories}
               disabled={bulkDeleting}
-              options={[
-                { label: "Filtrer par catégories", value: "" },
-                ...categories.map((category) => ({ label: category.title, value: category.id })),
-              ]}
               value={filters.category}
               onChange={(value) => updateFilter("category", value)}
             />

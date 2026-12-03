@@ -12,7 +12,8 @@
 }
 
 .products-category-filter {
-  width: 240px;
+  width: 340px;
+  max-width: 100%;
 }
 
 .products-bulk-controls {
