@@ -2,8 +2,9 @@
 
 import { OptimizedImage } from "@/components/shared/optimized-image";
 import { Carousel, CarouselContent, CarouselItem, useCarousel } from "@/components/ui/carousel";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import Link from "next/link";
+import { Instrument_Sans } from "next/font/google";
 import { useRouter } from "next/navigation";
 import {
   PiCaretLeftBold as ChevronLeft,
@@ -40,6 +41,9 @@ import { toast } from "sonner";
 import { getClientSession, subscribeToClientSession, type ClientSession } from "@/lib/client-auth";
 
 import "./product.css";
+
+// Body text of the product page: Instrument Sans stays readable at small sizes and keeps plain zeros for colour codes; Oswald stays for the title and price.
+const pdFont = Instrument_Sans({ subsets: ["latin"], variable: "--pd-font", display: "swap" });
 
 function parsePrice(value: string | null | undefined): number {
   const n = parseFloat(String(value ?? "").replace(/[^0-9.-]/g, ""));
@@ -159,9 +163,7 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
   const [associatedProducts, setAssociatedProducts] = useState<ProductCardProduct[]>([]);
   const addItem = useCartStore((s) => s.addItem);
   const addRecentlyViewed = useRecentlyViewedStore((s) => s.addView);
-  const [tab, setTab] = useState<string>(
-    "description",
-  );
+  const [tab, setTab] = useState<"description" | "specs" | "documents">("description");
   const [attachmentIndex, setAttachmentIndex] = useState(0);
 
   const recordedViewRef = useRef<string | null>(null);
@@ -578,20 +580,47 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
     window.setTimeout(() => setJustAdded(false), 1800);
   };
   const inStock = stockBadgeLabel !== "Rupture de stock";
+  const lowStock = inStock && maxPurchasableQty != null && maxPurchasableQty > 0 && maxPurchasableQty <= 5;
+  const attachments = product.attachments ?? [];
+  const specRows = [
+    ...(product.brand?.title ? [{ label: "Marque", value: product.brand.title }] : []),
+    ...(product.reference || displayedSku ? [{ label: "Référence", value: product.reference || displayedSku || "" }] : []),
+    ...displayAttributes.map((a) => ({ label: a.attribute?.name ?? "Caractéristique", value: a.term?.name ?? "" })),
+  ];
+  // Description, Caractéristiques and Documents share one tab bar. Documents only appears when the product has some.
+  const infoTabs: Array<{ id: "description" | "specs" | "documents"; label: string; count?: number }> = [
+    { id: "description", label: "Description" },
+    { id: "specs", label: "Caractéristiques" },
+    ...(attachments.length > 0 ? [{ id: "documents" as const, label: "Documents", count: attachments.length }] : []),
+  ];
+  const activeTab = infoTabs.some((t) => t.id === tab) ? tab : "description";
+  // Arrow keys, Home and End move between tabs, as in any tab bar.
+  const onTabKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const ids = infoTabs.map((t) => t.id);
+    const at = ids.indexOf(activeTab);
+    let next = at;
+    if (event.key === "ArrowRight") next = (at + 1) % ids.length;
+    else if (event.key === "ArrowLeft") next = (at - 1 + ids.length) % ids.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = ids.length - 1;
+    else return;
+    event.preventDefault();
+    setTab(ids[next]);
+    document.getElementById(`pd-tab-${ids[next]}`)?.focus();
+  };
 
   return (
-    <main className="pd">
-      <div className="pd-band">
+    <main className={cn("pd", pdFont.variable)}>
       <div className="pd-wrap">
         <nav aria-label="Fil d’Ariane" className="pd-crumbs">
           <Link href="/">Accueil</Link>
           {categorySlug ? (
             <>
-              <ChevronRight className="size-3.5" aria-hidden="true" />
+              <ChevronRight className="size-3" aria-hidden="true" />
               <Link href={`/${categorySlug}`}>{prettySlug(categorySlug)}</Link>
             </>
           ) : null}
-          <ChevronRight className="size-3.5" aria-hidden="true" />
+          <ChevronRight className="size-3" aria-hidden="true" />
           <span aria-current="page">{product.title}</span>
         </nav>
 
@@ -599,18 +628,17 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
           <div className="pd-gallery">
             <div className="pd-mat">
               <div className="pd-stage" ref={stageRef}>
-                <span className="pd-frame" aria-hidden="true" />
                 {selectedImageUrl ? (
                   <OptimizedImage
                     ref={imgRef}
                     src={selectedImageUrl}
                     alt={selectedImageIndex > 0 ? `${product.title} - photo ${selectedImageIndex + 1}` : product.title}
                     fill
-                    sizes="(min-width: 1024px) 45vw, 100vw"
+                    sizes="(min-width: 1024px) 40vw, 100vw"
                     preload={selectedImageIndex === 0}
                   />
                 ) : (
-                  <div className="pd-empty"><Package className="size-20" aria-hidden="true" /></div>
+                  <div className="pd-empty"><Package className="size-16" aria-hidden="true" /></div>
                 )}
                 {selectedImageUrl ? (
                   <>
@@ -624,22 +652,19 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
                       onClick={() => { hideLens(); setLightboxZoom(false); setLightbox(true); }}
                     />
                     <span className="pd-hint" aria-hidden="true">
-                      <ZoomIn className="size-4" />
-                      <span className="pd-hint-mouse">Survolez pour zoomer, cliquez pour agrandir</span>
+                      <ZoomIn className="size-3.5" />
+                      <span className="pd-hint-mouse">Survolez pour zoomer</span>
                       <span className="pd-hint-touch">Touchez pour agrandir</span>
                     </span>
                   </>
                 ) : null}
                 {images.length > 1 ? (
                   <>
-                    <span className="pd-count" aria-hidden="true">
-                      {String(selectedImageIndex + 1).padStart(2, "0")} / {String(images.length).padStart(2, "0")}
-                    </span>
                     <button type="button" className="pd-arrow is-prev" onClick={() => setSelectedImageIndex((prev) => (prev === 0 ? images.length - 1 : prev - 1))} aria-label="Image précédente">
-                      <ChevronLeft className="size-5" aria-hidden="true" />
+                      <ChevronLeft className="size-4" aria-hidden="true" />
                     </button>
                     <button type="button" className="pd-arrow is-next" onClick={() => setSelectedImageIndex((prev) => (prev === images.length - 1 ? 0 : prev + 1))} aria-label="Image suivante">
-                      <ChevronRight className="size-5" aria-hidden="true" />
+                      <ChevronRight className="size-4" aria-hidden="true" />
                     </button>
                   </>
                 ) : null}
@@ -651,7 +676,7 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
                 {images.map((img, idx) => (
                   <li key={`${img}-${idx}`}>
                     <button type="button" className="pd-thumb" onClick={() => setSelectedImageIndex(idx)} aria-label={`Afficher l’image ${idx + 1}`} aria-pressed={idx === selectedImageIndex}>
-                      <OptimizedImage src={getImageUrl(img)} alt={`${product.title} - miniature ${idx + 1}`} fill sizes="80px" />
+                      <OptimizedImage src={getImageUrl(img)} alt="" fill sizes="72px" />
                     </button>
                   </li>
                 ))}
@@ -660,24 +685,23 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
           </div>
 
           <div className="pd-info">
-            {product.brand?.title ? <span className="pd-brand">{product.brand.title}</span> : null}
+            {product.brand?.title ? (
+              product.brand.slug
+                ? <Link href={`/b/${product.brand.slug}`} className="pd-brand" aria-label={`Voir tous les produits ${product.brand.title}`}>{product.brand.title}</Link>
+                : <p className="pd-brand">{product.brand.title}</p>
+            ) : null}
             <h1 className="pd-title">{product.title}</h1>
 
             <div className="pd-meta">
               {product.reference || displayedSku ? (
-                <span className="pd-ref">{product.reference ? `Réf. ${product.reference}` : `SKU ${displayedSku}`}</span>
+                <span>{product.reference ? `Réf. ${product.reference}` : `SKU ${displayedSku}`}</span>
               ) : null}
-              <span className={cn("pd-stock", inStock ? "is-in" : "is-out")}>
-                <i aria-hidden="true" />
-                {stockBadgeLabel}
-                {stockBadgeLabel === "En stock" ? <small>expédié sous 48–72 h</small> : null}
-              </span>
               {typeof ratingScore === "number" && reviewCount != null && reviewCount > 0 ? (
-                <span className="pd-rating">
-                  <Star className="size-4" aria-hidden="true" />
+                <a href="#product-reviews" className="pd-rating">
+                  <Star className="size-3.5" aria-hidden="true" />
                   {ratingScore.toFixed(1)}
-                  <small>({reviewCount} avis)</small>
-                </span>
+                  <span>({reviewCount} avis)</span>
+                </a>
               ) : null}
             </div>
 
@@ -685,26 +709,25 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
               <div className="pd-short" dangerouslySetInnerHTML={{ __html: product.shortDescription.trim() }} />
             ) : null}
 
-            <div className="pd-price">
-              {hasDiscount ? (
-                <span className="pd-ribbon">Promo -{discountPercent}%</span>
-              ) : (
-                <span className="pd-ribbon is-plain">Prix</span>
-              )}
-              <div className="pd-price-row">
-                <div>
-                  <p className="pd-price-now">
-                    <strong>{formatEuroNumber(displayedTtc)} {"\u20ac"}</strong>
-                    <span>TTC</span>
-                  </p>
-                  <p className="pd-price-ht">
-                    soit <strong>{formatEuroNumber(displayedHt)} {"\u20ac"} HT</strong>
-                    {hasDiscount ? <span className="pd-price-old"> &nbsp; {formatEuroNumber(originalTtc)} {"\u20ac"} TTC</span> : null}
-                  </p>
-                </div>
+            {/* The price, on a shop tag hung from a red thread */}
+            <div className="pd-tag">
+              <svg className="pd-thread" viewBox="0 0 120 60" aria-hidden="true" focusable="false">
+                <path d="M2 6 C 40 2, 30 56, 70 44 S 106 30, 118 30" />
+              </svg>
+              <span className="pd-hole" aria-hidden="true" />
+              <div className="pd-tag-body">
                 {hasDiscount ? (
-                  <p className="pd-save">Vous économisez <strong>{formatEuroNumber(originalTtc - displayedTtc)} {"\u20ac"}</strong></p>
+                  <p className="pd-was">
+                    <s>{formatEuroNumber(originalTtc)} {"€"}</s>
+                    <span className="pd-off">-{discountPercent} %</span>
+                  </p>
                 ) : null}
+                <p className="pd-now-price">
+                  <strong>{formatEuroNumber(displayedTtc)} {"€"}</strong>
+                  <span>TTC</span>
+                </p>
+                <p className="pd-ht">{formatEuroNumber(displayedHt)} {"€"} HT</p>
+                {hasDiscount ? <p className="pd-save">Vous économisez {formatEuroNumber(originalTtc - displayedTtc)} {"€"}</p> : null}
               </div>
             </div>
 
@@ -712,9 +735,10 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
               <div className="pd-opts">
                 {optionGroups.map((group) => {
                   const value = chosenTermId(group);
+                  const current = group.terms.find((t) => t.termId === value)?.termName;
                   return (
                     <fieldset key={group.attributeId} className="pd-opt">
-                      <legend>{group.attributeName}</legend>
+                      <legend>{group.attributeName}{current ? <span> : {current}</span> : null}</legend>
                       <div className="pd-chips">
                         {group.terms.map((term) => (
                           <button
@@ -739,121 +763,108 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
               </div>
             ) : null}
 
-            <div className="pd-buy">
-              <div>
-                <p className="pd-label" id="pd-qty-label">Quantité</p>
-                <div className="pd-qty" role="group" aria-labelledby="pd-qty-label">
-                  <button type="button" onClick={() => setQuantity((q) => Math.max(1, q - 1))} disabled={effectiveQuantity <= 1} aria-label="Diminuer la quantité">
-                    <Minus className="size-5" aria-hidden="true" />
-                  </button>
-                  <output aria-live="polite">{effectiveQuantity}</output>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuantity((q) => {
-                        const next = Math.max(1, q) + 1;
-                        if (maxPurchasableQty == null) return next;
-                        return Math.min(next, Math.max(1, maxPurchasableQty));
-                      });
-                    }}
-                    disabled={maxPurchasableQty != null && (maxPurchasableQty <= 0 || effectiveQuantity >= maxPurchasableQty)}
-                    aria-label="Augmenter la quantité">
-                    <Plus className="size-5" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
+            <p className={cn("pd-stock", inStock ? "is-in" : "is-out")}>
+              {inStock ? <Check className="size-4" aria-hidden="true" /> : <Close className="size-4" aria-hidden="true" />}
+              <strong>{lowStock ? `Plus que ${maxPurchasableQty} en stock` : stockBadgeLabel}</strong>
+              {inStock ? <span>Expédié sous 48 à 72 h</span> : null}
+            </p>
 
-              <div className="pd-actions">
-                <button type="button" className={cn("pd-add", justAdded && "is-done")} disabled={unavailable} onClick={handleAdd}>
-                  {justAdded ? <Check className="size-6" aria-hidden="true" /> : <ShoppingCart className="size-6" aria-hidden="true" />}
-                  {justAdded ? "Ajouté au panier" : "Ajouter au panier"}
+            <div className="pd-buy">
+              <div className="pd-qty" role="group" aria-label="Quantité">
+                <button type="button" onClick={() => setQuantity((q) => Math.max(1, q - 1))} disabled={effectiveQuantity <= 1} aria-label="Diminuer la quantité">
+                  <Minus className="size-4" aria-hidden="true" />
                 </button>
+                <output aria-live="polite" aria-label="Quantité">{effectiveQuantity}</output>
                 <button
                   type="button"
-                  className="pd-now"
-                  disabled={unavailable}
                   onClick={() => {
-                    addToCart();
-                    router.push("/checkout");
-                  }}>
-                  Acheter maintenant
+                    setQuantity((q) => {
+                      const next = Math.max(1, q) + 1;
+                      if (maxPurchasableQty == null) return next;
+                      return Math.min(next, Math.max(1, maxPurchasableQty));
+                    });
+                  }}
+                  disabled={maxPurchasableQty != null && (maxPurchasableQty <= 0 || effectiveQuantity >= maxPurchasableQty)}
+                  aria-label="Augmenter la quantité">
+                  <Plus className="size-4" aria-hidden="true" />
                 </button>
               </div>
+              <button type="button" className={cn("pd-add", justAdded && "is-done")} disabled={unavailable} onClick={handleAdd}>
+                {justAdded ? <Check className="size-5" aria-hidden="true" /> : <ShoppingCart className="size-5" aria-hidden="true" />}
+                {justAdded ? "Ajouté au panier" : "Ajouter au panier"}
+              </button>
             </div>
+            <button
+              type="button"
+              className="pd-now"
+              disabled={unavailable}
+              onClick={() => {
+                addToCart();
+                router.push("/checkout");
+              }}>
+              Acheter maintenant
+            </button>
 
             <ul className="pd-trust">
-              <li><span className="ico"><Truck className="size-6" aria-hidden="true" /></span><span>Livraison France &amp; Europe<b>48-72 h</b></span></li>
-              <li><span className="ico"><ShieldCheck className="size-6" aria-hidden="true" /></span><span>Garantie &amp; SAV<b>Atelier agréé</b></span></li>
-              <li><span className="ico"><CreditCard className="size-6" aria-hidden="true" /></span><span>Paiement sécurisé<b>Options au panier</b></span></li>
+              <li><Truck className="size-5" aria-hidden="true" /><span><b>Livraison en France et en Europe</b> sous 48 à 72 h</span></li>
+              <li><ShieldCheck className="size-5" aria-hidden="true" /><span><b>Garantie et SAV</b> par notre atelier agréé</span></li>
+              <li><CreditCard className="size-5" aria-hidden="true" /><span><b>Paiement sécurisé</b>, moyens de paiement au panier</span></li>
             </ul>
           </div>
         </section>
 
-      </div>
-      </div>
-
-      <div className="pd-wrap">
-        <section className="pd-below" id="product-reviews">
-        <div>
-        {/* Product information */}
-        <section className="pd-card">
-          <div className="pd-tabs" role="tablist" aria-label="Informations produit">
-            {[
-              { id: "description", label: "Description" },
-              { id: "details", label: "Détail de produit" },
-              ...((product.attachments ?? []).length > 0
-                ? [{ id: "attachments", label: `Pièces jointes (${(product.attachments ?? []).length})` }]
-                : []),
-            ].map((item) => (
-              <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} onClick={() => setTab(item.id)} className="pd-tab">
+        <section className="pd-info-tabs" aria-label="Informations produit">
+          <div className="pd-tabs" role="tablist" aria-label="Informations produit" onKeyDown={onTabKeyDown}>
+            {infoTabs.map((item) => (
+              <button
+                key={item.id}
+                id={`pd-tab-${item.id}`}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === item.id}
+                aria-controls={`pd-panel-${item.id}`}
+                tabIndex={activeTab === item.id ? 0 : -1}
+                onClick={() => setTab(item.id)}
+                className="pd-tab">
                 {item.label}
+                {item.count != null ? <span className="pd-tab-count">{item.count}</span> : null}
               </button>
             ))}
           </div>
 
-          <div className="px-5 py-6">
-            {tab === "description" ? (
+          <div id={`pd-panel-${activeTab}`} role="tabpanel" aria-labelledby={`pd-tab-${activeTab}`} tabIndex={0} className="pd-panel">
+            {activeTab === "description" ? (
               product.description?.trim() ? (
-                <div>
-                    <RichTextDisplay
-                      content={product.description}
-                      className="pd-rich"
-                    />
-                </div>
+                <RichTextDisplay content={product.description} className="pd-rich" />
               ) : (
-                <p className="text-sm text-slate-500">Aucune description.</p>
+                <p className="pd-quiet">Aucune description pour ce produit.</p>
               )
             ) : null}
 
-            {tab === "details" ? (
-              displayAttributes.length > 0 ? (
-                <table className="pd-spec">
-                  <tbody>
-                    {displayAttributes.map((a, i) => (
-                      <tr key={i}>
-                        <th scope="row">{a.attribute?.name ?? "—"}</th>
-                        <td>{a.term?.name ?? "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            {activeTab === "specs" ? (
+              specRows.length > 0 ? (
+                <dl className="pd-spec">
+                  {specRows.map((row, i) => (
+                    <div key={`${row.label}-${i}`}>
+                      <dt>{row.label}</dt>
+                      <dd>{row.value || "—"}</dd>
+                    </div>
+                  ))}
+                </dl>
               ) : (
-                <p className="text-sm text-slate-500">
-                  Aucun détail technique.
-                </p>
+                <p className="pd-quiet">Aucune caractéristique renseignée.</p>
               )
             ) : null}
 
-            {tab === "attachments" ? (() => {
-              const files = product.attachments ?? [];
-              const index = Math.min(attachmentIndex, files.length - 1);
-              const file = files[index];
+            {activeTab === "documents" ? (() => {
+              const index = Math.min(attachmentIndex, attachments.length - 1);
+              const file = attachments[index];
               if (!file) return null;
               return (
-                <div className="space-y-5">
-                  {files.length > 1 ? (
+                <div className="pd-files">
+                  {attachments.length > 1 ? (
                     <div className="pd-docs" role="listbox" aria-label="Documents du produit">
-                      {files.map((f, i) => (
+                      {attachments.map((f, i) => (
                         <button
                           key={`${f.name}-${i}`}
                           type="button"
@@ -861,168 +872,139 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
                           aria-selected={i === index}
                           onClick={() => setAttachmentIndex(i)}
                           className="pd-doc">
-                          <FilePdf aria-hidden="true" className="h-5 w-5 flex-none" />
+                          <FilePdf aria-hidden="true" className="size-5 flex-none" />
                           <span className="truncate">{f.name}</span>
-                          {f.isPublic === false ? <LockKey aria-label="Réservé aux clients" className="h-4 w-4 flex-none" /> : null}
+                          {f.isPublic === false ? <LockKey aria-label="Réservé aux clients" className="size-4 flex-none" /> : null}
                         </button>
                       ))}
                     </div>
                   ) : null}
-                  <ProductAttachmentPanel
-                    key={`attachment-${index}`}
-                    productId={product.id}
-                    index={index}
-                    file={file}
-                    token={clientSession?.token}
-                  />
+                  <ProductAttachmentPanel key={`attachment-${index}`} productId={product.id} index={index} file={file} token={clientSession?.token} />
                 </div>
               );
             })() : null}
-
-            {tab === "comments" ? (
-              <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-6 text-center">
-                <h3 className="text-base font-semibold text-slate-900">
-                  Avis clients
-                </h3>
-                <p className="mt-1 text-sm text-slate-600">Les avis des clients ayant acheté ce produit sont affichés dans la section Avis clients.</p>
-                <button type="button" onClick={() => document.getElementById("product-reviews")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="mt-3 text-sm font-semibold text-[#153675] underline-offset-4 hover:underline">Voir les avis et donner une note</button>
-              </div>
-            ) : null}
           </div>
         </section>
-        </div>
 
-        <aside className="pd-card">
-          <div className="pd-head">
-            <h2 className="pd-h2">Avis clients</h2>
-            {productReviews?.total ? <span className="pd-rv-count">{productReviews.total} avis</span> : null}
-          </div>
-          {productReviews?.total ? (
-            <div className="pd-rv-sum">
-              <div className="pd-rv-score">
-                <p><strong>{productReviews.avgRating.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}</strong><span>/5</span></p>
+        <section className="pd-section pd-reviews" id="product-reviews" aria-labelledby="pd-rv-title">
+          <div className="pd-rv-side">
+            <h2 id="pd-rv-title" className="pd-h2">Avis clients</h2>
+            {productReviews?.total ? (
+              <div className="pd-rv-sum">
+                <p className="pd-rv-score">
+                  <strong>{productReviews.avgRating.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}</strong>
+                  <span>sur 5, {productReviews.total} avis</span>
+                </p>
                 <div className="pd-rv-stars" aria-hidden="true">
-                  {[1, 2, 3, 4, 5].map((star) => <Star key={star} className={cn("size-5", Math.round(productReviews.avgRating) >= star ? "is-on" : "is-off")} />)}
+                  {[1, 2, 3, 4, 5].map((star) => <Star key={star} className={cn("size-4", Math.round(productReviews.avgRating) >= star ? "is-on" : "is-off")} />)}
+                </div>
+                <div className="pd-rv-bars">
+                  {[5, 4, 3, 2, 1].map((star) => {
+                    const count = productReviews.distribution[star as 1 | 2 | 3 | 4 | 5] ?? 0;
+                    const percentage = (count / productReviews.total) * 100;
+                    return (
+                      <div key={star} className="pd-rv-bar">
+                        <span>{star} <Star className="size-3" aria-hidden="true" /></span>
+                        <i><b style={{ width: `${percentage}%` }} /></i>
+                        <em>{count}</em>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
-              <div className="pd-rv-bars">
-                {[5, 4, 3, 2, 1].map((star) => {
-                  const count = productReviews.distribution[star as 1 | 2 | 3 | 4 | 5] ?? 0;
-                  const percentage = (count / productReviews.total) * 100;
-                  return (
-                    <div key={star} className="pd-rv-bar">
-                      <span>{star}<Star className="size-3.5" aria-hidden="true" /></span>
-                      <i><b style={{ width: `${percentage}%` }} /></i>
-                      <em>{count}</em>
-                    </div>
-                  );
-                })}
+            ) : (
+              <div className="pd-rv-empty">
+                <ChatDots className="size-6" aria-hidden="true" />
+                <p><b>Pas encore d’avis.</b> Les avis sont publiés par les clients qui ont acheté ce produit.</p>
               </div>
-            </div>
-          ) : (
-            <div className="pd-rv-empty">
-              <span className="pd-rv-icon"><ChatDots className="size-9" aria-hidden="true" /></span>
-              <h3>Pas encore d’avis</h3>
-              <p>Les avis sont publiés par les clients qui ont acheté ce produit. Soyez le premier à partager votre expérience.</p>
-              <div className="pd-rv-ghost" aria-hidden="true">
-                {[1, 2, 3, 4, 5].map((star) => <Star key={star} className="size-6" />)}
-              </div>
-            </div>
-          )}
-          <div className={cn("pd-rv-list", !productReviews?.reviews.length && "hidden")}>
-            {productReviews?.reviews.length ? productReviews.reviews.map((review) => (
-              <article key={review.id} className="py-4">
-                <div className="flex items-center gap-1 text-amber-400" aria-label={`${review.rating} sur 5`}>{[1, 2, 3, 4, 5].map((star) => <Star key={star} className={cn("size-4", review.rating >= star ? "fill-current" : "text-slate-200")} />)}</div>
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{review.review}</p>
-                <div className="mt-3 flex items-center justify-between text-xs text-slate-500"><span className="font-medium text-slate-700">{review.name}</span><time dateTime={review.createdAt}>{new Date(review.createdAt).toLocaleDateString("fr-FR")}</time></div>
-              </article>
-            )) : null}
+            )}
           </div>
-          <div className="pd-rv-foot">
+
+          <div className="pd-rv-main">
+            {productReviews?.reviews.length ? (
+              <div className="pd-rv-list">
+                {productReviews.reviews.map((review) => (
+                  <article key={review.id}>
+                    <div className="pd-rv-item-stars" aria-label={`${review.rating} sur 5`}>
+                      {[1, 2, 3, 4, 5].map((star) => <Star key={star} className={cn("size-3.5", review.rating >= star ? "is-on" : "is-off")} aria-hidden="true" />)}
+                    </div>
+                    <p>{review.review}</p>
+                    <footer><b>{review.name}</b><time dateTime={review.createdAt}>{new Date(review.createdAt).toLocaleDateString("fr-FR")}</time></footer>
+                  </article>
+                ))}
+              </div>
+            ) : null}
+
             {reviewAccess === "loading" ? (
-              <p className="flex items-center gap-2 text-sm text-slate-500"><LoaderCircle className="size-4 animate-spin" />Vérification de votre éligibilité…</p>
+              <p className="pd-quiet pd-row"><LoaderCircle className="size-4 animate-spin" aria-hidden="true" />Vérification de votre accès aux avis…</p>
             ) : reviewAccess === "login" ? (
               <div className="pd-rv-note">
-                <span className="pd-rv-note-icon"><LockKey className="size-6" aria-hidden="true" /></span>
-                <div>
-                  <p><b>Un avis ? Connectez-vous d’abord.</b> Vous pourrez le publier après votre achat.</p>
-                  <Link href={`/login?returnTo=${encodeURIComponent(`${detailHref}#product-reviews`)}`} className="pd-rv-link">
-                    Se connecter
-                  </Link>
-                </div>
+                <LockKey className="size-5" aria-hidden="true" />
+                <p><b>Vous avez acheté ce produit ?</b> Connectez-vous pour donner votre avis.</p>
+                <Link href={`/login?returnTo=${encodeURIComponent(`${detailHref}#product-reviews`)}`} className="pd-rv-link">
+                  Se connecter
+                </Link>
               </div>
             ) : reviewAccess === "not-purchased" ? (
               <div className="pd-rv-note">
-                <span className="pd-rv-note-icon"><SealCheck className="size-6" aria-hidden="true" /></span>
+                <SealCheck className="size-5" aria-hidden="true" />
                 <p><b>Avis réservés aux acheteurs.</b> Commandez ce produit pour pouvoir donner votre avis.</p>
               </div>
             ) : reviewAccess === "error" ? (
-              <p role="alert" className="rounded-lg bg-amber-50 p-4 text-sm text-amber-800">Impossible de vérifier votre accès aux avis pour le moment. Veuillez réessayer plus tard.</p>
+              <p role="alert" className="pd-msg is-warn">Impossible de vérifier votre accès aux avis pour le moment. Réessayez plus tard.</p>
             ) : reviewAccess === "submitted" ? (
-              <p role="status" className="rounded-lg bg-emerald-50 p-4 text-sm text-emerald-800">{reviewMessage}</p>
+              <p role="status" className="pd-msg is-ok">{reviewMessage}</p>
             ) : (
-              <form onSubmit={(event) => void handleReviewSubmit(event)} className="space-y-3">
-                <h3 className="text-sm font-semibold text-slate-900">Votre avis</h3>
-                {reviewError ? <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-700">{reviewError}</p> : null}
+              <form onSubmit={(event) => void handleReviewSubmit(event)} className="pd-rv-form">
+                <h3 className="pd-h3">Votre avis</h3>
+                {reviewError ? <p role="alert" className="pd-msg is-err">{reviewError}</p> : null}
                 <div>
-                  <span className="mb-1 block text-xs font-medium text-slate-600">Votre note</span>
-                  <div className="flex items-center gap-1" role="radiogroup" aria-label="Votre note">
+                  <span className="pd-field-label" id="pd-rate-label">Votre note</span>
+                  <div className="pd-rate" role="radiogroup" aria-labelledby="pd-rate-label">
                     {[1, 2, 3, 4, 5].map((star) => (
-                      <button
-                        key={star}
-                        type="button"
-                        role="radio"
-                        aria-checked={reviewRating === star}
-                        aria-label={`${star} sur 5`}
-                        onClick={() => setReviewRating(star)}
-                        className="rounded-sm p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#153675]">
-                        <Star className={cn("size-5", reviewRating >= star ? "fill-amber-400 text-amber-400" : "text-slate-300")} />
+                      <button key={star} type="button" role="radio" aria-checked={reviewRating === star} aria-label={`${star} sur 5`} onClick={() => setReviewRating(star)}>
+                        <Star className={cn("size-5", reviewRating >= star ? "is-on" : "is-off")} aria-hidden="true" />
                       </button>
                     ))}
                   </div>
                 </div>
-                <label className="block text-xs font-medium text-slate-600" htmlFor="product-review-text">Votre commentaire</label>
-                <textarea
-                  id="product-review-text"
-                  value={reviewText}
-                  onChange={(event) => setReviewText(event.target.value)}
-                  required
-                  minLength={1}
-                  maxLength={3000}
-                  rows={4}
-                  placeholder="Partagez votre expérience avec ce produit…"
-                  className="w-full resize-y rounded-md border border-slate-300 bg-white p-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-[#2456b1] focus:ring-2 focus:ring-[#2456b1]/20"
-                />
-                <button
-                  type="submit"
-                  disabled={reviewSubmitting || !reviewText.trim()}
-                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-[#153675] px-4 text-sm font-semibold text-white transition hover:bg-[#0a224f] disabled:cursor-not-allowed disabled:opacity-60">
-                  {reviewSubmitting ? <><LoaderCircle className="size-4 animate-spin" />Envoi…</> : "Envoyer mon avis"}
+                <div>
+                  <label className="pd-field-label" htmlFor="product-review-text">Votre commentaire</label>
+                  <textarea
+                    id="product-review-text"
+                    value={reviewText}
+                    onChange={(event) => setReviewText(event.target.value)}
+                    required
+                    minLength={1}
+                    maxLength={3000}
+                    rows={4}
+                    placeholder="Qualité, tenue à la broderie, couleur…"
+                  />
+                </div>
+                <button type="submit" className="pd-rv-link" disabled={reviewSubmitting || !reviewText.trim()}>
+                  {reviewSubmitting ? <><LoaderCircle className="size-4 animate-spin" aria-hidden="true" />Envoi…</> : "Envoyer mon avis"}
                 </button>
               </form>
             )}
           </div>
-        </aside>
         </section>
 
         {recommendationSections.map((section) => (
-          <Carousel key={section.id} opts={{ align: "start", slidesToScroll: "auto" }} className="mt-10" aria-label={section.title}>
-            <section className="pd-card" aria-labelledby={`pd-reco-${section.id}`}>
-              <div className="pd-head">
+          <Carousel key={section.id} opts={{ align: "start", slidesToScroll: "auto" }} className="pd-reco" aria-label={section.title}>
+            <section aria-labelledby={`pd-reco-${section.id}`}>
+              <div className="pd-reco-head">
                 <h2 id={`pd-reco-${section.id}`} className="pd-h2">{section.title}</h2>
                 <RecommendationArrows title={section.title} />
               </div>
-              <div className="p-4 sm:p-6">
-                <CarouselContent>
-                  {section.items.slice(0, 12).map((relatedProduct) => (
-                    <CarouselItem key={relatedProduct.id} className="basis-1/2 sm:basis-1/3 lg:basis-1/5 xl:basis-1/6">
-                      <div className="h-full">
-                        <ProductCard product={relatedProduct} categorySlug={categorySlug} />
-                      </div>
-                    </CarouselItem>
-                  ))}
-                </CarouselContent>
-              </div>
+              <CarouselContent>
+                {section.items.slice(0, 12).map((relatedProduct) => (
+                  <CarouselItem key={relatedProduct.id} className="basis-1/2 sm:basis-1/3 lg:basis-1/4 xl:basis-1/5">
+                    <div className="h-full">
+                      <ProductCard product={relatedProduct} categorySlug={categorySlug} />
+                    </div>
+                  </CarouselItem>
+                ))}
+              </CarouselContent>
             </section>
           </Carousel>
         ))}
@@ -1031,9 +1013,9 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
       {lightbox && selectedImageUrl ? (
         <div className="pd-lb" role="dialog" aria-modal="true" aria-label={`Photos de ${product.title}`}>
           <div className="pd-lb-top">
-            <p>{product.title}{images.length > 1 ? <span> · {selectedImageIndex + 1} / {images.length}</span> : null}</p>
+            <p>{product.title}{images.length > 1 ? <span> ({selectedImageIndex + 1} sur {images.length})</span> : null}</p>
             <button ref={closeRef} type="button" onClick={() => setLightbox(false)} aria-label="Fermer">
-              <Close className="size-6" aria-hidden="true" />
+              <Close className="size-5" aria-hidden="true" />
             </button>
           </div>
           <div className={cn("pd-lb-view", lightboxZoom && "is-zoomed")} onClick={(event) => { if (event.target === event.currentTarget) setLightbox(false); }}>
@@ -1043,16 +1025,16 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
           {images.length > 1 ? (
             <>
               <button type="button" className="pd-lb-arrow is-prev" onClick={() => setSelectedImageIndex((prev) => (prev === 0 ? images.length - 1 : prev - 1))} aria-label="Image précédente">
-                <ChevronLeft className="size-6" aria-hidden="true" />
+                <ChevronLeft className="size-5" aria-hidden="true" />
               </button>
               <button type="button" className="pd-lb-arrow is-next" onClick={() => setSelectedImageIndex((prev) => (prev === images.length - 1 ? 0 : prev + 1))} aria-label="Image suivante">
-                <ChevronRight className="size-6" aria-hidden="true" />
+                <ChevronRight className="size-5" aria-hidden="true" />
               </button>
               <ul className="pd-lb-thumbs">
                 {images.map((img, idx) => (
                   <li key={`${img}-lb-${idx}`}>
                     <button type="button" aria-pressed={idx === selectedImageIndex} aria-label={`Afficher l’image ${idx + 1}`} onClick={() => setSelectedImageIndex(idx)}>
-                      <OptimizedImage src={getImageUrl(img)} alt={`${product.title} - miniature ${idx + 1}`} fill sizes="64px" />
+                      <OptimizedImage src={getImageUrl(img)} alt="" fill sizes="64px" />
                     </button>
                   </li>
                 ))}
@@ -1065,7 +1047,7 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
 
       <div className="pd-bar">
         <div className="pd-bar-price">
-          <strong>{formatEuroNumber(displayedTtc)} {"\u20ac"}</strong>
+          <strong>{formatEuroNumber(displayedTtc)} {"€"}</strong>
           <small>TTC</small>
         </div>
         <button type="button" className="pd-add" disabled={unavailable} onClick={handleAdd}>
