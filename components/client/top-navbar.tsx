@@ -263,11 +263,7 @@ export function TopNavBar() {
       {headerConfig.showUtilityBar ? <div
         className="hidden h-9 bg-[#10295f] text-xs text-white lg:block"
         style={{ backgroundColor: headerConfig.utilityColor, color: headerConfig.utilityTextColor }}>
-        <div className="mx-auto flex h-full max-w-[1500px] items-center justify-between gap-6 px-4">
-          <p className="flex min-w-0 items-center gap-2 truncate">
-            <Clock className="size-4 shrink-0 opacity-80" aria-hidden="true" />
-            <span className="truncate">{headerConfig.promoText?.trim() || formatOpeningHours(headerConfig)}</span>
-          </p>
+        <div className="mx-auto flex h-full max-w-[1500px] items-center justify-end gap-6 px-4">
           <div className="flex shrink-0 items-center gap-5 font-medium">
             <Link href={telHref(headerConfig.phoneNumber)} className="inline-flex items-center gap-1.5 transition-opacity hover:opacity-80">
               <Phone className="size-4" aria-hidden="true" /> {headerConfig.phoneNumber}
