@@ -21,6 +21,9 @@ export type SiteSeo = {
   indexable: boolean;
   /** False when the opening (loading) screen is switched off. */
   splashEnabled: boolean;
+  /** Snow falls over the storefront, and how much. */
+  snowEnabled: boolean;
+  snowIntensity: "light" | "normal" | "storm";
   /** Who the shop is, for structured data and the llms.txt file (Identité and Contact settings). */
   description: string;
   logo: string | null;
@@ -66,6 +69,8 @@ export const getSiteSeo = cache(async (): Promise<SiteSeo> => {
     ogImage: ogImage ? resolveUploadUrl(ogImage, baseUrl) : null,
     indexable: !robots.includes("noindex"),
     splashEnabled: data.splashEnabled !== false,
+    snowEnabled: data.snowEnabled === true,
+    snowIntensity: data.snowIntensity === "light" || data.snowIntensity === "storm" ? data.snowIntensity : "normal",
     description: text(data.description) || text(data.metaDescription),
     logo: text(data.logo) ? resolveUploadUrl(text(data.logo), baseUrl) : null,
     contactEmail: text(data.contactEmail) || null,

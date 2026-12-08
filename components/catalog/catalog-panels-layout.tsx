@@ -65,7 +65,7 @@ export function CatalogPanelsLayout({ config, children }: { config: Partial<Hero
             aria-expanded={open === side.key}
             onClick={() => setOpen((value) => (value === side.key ? null : side.key))}
             style={{ background: side.color }}
-            className="flex min-h-11 items-center justify-between gap-1 rounded-xl px-3 text-left text-sm font-bold uppercase tracking-wide text-white shadow-sm transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0858b1] sm:min-h-[52px] sm:px-4 sm:text-base"
+            className="snow-drift relative flex min-h-11 items-center justify-between gap-1 rounded-xl px-3 text-left text-sm font-bold uppercase tracking-wide text-white shadow-sm transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0858b1] sm:min-h-[52px] sm:px-4 sm:text-base"
           >
             {side.title}
             <ChevronDown className={cn("size-4 shrink-0 transition-transform duration-200 motion-reduce:transition-none", open === side.key && "rotate-180")} aria-hidden="true" />

@@ -12,6 +12,7 @@ import { ClientVisitTracker } from "@/components/providers/client-visit-tracker"
 import { RecoTracker } from "@/components/providers/reco-tracker";
 import { SiteFooter } from "@/components/footer/site-footer";
 import { SplashScreen } from "@/components/splash/splash-screen";
+import { SnowEffect } from "@/components/snow/snow-effect";
 import { Toaster } from "@/components/ui/sonner";
 import { AgentThemeProvider } from "@/components/providers/agent-theme-provider";
 import { getAgentCommercialName } from "@/lib/agent-commercial-name";
@@ -94,6 +95,7 @@ export default async function RootLayout({
       <body className="min-h-screen! flex flex-col bg-[#F2F5FA]!" suppressHydrationWarning>
         {organizationLd ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(organizationLd) }} /> : null}
         {seo.splashEnabled ? <SplashScreen /> : null}
+        {seo.snowEnabled ? <SnowEffect intensity={seo.snowIntensity} /> : null}
         <ReactQueryProvider>
           <AgentThemeProvider theme={agentTheme}>
             <main className="flex-1!">

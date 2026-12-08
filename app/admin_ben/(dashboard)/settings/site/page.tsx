@@ -34,6 +34,8 @@ type SiteSettings = {
   socialLinks: Record<string, string>;
   locale: string | null;
   splashEnabled: boolean;
+  snowEnabled?: boolean;
+  snowIntensity?: "light" | "normal" | "storm";
 };
 
 const TEXT_KEYS = [
@@ -44,7 +46,8 @@ const TEXT_KEYS = [
 
 type TextKey = (typeof TEXT_KEYS)[number];
 type SocialId = "facebook" | "instagram" | "x" | "youtube" | "tiktok" | "linkedin" | "pinterest" | "whatsapp" | "snapchat";
-type Form = Record<TextKey, string> & { social: Record<SocialId, string>; splashEnabled: boolean };
+type SnowIntensity = "light" | "normal" | "storm";
+type Form = Record<TextKey, string> & { social: Record<SocialId, string>; splashEnabled: boolean; snowEnabled: boolean; snowIntensity: SnowIntensity };
 
 /** The social networks the shop can link to. Each has its brand colour and its logo (Font Awesome brand icons) for its tile. */
 const SOCIAL: Array<{ id: SocialId; label: string; placeholder: string; background: string; color?: string; glyph: React.ReactNode }> = [
@@ -76,7 +79,7 @@ const SECTIONS: Array<{ id: string; label: string; icon: LucideIcon; tone: strin
 ];
 
 function toForm(settings: SiteSettings): Form {
-  const form = { splashEnabled: settings.splashEnabled !== false, social: Object.fromEntries(SOCIAL.map((network) => [network.id, settings.socialLinks?.[network.id] ?? ""])) } as Form;
+  const form = { splashEnabled: settings.splashEnabled !== false, snowEnabled: settings.snowEnabled === true, snowIntensity: settings.snowIntensity ?? "normal", social: Object.fromEntries(SOCIAL.map((network) => [network.id, settings.socialLinks?.[network.id] ?? ""])) } as Form;
   for (const key of TEXT_KEYS) form[key] = settings[key] ?? "";
   return form;
 }
@@ -187,7 +190,7 @@ export default function SiteSettingsPage() {
         return;
       }
     }
-    const payload: Record<string, unknown> = { splashEnabled: form.splashEnabled };
+    const payload: Record<string, unknown> = { splashEnabled: form.splashEnabled, snowEnabled: form.snowEnabled, snowIntensity: form.snowIntensity };
     for (const key of TEXT_KEYS) payload[key] = form[key].trim();
     payload.socialLinks = Object.fromEntries(SOCIAL.map((network) => [network.id, form.social[network.id].trim()]).filter(([, link]) => link));
     setSaving(true);
@@ -274,6 +277,24 @@ export default function SiteSettingsPage() {
                 checked={form.splashEnabled}
                 onChange={(splashEnabled) => setForm((current) => (current ? { ...current, splashEnabled } : current))}
               />
+              <Checkbox
+                label="Faire tomber la neige sur la boutique"
+                helpText="Des flocons tombent doucement sur toutes les pages de la boutique, avec un peu de vent qui suit la souris et le défilement. Sans effet pour les visiteurs qui ont réduit les animations sur leur appareil. Pas de neige dans l’administration."
+                checked={form.snowEnabled}
+                onChange={(snowEnabled) => setForm((current) => (current ? { ...current, snowEnabled } : current))}
+              />
+              {form.snowEnabled ? (
+                <Select
+                  label="Quantité de neige"
+                  options={[
+                    { label: "Légère : quelques flocons", value: "light" },
+                    { label: "Normale : chute régulière", value: "normal" },
+                    { label: "Tempête : neige dense et vent fort", value: "storm" },
+                  ]}
+                  value={form.snowIntensity}
+                  onChange={(value) => setForm((current) => (current ? { ...current, snowIntensity: value as SnowIntensity } : current))}
+                />
+              ) : null}
             </FormLayout>
           </Section>
 

@@ -557,8 +557,9 @@ export function CategoryPanel({
       style={{ ["--panel" as string]: color }}
     >
       <h2
-        className={cn("relative overflow-hidden rounded-[6px]", !collapsed && "lg:rounded-b-none lg:rounded-t-[6px]")}
+        className={cn("snow-panel relative overflow-hidden rounded-[6px]", !collapsed && "lg:rounded-b-none lg:rounded-t-[6px]")}
         style={{ background: color }}
+        data-mirrored={mirrored ? "" : undefined}
       >
         {/* Mobile: only the title is shown; it opens the list under the buttons. */}
         <button

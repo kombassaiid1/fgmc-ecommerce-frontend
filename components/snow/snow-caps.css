@@ -1,0 +1,113 @@
+/*
+ * Snow on the storefront: drifts lying on buttons and icicle caps on the header, the product cards and the nuancier
+ * panel. Only when snow is switched on in Paramètres → Site (SnowEffect puts data-snow on <html>); never in the admin.
+ * Purely decorative: no pointer events, hidden from assistive technology (pseudo-elements without text).
+ */
+:root {
+  --snow-garland: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 120 34%27%3E%3Cpath d=%27M0 2 Q14 16 28 2 M-0 2%27 fill=%27none%27/%3E%3Cpath d=%27M0 5 Q60 26 120 5%27 fill=%27none%27 stroke=%27%2326332b%27 stroke-width=%271.4%27/%3E%3Cg%3E%3Ccircle cx=%2714%27 cy=%2716%27 r=%277%27 fill=%27%23ff4d5a%27 opacity=%270.28%27/%3E%3Crect x=%2712.5%27 y=%279%27 width=%273%27 height=%274%27 rx=%271%27 fill=%27%2326332b%27/%3E%3Cellipse cx=%2714%27 cy=%2715%27 rx=%273.2%27 ry=%274.6%27 fill=%27%23ff4d5a%27/%3E%3Cellipse cx=%2713%27 cy=%2713.6%27 rx=%270.9%27 ry=%271.4%27 fill=%27%23fff%27 opacity=%270.8%27/%3E%3Canimate attributeName=%27opacity%27 values=%271%3B0.35%3B1%27 dur=%271.4s%27 begin=%270.0s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2736%27 cy=%2723%27 r=%277%27 fill=%27%23ffd23f%27 opacity=%270.28%27/%3E%3Crect x=%2734.5%27 y=%2716%27 width=%273%27 height=%274%27 rx=%271%27 fill=%27%2326332b%27/%3E%3Cellipse cx=%2736%27 cy=%2722%27 rx=%273.2%27 ry=%274.6%27 fill=%27%23ffd23f%27/%3E%3Cellipse cx=%2735%27 cy=%2720.6%27 rx=%270.9%27 ry=%271.4%27 fill=%27%23fff%27 opacity=%270.8%27/%3E%3Canimate attributeName=%27opacity%27 values=%271%3B0.35%3B1%27 dur=%271.7999999999999998s%27 begin=%270.35s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2760%27 cy=%2726%27 r=%277%27 fill=%27%234dc3ff%27 opacity=%270.28%27/%3E%3Crect x=%2758.5%27 y=%2719%27 width=%273%27 height=%274%27 rx=%271%27 fill=%27%2326332b%27/%3E%3Cellipse cx=%2760%27 cy=%2725%27 rx=%273.2%27 ry=%274.6%27 fill=%27%234dc3ff%27/%3E%3Cellipse cx=%2759%27 cy=%2723.6%27 rx=%270.9%27 ry=%271.4%27 fill=%27%23fff%27 opacity=%270.8%27/%3E%3Canimate attributeName=%27opacity%27 values=%271%3B0.35%3B1%27 dur=%272.2s%27 begin=%270.7s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2784%27 cy=%2723%27 r=%277%27 fill=%27%235fe08a%27 opacity=%270.28%27/%3E%3Crect x=%2782.5%27 y=%2716%27 width=%273%27 height=%274%27 rx=%271%27 fill=%27%2326332b%27/%3E%3Cellipse cx=%2784%27 cy=%2722%27 rx=%273.2%27 ry=%274.6%27 fill=%27%235fe08a%27/%3E%3Cellipse cx=%2783%27 cy=%2720.6%27 rx=%270.9%27 ry=%271.4%27 fill=%27%23fff%27 opacity=%270.8%27/%3E%3Canimate attributeName=%27opacity%27 values=%271%3B0.35%3B1%27 dur=%271.4s%27 begin=%271.0499999999999998s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%27106%27 cy=%2716%27 r=%277%27 fill=%27%23ff4d5a%27 opacity=%270.28%27/%3E%3Crect x=%27104.5%27 y=%279%27 width=%273%27 height=%274%27 rx=%271%27 fill=%27%2326332b%27/%3E%3Cellipse cx=%27106%27 cy=%2715%27 rx=%273.2%27 ry=%274.6%27 fill=%27%23ff4d5a%27/%3E%3Cellipse cx=%27105%27 cy=%2713.6%27 rx=%270.9%27 ry=%271.4%27 fill=%27%23fff%27 opacity=%270.8%27/%3E%3Canimate attributeName=%27opacity%27 values=%271%3B0.35%3B1%27 dur=%271.7999999999999998s%27 begin=%271.4s%27 repeatCount=%27indefinite%27/%3E%3C/g%3E%3C/svg%3E");
+  --snow-garland-still: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 120 34%27%3E%3Cpath d=%27M0 2 Q14 16 28 2 M-0 2%27 fill=%27none%27/%3E%3Cpath d=%27M0 5 Q60 26 120 5%27 fill=%27none%27 stroke=%27%2326332b%27 stroke-width=%271.4%27/%3E%3Cg%3E%3Ccircle cx=%2714%27 cy=%2716%27 r=%277%27 fill=%27%23ff4d5a%27 opacity=%270.28%27/%3E%3Crect x=%2712.5%27 y=%279%27 width=%273%27 height=%274%27 rx=%271%27 fill=%27%2326332b%27/%3E%3Cellipse cx=%2714%27 cy=%2715%27 rx=%273.2%27 ry=%274.6%27 fill=%27%23ff4d5a%27/%3E%3Cellipse cx=%2713%27 cy=%2713.6%27 rx=%270.9%27 ry=%271.4%27 fill=%27%23fff%27 opacity=%270.8%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2736%27 cy=%2723%27 r=%277%27 fill=%27%23ffd23f%27 opacity=%270.28%27/%3E%3Crect x=%2734.5%27 y=%2716%27 width=%273%27 height=%274%27 rx=%271%27 fill=%27%2326332b%27/%3E%3Cellipse cx=%2736%27 cy=%2722%27 rx=%273.2%27 ry=%274.6%27 fill=%27%23ffd23f%27/%3E%3Cellipse cx=%2735%27 cy=%2720.6%27 rx=%270.9%27 ry=%271.4%27 fill=%27%23fff%27 opacity=%270.8%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2760%27 cy=%2726%27 r=%277%27 fill=%27%234dc3ff%27 opacity=%270.28%27/%3E%3Crect x=%2758.5%27 y=%2719%27 width=%273%27 height=%274%27 rx=%271%27 fill=%27%2326332b%27/%3E%3Cellipse cx=%2760%27 cy=%2725%27 rx=%273.2%27 ry=%274.6%27 fill=%27%234dc3ff%27/%3E%3Cellipse cx=%2759%27 cy=%2723.6%27 rx=%270.9%27 ry=%271.4%27 fill=%27%23fff%27 opacity=%270.8%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%2784%27 cy=%2723%27 r=%277%27 fill=%27%235fe08a%27 opacity=%270.28%27/%3E%3Crect x=%2782.5%27 y=%2716%27 width=%273%27 height=%274%27 rx=%271%27 fill=%27%2326332b%27/%3E%3Cellipse cx=%2784%27 cy=%2722%27 rx=%273.2%27 ry=%274.6%27 fill=%27%235fe08a%27/%3E%3Cellipse cx=%2783%27 cy=%2720.6%27 rx=%270.9%27 ry=%271.4%27 fill=%27%23fff%27 opacity=%270.8%27/%3E%3C/g%3E%3Cg%3E%3Ccircle cx=%27106%27 cy=%2716%27 r=%277%27 fill=%27%23ff4d5a%27 opacity=%270.28%27/%3E%3Crect x=%27104.5%27 y=%279%27 width=%273%27 height=%274%27 rx=%271%27 fill=%27%2326332b%27/%3E%3Cellipse cx=%27106%27 cy=%2715%27 rx=%273.2%27 ry=%274.6%27 fill=%27%23ff4d5a%27/%3E%3Cellipse cx=%27105%27 cy=%2713.6%27 rx=%270.9%27 ry=%271.4%27 fill=%27%23fff%27 opacity=%270.8%27/%3E%3C/g%3E%3C/svg%3E");
+  --snow-hills: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 600 44%27 preserveAspectRatio=%27none%27%3E%3Cpath d=%27M0 0 H600 V18 C560 30 520 24 480 30 C430 38 400 22 350 28 C300 34 250 40 200 30 C150 22 110 36 60 30 C30 26 12 30 0 28 Z%27 fill=%27%23c9dcf3%27 transform=%27translate%280 3%29%27/%3E%3Cpath d=%27M0 0 H600 V15 C560 27 520 21 480 27 C430 35 400 19 350 25 C300 31 250 37 200 27 C150 19 110 33 60 27 C30 23 12 27 0 25 Z%27 fill=%27%23fff%27/%3E%3C/svg%3E");
+  --snow-cap: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 120 52%27%3E%3Cdefs%3E%3ClinearGradient id=%27ice%27 x1=%270%27 y1=%270%27 x2=%270%27 y2=%271%27%3E%3Cstop offset=%270%27 stop-color=%27%23f4f9ff%27/%3E%3Cstop offset=%270.5%27 stop-color=%27%23d6e8fa%27/%3E%3Cstop offset=%271%27 stop-color=%27%23b5d3f2%27 stop-opacity=%270.75%27/%3E%3C/linearGradient%3E%3Cfilter id=%27snow%27 x=%27-10%25%27 y=%27-10%25%27 width=%27120%25%27 height=%27140%25%27%3E%3CfeOffset in=%27SourceAlpha%27 dy=%27-2.6%27 result=%27up%27/%3E%3CfeComposite in=%27SourceAlpha%27 in2=%27up%27 operator=%27out%27 result=%27rim%27/%3E%3CfeGaussianBlur in=%27rim%27 stdDeviation=%271.3%27 result=%27rimb%27/%3E%3CfeFlood flood-color=%27%239fbbe0%27 result=%27blue%27/%3E%3CfeComposite in=%27blue%27 in2=%27rimb%27 operator=%27in%27 result=%27shade%27/%3E%3CfeComposite in=%27shade%27 in2=%27SourceAlpha%27 operator=%27in%27 result=%27shadein%27/%3E%3CfeGaussianBlur in=%27SourceAlpha%27 stdDeviation=%271.6%27 result=%27bump%27/%3E%3CfeSpecularLighting in=%27bump%27 surfaceScale=%273%27 specularConstant=%270.45%27 specularExponent=%2718%27 lighting-color=%27%23ffffff%27 result=%27spec%27%3E%3CfeDistantLight azimuth=%27235%27 elevation=%2755%27/%3E%3C/feSpecularLighting%3E%3CfeComposite in=%27spec%27 in2=%27SourceAlpha%27 operator=%27in%27 result=%27specin%27/%3E%3CfeMerge%3E%3CfeMergeNode in=%27SourceGraphic%27/%3E%3CfeMergeNode in=%27shadein%27/%3E%3CfeMergeNode in=%27specin%27/%3E%3C/feMerge%3E%3C/filter%3E%3Cfilter id=%27drop%27 x=%27-10%25%27 y=%27-10%25%27 width=%27120%25%27 height=%27140%25%27%3E%3CfeGaussianBlur in=%27SourceAlpha%27 stdDeviation=%270.9%27/%3E%3CfeOffset dy=%271.2%27/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%27linear%27 slope=%270.28%27/%3E%3C/feComponentTransfer%3E%3CfeMerge%3E%3CfeMergeNode/%3E%3CfeMergeNode in=%27SourceGraphic%27/%3E%3C/feMerge%3E%3C/filter%3E%3C/defs%3E%3Cg filter=%27url%28%23drop%29%27%3E%3Cpath d=%27M3.6 33.5 Q5.2 38.5 6.0 42.5 Q6.8 38.5 8.4 33.5 Z%27 fill=%27url%28%23ice%29%27/%3E%3Cpath d=%27M4.9 34.5 Q5.5 37.5 5.8 40.7%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%270.7%27 stroke-linecap=%27round%27 opacity=%270.85%27/%3E%3Cpath d=%27M22.1 16 Q23.3 19.9 24.0 23.0 Q24.7 19.9 25.9 16 Z%27 fill=%27url%28%23ice%29%27/%3E%3Cpath d=%27M23.1 17 Q23.6 19.1 23.8 21.6%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%270.7%27 stroke-linecap=%27round%27 opacity=%270.85%27/%3E%3Cpath d=%27M33.7 15.4 Q35.2 21.5 36.0 26.4 Q36.8 21.5 38.3 15.4 Z%27 fill=%27url%28%23ice%29%27/%3E%3Cpath d=%27M35.0 16.4 Q35.5 20.4 35.8 24.2%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%270.7%27 stroke-linecap=%27round%27 opacity=%270.85%27/%3E%3Cpath d=%27M50.2 15.6 Q52.0 26.6 53.0 35.6 Q54.0 26.6 55.8 15.6 Z%27 fill=%27url%28%23ice%29%27/%3E%3Cpath d=%27M51.7 16.6 Q52.4 24.6 52.8 31.6%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%270.7%27 stroke-linecap=%27round%27 opacity=%270.85%27/%3E%3Cpath d=%27M59.5 15.6 Q60.8 20.0 61.5 23.6 Q62.2 20.0 63.5 15.6 Z%27 fill=%27url%28%23ice%29%27/%3E%3Cpath d=%27M60.6 16.6 Q61.1 19.2 61.3 22.0%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%270.7%27 stroke-linecap=%27round%27 opacity=%270.85%27/%3E%3Cpath d=%27M67.5 15.4 Q69.1 23.6 70.0 30.4 Q70.9 23.6 72.5 15.4 Z%27 fill=%27url%28%23ice%29%27/%3E%3Cpath d=%27M68.9 16.4 Q69.5 22.1 69.8 27.4%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%270.7%27 stroke-linecap=%27round%27 opacity=%270.85%27/%3E%3Cpath d=%27M83.1 15 Q85.0 27.1 86.0 37.0 Q87.0 27.1 88.9 15 Z%27 fill=%27url%28%23ice%29%27/%3E%3Cpath d=%27M84.7 16 Q85.4 24.9 85.8 32.6%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%270.7%27 stroke-linecap=%27round%27 opacity=%270.85%27/%3E%3Cpath d=%27M91.5 14.8 Q92.8 19.2 93.5 22.8 Q94.2 19.2 95.5 14.8 Z%27 fill=%27url%28%23ice%29%27/%3E%3Cpath d=%27M92.6 15.8 Q93.1 18.4 93.3 21.2%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%270.7%27 stroke-linecap=%27round%27 opacity=%270.85%27/%3E%3Cpath d=%27M97.7 14.4 Q99.2 21.0 100.0 26.4 Q100.8 21.0 102.3 14.4 Z%27 fill=%27url%28%23ice%29%27/%3E%3Cpath d=%27M99.0 15.4 Q99.5 19.8 99.8 24.0%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%270.7%27 stroke-linecap=%27round%27 opacity=%270.85%27/%3E%3Cpath d=%27M106.2 14 Q107.4 17.3 108.0 20.0 Q108.6 17.3 109.8 14 Z%27 fill=%27url%28%23ice%29%27/%3E%3Cpath d=%27M107.2 15 Q107.6 16.7 107.8 18.8%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%270.7%27 stroke-linecap=%27round%27 opacity=%270.85%27/%3E%3Cg fill=%27%23ffffff%27 filter=%27url%28%23snow%29%27%3E%3Cpath d=%27M3 22 C1 12 6 4.5 15 4 C22 3.4 28 5 34 4.6 C44 3.6 52 4.8 60 4.4 C70 3.8 80 5.2 90 5.4 C100 5.6 108 6.4 113 8 C118 9.6 118.5 13.5 114 14 C108 14.6 104 13.6 100 14.6 C95 15.8 91 14.2 86 15.2 C80 16.6 75 14.8 70 15.6 C64 16.8 58 15 53 15.8 C47 16.8 41 15 36 15.6 C30 16.4 25 15.4 21 16.8 C17 18 15.5 21 15.2 25 C14.8 30 13 34 9 34.6 C4.6 35.2 3.6 30 3 22 Z%27/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+}
+
+/*
+ * The snow cap: a drift of snow lying along the top edge and over the top-left corner, shaded in 3D (SVG lighting),
+ * with see-through icicles hanging from it.
+ * White snow would vanish on the white product cards, so they get none.
+ * Elements that clip their content (panels, the nuancier box) get it flush with their top-left corner;
+ * the others (buttons) get it overhanging the corner.
+ */
+html[data-snow] .snow-panel,
+html[data-snow] .pd-add,
+html[data-snow] .sw-add,
+html[data-snow] .snow-drift { position: relative; }
+/* The nuancier box is sticky on wide screens (already positioned); only below that does it need a position. */
+@media (max-width: 1023px) { html[data-snow] .sw-chart { position: relative; } }
+
+html[data-snow] .sw-chart::before,
+html[data-snow] .snow-panel::before,
+html[data-snow] .pd-add::before,
+html[data-snow] .sw-add::before,
+html[data-snow] .snow-drift::before {
+  content: ""; position: absolute; z-index: 3; left: 0; top: 0; width: 104px; height: 45px; pointer-events: none;
+  background: var(--snow-cap) no-repeat left top / 100% 100%;
+}
+/* Boxes that clip: the drawing's own margin (top and left of the snow) is pushed past the edge, so the snow
+   sits right on the box's top edge and its corner, and the clipped corner rounds it like the box. */
+html[data-snow] .sw-chart::before { left: -3px; top: -4px; }
+html[data-snow] .snow-panel::before { left: -2px; top: -3px; width: 78px; height: 34px; }
+/* The panel on the left has its title on the left, so its snow goes on the right corner (mirrored); the right panel keeps it on the left. */
+html[data-snow] .snow-panel:not([data-mirrored])::before { left: auto; right: -2px; transform: scaleX(-1); }
+html[data-snow] .pd-add::before,
+html[data-snow] .sw-add::before,
+html[data-snow] .snow-drift::before { left: -5px; top: -7px; width: 96px; height: 42px; }
+html[data-snow] .pd-add:disabled::before,
+html[data-snow] .sw-add:disabled::before { opacity: 0.6; }
+
+/* Twinkling string lights hanging under the header, over the page and never over the header's own text.
+   The header is already positioned (sticky or relative), so it needs no position rule here. */
+html[data-snow] header.hd-mat::before {
+  content: ""; position: absolute; z-index: 1; left: 0; right: 0; top: 100%; height: 34px; pointer-events: none;
+  background: var(--snow-garland) repeat-x left top / 120px 34px;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-snow] header.hd-mat::before { background-image: var(--snow-garland-still); }
+}
+
+/* The footer lies under a blanket of snow: drifts along its top edge, with glints. */
+html[data-snow] .ft { position: relative; }
+html[data-snow] .ft::before {
+  content: ""; position: absolute; z-index: 3; left: 0; right: 0; top: 0; height: 44px; pointer-events: none;
+  background: var(--snow-hills) no-repeat left top / 100% 100%;
+  filter: drop-shadow(0 1px 1px rgba(20, 44, 91, 0.2));
+}
+html[data-snow] .ft::after {
+  content: ""; position: absolute; z-index: 4; left: 0; right: 0; top: 0; height: 30px; pointer-events: none;
+  background:
+    radial-gradient(circle, #fff 0 1.5px, transparent 2.5px) 12% 8px / 7px 7px no-repeat,
+    radial-gradient(circle, #cfe6ff 0 1.5px, transparent 2.5px) 41% 14px / 7px 7px no-repeat,
+    radial-gradient(circle, #fff 0 1.5px, transparent 2.5px) 73% 10px / 7px 7px no-repeat,
+    radial-gradient(circle, #cfe6ff 0 1.5px, transparent 2.5px) 91% 16px / 7px 7px no-repeat;
+  animation: snow-glint 3.2s ease-in-out infinite;
+}
+@keyframes snow-glint { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { html[data-snow] .ft::after { animation: none; opacity: 0.7; } }
+
+/* A breath of frost on the edges of the screen. */
+.snow-frost {
+  position: fixed; inset: 0; z-index: 44; pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 50%, transparent 62%, rgba(214, 232, 255, 0.22) 100%),
+    linear-gradient(to bottom, rgba(214, 232, 255, 0.16), transparent 9%);
+  animation: snow-in 2.4s ease-out both;
+}
+
+/* Christmas tree in the bottom-right corner (ChristmasTree): wide screens only. */
+.xt { display: none; }
+@media (min-width: 1024px) {
+  .xt {
+    display: block; position: fixed; right: 16px; bottom: 8px; z-index: 44; width: 130px; pointer-events: none;
+    filter: drop-shadow(0 6px 10px rgba(10, 30, 70, 0.25));
+    animation: snow-in 1.6s ease-out both;
+  }
+}
+@media (min-width: 1536px) { .xt { width: 150px; } }
+.xt-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.xt-tree { transform-origin: 60px 140px; animation: xt-sway 6s ease-in-out infinite; }
+@keyframes xt-sway { 0%, 100% { transform: rotate(-0.8deg); } 50% { transform: rotate(0.8deg); } }
+.xt-light { animation: xt-twinkle 2.4s ease-in-out infinite; }
+@keyframes xt-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+.xt-bauble { animation: xt-shine 3.7s ease-in-out infinite; }
+@keyframes xt-shine { 0%, 100% { opacity: 1; } 50% { opacity: 0.82; } }
+.xt-halo { transform-origin: 60px 12px; animation: xt-halo 2.8s ease-in-out infinite; }
+@keyframes xt-halo { 0%, 100% { transform: scale(0.85); opacity: 0.7; } 50% { transform: scale(1.15); opacity: 1; } }
+.xt-star { transform-origin: 60px 12px; animation: xt-star 2.8s ease-in-out infinite; }
+@keyframes xt-star { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) {
+  .xt, .xt-tree, .xt-light, .xt-bauble, .xt-halo, .xt-star { animation: none; }
+}
+
+@media print {
+  html[data-snow] *::before, html[data-snow] *::after { --snow-cap: none; --snow-garland: none; --snow-garland-still: none; --snow-hills: none; }
+  .snow-frost, .xt { display: none; }
+}
