@@ -19,6 +19,10 @@ export type Category = {
   showSubcategories?: boolean;
   /** Storefront: product cards of the category show the quantity in stock. */
   showStock?: boolean;
+  /** Storefront: product pages of the category show the "nuancier" picker. */
+  showSwatchFilter?: boolean;
+  swatchGroupAttributeId?: string | null;
+  swatchColorAttributeId?: string | null;
   parentCategory?: CategorySummary | null;
   _count?: {
     products?: number;
@@ -36,6 +40,9 @@ export type CreateCategoryPayload = {
   parentCategoryId?: string | null;
   showSubcategories?: boolean;
   showStock?: boolean;
+  showSwatchFilter?: boolean;
+  swatchGroupAttributeId?: string | null;
+  swatchColorAttributeId?: string | null;
 };
 
 export type UpdateCategoryPayload = Partial<CreateCategoryPayload>;

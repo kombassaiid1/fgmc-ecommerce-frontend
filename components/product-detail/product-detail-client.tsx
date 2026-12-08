@@ -36,6 +36,7 @@ import { sendProductView } from "@/lib/api/reco";
 import { resolveSpecificPrice } from "@/lib/specific-pricing";
 import { RichTextDisplay } from "@/components/ui/rich-text-display";
 import { ProductCard, type ProductCardProduct } from "@/components/product-card";
+import { SwatchFilter } from "@/components/product-detail/swatch-filter";
 import { getProductById, getProducts } from "@/lib/api/products";
 import { toast } from "sonner";
 import { getClientSession, subscribeToClientSession, type ClientSession } from "@/lib/client-auth";
@@ -812,6 +813,16 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
             </ul>
           </div>
         </section>
+
+        {/* « Nuancier » picker: only renders when the category (or one above it) switched it on in the admin. */}
+        </div>
+        {/* Full width of the page: the picker leaves the 1240px column, the page comes back after it. */}
+        {categorySlug ? (
+          <div className="pd-full">
+            <SwatchFilter categorySlug={categorySlug} currentProductId={product.id} />
+          </div>
+        ) : null}
+        <div className="pd-wrap">
 
         <section className="pd-info-tabs" aria-label="Informations produit">
           <div className="pd-tabs" role="tablist" aria-label="Informations produit" onKeyDown={onTabKeyDown}>

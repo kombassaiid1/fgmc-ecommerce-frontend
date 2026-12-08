@@ -315,3 +315,14 @@ a.pd-brand:hover { text-decoration: underline; }
 .pd-bar .pd-add { min-height: 48px; }
 
 @media (prefers-reduced-motion: reduce) { .pd *, .pd *::before, .pd *::after { transition: none !important; } }
+
+/* Sections that use the whole width of the screen, even inside the framed centre column of the page. */
+.pd-full {
+  position: relative; z-index: 5;
+  width: 100vw; margin-left: calc(50% - 50vw);
+  padding: 0 16px; box-sizing: border-box; background: #fff;
+}
+@media (min-width: 640px) { .pd-full { padding: 0 24px; } }
+@media (min-width: 1536px) { .pd-full { padding: 0 40px; } }
+/* 100vw counts the scrollbar: clip the few pixels instead of adding a horizontal scrollbar. */
+body:has(.pd-full) { overflow-x: clip; }

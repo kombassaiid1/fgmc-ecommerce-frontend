@@ -6,6 +6,9 @@ export type AttributeTerm = {
   slug: string;
   description: string;
   attributeId: string;
+  /** Swatch of the "nuancier" picker: a CSS colour and/or a picture. */
+  swatchColor?: string | null;
+  swatchImage?: string | null;
   createdAt?: string;
   updatedAt?: string;
 };
@@ -48,6 +51,8 @@ export type CreateTermPayload = {
   slug: string;
   description: string;
   attributeId: string;
+  swatchColor?: string | null;
+  swatchImage?: string | null;
 };
 
 export type UpdateTermPayload = Partial<CreateTermPayload>;

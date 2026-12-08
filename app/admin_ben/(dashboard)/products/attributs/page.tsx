@@ -39,6 +39,7 @@ import {
   type Attribute,
   type AttributeTerm,
 } from "@/lib/api/attributes";
+import { MediaPickerDialog } from "@/components/admin/media-picker-dialog";
 
 type AttributeFormState = {
   id?: string;
@@ -53,6 +54,8 @@ type TermFormState = {
   slug: string;
   description: string;
   attributeId: string;
+  swatchColor: string;
+  swatchImage: string;
 };
 
 const EMPTY_ATTRIBUTE_FORM: AttributeFormState = {
@@ -66,7 +69,18 @@ const EMPTY_TERM_FORM: TermFormState = {
   slug: "",
   description: "",
   attributeId: "",
+  swatchColor: "",
+  swatchImage: "",
 };
+
+/** « e11d1d » or « #E11D1D » becomes « #e11d1d »; anything else (a CSS colour name, rgb(...)) is kept as typed. */
+function normalizeColorCode(value: string): string | null {
+  const v = value.trim();
+  if (!v) return null;
+  const hex = v.replace(/^#/, "");
+  if (/^([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex)) return `#${hex.toLowerCase()}`;
+  return v;
+}
 
 function slugify(value: string) {
   return value
@@ -100,6 +114,7 @@ export default function AdminProductAttributesPage() {
   const [attributeSlugWasEdited, setAttributeSlugWasEdited] = useState(false);
 
   const [termFormState, setTermFormState] = useState<TermFormState>(EMPTY_TERM_FORM);
+  const [isTermMediaOpen, setIsTermMediaOpen] = useState(false);
   const [termSlugWasEdited, setTermSlugWasEdited] = useState(false);
 
   const loadData = async () => {
@@ -278,6 +293,8 @@ export default function AdminProductAttributesPage() {
       slug: item.slug,
       description: item.description,
       attributeId: item.attributeId,
+      swatchColor: item.swatchColor ?? "",
+      swatchImage: item.swatchImage ?? "",
     });
     setTermSlugWasEdited(true);
     setTermModalTitle("Modifier le terme");
@@ -367,6 +384,8 @@ export default function AdminProductAttributesPage() {
       slug: termFormState.slug.trim(),
       description: termFormState.description.trim() || "-",
       attributeId: termFormState.attributeId,
+      swatchColor: normalizeColorCode(termFormState.swatchColor),
+      swatchImage: termFormState.swatchImage.trim() || null,
     };
 
     try {
@@ -577,6 +596,7 @@ export default function AdminProductAttributesPage() {
               headings={[
                 { title: "Nom" },
                 { title: "Slug" },
+                { title: "Code couleur" },
                 { title: "Description" },
                 { title: "Actions", alignment: "end" },
               ]}
@@ -591,6 +611,19 @@ export default function AdminProductAttributesPage() {
                 >
                   <IndexTable.Cell>{item.name}</IndexTable.Cell>
                   <IndexTable.Cell>{item.slug}</IndexTable.Cell>
+                  <IndexTable.Cell>
+                    {item.swatchColor ? (
+                      <InlineStack gap="200" blockAlign="center" wrap={false}>
+                        <span
+                          aria-hidden="true"
+                          style={{ width: 18, height: 18, borderRadius: 999, border: "1px solid #c9cccf", background: item.swatchColor }}
+                        />
+                        <Text as="span">{item.swatchColor}</Text>
+                      </InlineStack>
+                    ) : (
+                      <Text as="span" tone="subdued">-</Text>
+                    )}
+                  </IndexTable.Cell>
                   <IndexTable.Cell>
                     <Text as="span" tone="subdued">
                       {item.description || "-"}
@@ -714,9 +747,61 @@ export default function AdminProductAttributesPage() {
               multiline={3}
               autoComplete="off"
             />
+            <BlockStack gap="200">
+              <Text as="p" variant="bodyMd" fontWeight="semibold">Nuancier (facultatif)</Text>
+              <Text as="p" variant="bodySm" tone="subdued">
+                Utilisé par le filtre nuancier des pages produit : un code couleur et/ou une image.
+              </Text>
+              <InlineStack gap="300" blockAlign="end" wrap={false}>
+                <input
+                  type="color"
+                  aria-label="Choisir la couleur"
+                  value={/^#[0-9a-f]{6}$/i.test(termFormState.swatchColor) ? termFormState.swatchColor : "#ffffff"}
+                  onChange={(event) => setTermFormState((prev) => ({ ...prev, swatchColor: event.target.value }))}
+                  style={{ width: 44, height: 36, padding: 0, border: "1px solid #c9cccf", borderRadius: 8, cursor: "pointer" }}
+                />
+                <div style={{ flex: 1 }}>
+                  <TextField
+                    label="Code couleur"
+                    placeholder="#1e40af"
+                    helpText="Code hexadécimal (#1e40af) ou nom CSS (blue). Laissez vide pour aucune couleur."
+                    value={termFormState.swatchColor}
+                    onChange={(value) => setTermFormState((prev) => ({ ...prev, swatchColor: value }))}
+                    autoComplete="off"
+                  />
+                </div>
+              </InlineStack>
+              <InlineStack gap="300" blockAlign="center">
+                {termFormState.swatchImage ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={termFormState.swatchImage}
+                    alt=""
+                    style={{ width: 48, height: 48, objectFit: "cover", borderRadius: 6, border: "1px solid #c9cccf" }}
+                  />
+                ) : null}
+                <Button onClick={() => setIsTermMediaOpen(true)}>
+                  {termFormState.swatchImage ? "Changer l'image" : "Choisir une image"}
+                </Button>
+                {termFormState.swatchImage ? (
+                  <Button tone="critical" onClick={() => setTermFormState((prev) => ({ ...prev, swatchImage: "" }))}>
+                    Retirer
+                  </Button>
+                ) : null}
+              </InlineStack>
+            </BlockStack>
           </BlockStack>
         </Modal.Section>
       </Modal>
+      <MediaPickerDialog
+        open={isTermMediaOpen}
+        selectedUrl={termFormState.swatchImage || null}
+        onClose={() => setIsTermMediaOpen(false)}
+        onSelect={(item) => {
+          setTermFormState((prev) => ({ ...prev, swatchImage: item.url }));
+          setIsTermMediaOpen(false);
+        }}
+      />
     </BlockStack>
   );
 }

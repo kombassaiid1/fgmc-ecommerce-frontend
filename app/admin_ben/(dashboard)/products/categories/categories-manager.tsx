@@ -40,6 +40,7 @@ import {
   updateCategory,
   type Category,
 } from "@/lib/api/categories";
+import { getAttributes, type Attribute } from "@/lib/api/attributes";
 import { MediaPickerDialog } from "@/components/admin/media-picker-dialog";
 
 type CategoryFormState = {
@@ -51,6 +52,9 @@ type CategoryFormState = {
   parentCategoryId: string;
   showSubcategories: boolean;
   showStock: boolean;
+  showSwatchFilter: boolean;
+  swatchGroupAttributeId: string;
+  swatchColorAttributeId: string;
 };
 
 const EMPTY_FORM: CategoryFormState = {
@@ -61,6 +65,9 @@ const EMPTY_FORM: CategoryFormState = {
   parentCategoryId: "",
   showSubcategories: false,
   showStock: false,
+  showSwatchFilter: false,
+  swatchGroupAttributeId: "",
+  swatchColorAttributeId: "",
 };
 
 function slugify(value: string) {
@@ -158,6 +165,20 @@ export default function CategoriesManager({ parentId }: { parentId?: string }) {
       setLoading(false);
     }
   };
+
+  // Attributes offered by the « nuancier » setting of the category form.
+  const [attributes, setAttributes] = useState<Attribute[]>([]);
+  useEffect(() => {
+    let active = true;
+    getAttributes({ limit: 100 })
+      .then((page) => { if (active) setAttributes(page.data); })
+      .catch(() => { /* the picker setting just lists no attribute */ });
+    return () => { active = false; };
+  }, []);
+  const attributeOptions = useMemo(
+    () => [{ label: "Aucun", value: "" }, ...attributes.map((attribute) => ({ label: attribute.name, value: attribute.id }))],
+    [attributes],
+  );
 
   useEffect(() => {
     let active = true;
@@ -288,6 +309,9 @@ export default function CategoriesManager({ parentId }: { parentId?: string }) {
       parentCategoryId: item.parentCategoryId ?? "",
       showSubcategories: Boolean(item.showSubcategories),
       showStock: Boolean(item.showStock),
+      showSwatchFilter: Boolean(item.showSwatchFilter),
+      swatchGroupAttributeId: item.swatchGroupAttributeId ?? "",
+      swatchColorAttributeId: item.swatchColorAttributeId ?? "",
     });
     setSlugWasEdited(true);
     setModalTitle("Modifier la categorie");
@@ -352,6 +376,9 @@ export default function CategoriesManager({ parentId }: { parentId?: string }) {
       parentCategoryId: formState.parentCategoryId || null,
       showSubcategories: formState.showSubcategories,
       showStock: formState.showStock,
+      showSwatchFilter: formState.showSwatchFilter,
+      swatchGroupAttributeId: formState.showSwatchFilter ? formState.swatchGroupAttributeId || null : null,
+      swatchColorAttributeId: formState.showSwatchFilter ? formState.swatchColorAttributeId || null : null,
     };
 
     try {
@@ -768,6 +795,30 @@ export default function CategoriesManager({ parentId }: { parentId?: string }) {
               checked={formState.showStock}
               onChange={(checked) => setFormState((prev) => ({ ...prev, showStock: checked }))}
             />
+            <Checkbox
+              label="Afficher le filtre nuancier sur les pages produit"
+              helpText="Sur la page d'un produit de cette catégorie et de ses sous-catégories, le client choisit un nuancier (par exemple une barrette) ou un coloris, puis la couleur voulue parmi les produits de la catégorie."
+              checked={formState.showSwatchFilter}
+              onChange={(checked) => setFormState((prev) => ({ ...prev, showSwatchFilter: checked }))}
+            />
+            {formState.showSwatchFilter ? (
+              <BlockStack gap="300">
+                <Select
+                  label="Attribut « par nuancier » (ex. Barrette)"
+                  helpText="Ses valeurs s'affichent avec leur image. L'image se règle sur chaque valeur de l'attribut."
+                  options={attributeOptions}
+                  value={formState.swatchGroupAttributeId}
+                  onChange={(value) => setFormState((prev) => ({ ...prev, swatchGroupAttributeId: value }))}
+                />
+                <Select
+                  label="Attribut « par coloris » (ex. Coloris)"
+                  helpText="Ses valeurs s'affichent en pastilles de couleur. La couleur se règle sur chaque valeur de l'attribut."
+                  options={attributeOptions}
+                  value={formState.swatchColorAttributeId}
+                  onChange={(value) => setFormState((prev) => ({ ...prev, swatchColorAttributeId: value }))}
+                />
+              </BlockStack>
+            ) : null}
           </BlockStack>
         </Modal.Section>
       </Modal>
