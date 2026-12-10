@@ -11,6 +11,7 @@ import { useOrderStates } from "@/lib/use-order-states";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowLeftRight, ArrowRight, ChevronDown, File, History, Printer, ReceiptText, RotateCcw, Truck } from "lucide-react";
 import { GlsShippingCard } from "./gls-shipping-card";
+import { CarrierEdit } from "./carrier-edit";
 import { ColissimoShippingCard } from "./colissimo-shipping-card";
 import { CustomerCard } from "./customer-card";
 import { OrderDocuments } from "./order-documents";
@@ -115,6 +116,8 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
     void loadOrder();
   }, [loadOrder]);
 
+  // The shipping cards read the delivery choice once: a new carrier remounts them.
+  const [carrierVersion, setCarrierVersion] = useState(0);
   const refreshPreview = useCallback(() => getOrderPreview(orderId).then((data) => setPreview({ id: orderId, data })).catch(() => undefined), [orderId]);
 
   useEffect(() => {
@@ -133,6 +136,11 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   }, [tab, refreshPreview]);
+
+  const carrierChanged = async () => {
+    await Promise.all([loadOrder(), refreshPreview()]);
+    setCarrierVersion((version) => version + 1);
+  };
 
   const saveStatus = async (kind: "etat" | "paymentStatus") => {
     if (!order || !canEditOrder || saving) return;
@@ -405,9 +413,13 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
             {tab === "carriers" ? (
               <div role="tabpanel" id="order-panel-carriers" aria-labelledby="order-tab-carriers" className="p-4 text-sm text-[#344054]">
                 {!currentPreview ? <p className="text-[#667085]">Chargement…</p> : !currentPreview.shipping ? (
-                  <p className="text-[#667085]">Le client n’a pas choisi de transporteur pour cette commande.</p>
+                  <div className="space-y-3">
+                    <p className="text-[#667085]">Le client n’a pas choisi de transporteur pour cette commande.</p>
+                    {canEditOrder ? <CarrierEdit orderId={order.id} onChanged={carrierChanged} /> : null}
+                  </div>
                 ) : (
                   <div className="space-y-4">
+                    {canEditOrder ? <div className="flex justify-end print:hidden"><CarrierEdit orderId={order.id} onChanged={carrierChanged} /></div> : null}
                     <div className="overflow-x-auto">
                       <table className="w-full min-w-[640px] border-collapse text-left text-[13px]">
                         <thead>
@@ -476,8 +488,8 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
           {invoiceCard}
 
           <InlineGrid columns={{ xs: 1, lg: 2 }} gap="400" alignItems="start">
-            <GlsShippingCard order={order} disabledReason={currentPreview?.carrierKind === "COLISSIMO" ? "Cette commande a été passée avec un transporteur Colissimo : l’expédition GLS est désactivée." : undefined} />
-            <ColissimoShippingCard order={order} disabledReason={currentPreview?.carrierKind === "GLS" ? "Cette commande a été passée avec un transporteur GLS : l’expédition Colissimo est désactivée." : undefined} />
+            <GlsShippingCard key={`gls-${carrierVersion}`} order={order} disabledReason={currentPreview?.carrierKind === "COLISSIMO" ? "Cette commande a été passée avec un transporteur Colissimo : l’expédition GLS est désactivée." : undefined} />
+            <ColissimoShippingCard key={`colissimo-${carrierVersion}`} order={order} disabledReason={currentPreview?.carrierKind === "GLS" ? "Cette commande a été passée avec un transporteur GLS : l’expédition Colissimo est désactivée." : undefined} />
           </InlineGrid>
         </BlockStack>
       </div>
