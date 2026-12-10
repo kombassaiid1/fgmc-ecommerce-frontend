@@ -35,7 +35,18 @@ export type DashboardData = {
     abandonedCarts: {
       total: number;
       converted: number;
-      recent: Array<{ id: string; fullName: string | null; phone: string; productTitle: string; quantity: number; unitPrice: number; createdAt: string }>;
+      recent: Array<{
+        id: string;
+        name: string | null;
+        email: string | null;
+        phone: string | null;
+        title: string | null;
+        image: string | null;
+        otherLines: number;
+        itemCount: number;
+        total: number;
+        leftAt: string;
+      }>;
     };
   } | null;
   customers: {
@@ -61,7 +72,7 @@ export type DashboardData = {
 };
 
 export async function getDashboard(range: DashboardRange, signal?: AbortSignal): Promise<DashboardData> {
-  const response = await fetch(`/api/admin/dashboard?range=${range}`, { cache: "no-store", signal });
+  const response = await fetch(`/frontend-api/admin/dashboard?range=${range}`, { cache: "no-store", signal });
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     throw new Error(typeof data?.message === "string" ? data.message : "Impossible de charger le tableau de bord.");

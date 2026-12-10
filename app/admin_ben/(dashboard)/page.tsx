@@ -42,7 +42,7 @@ function tasksFrom({ sales, customers, reviews, catalog }: DashboardData): Task[
       { label: "commandes en cours", count: sales.todo.pending, href: "/admin_ben/orders" },
       { label: "payées à expédier", count: sales.todo.toShip, href: "/admin_ben/orders" },
       { label: "paiements en attente", count: sales.todo.pendingPayments, href: "/admin_ben/orders" },
-      { label: "paniers à relancer", count: sales.todo.abandonedCarts, href: "#paniers" },
+      { label: "paniers à relancer", count: sales.todo.abandonedCarts, href: "/admin_ben/orders?tab=paniers" },
     );
   }
   if (customers) tasks.push({ label: "messages non lus", count: customers.unreadMessages, href: "/admin_ben/messages" });

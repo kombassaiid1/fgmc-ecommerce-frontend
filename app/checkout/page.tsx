@@ -23,12 +23,17 @@ export default async function CheckoutPage({
   const paidOrderId = first(params.stripe_order);
   const sessionId = first(params.session_id);
   const cancelledOrderId = first(params.stripe_cancelled);
+  // The link the shop e-mails for an order it placed on the customer's behalf.
+  const dueOrderId = first(params.stripe_pay);
 
   if (paidOrderId && sessionId) {
     return <StripeReturn kind="paid" orderId={paidOrderId} sessionId={sessionId} />;
   }
   if (cancelledOrderId) {
     return <StripeReturn kind="cancelled" orderId={cancelledOrderId} />;
+  }
+  if (dueOrderId) {
+    return <StripeReturn kind="due" orderId={dueOrderId} />;
   }
   return <CheckoutClient />;
 }

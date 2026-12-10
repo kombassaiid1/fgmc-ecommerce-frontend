@@ -12,9 +12,9 @@ import { Fireworks } from "./fireworks";
 
 type Props =
   | { kind: "paid"; orderId: string; sessionId: string }
-  | { kind: "cancelled"; orderId: string; sessionId?: undefined };
+  | { kind: "cancelled" | "due"; orderId: string; sessionId?: undefined };
 
-type Status = "checking" | "paid" | "unpaid" | "error" | "cancelled";
+type Status = "checking" | "paid" | "unpaid" | "error" | "cancelled" | "due";
 
 const euro = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
 
@@ -24,7 +24,7 @@ function money(value: number | null | undefined) {
 
 export function StripeReturn(props: Props) {
   const { kind, orderId, sessionId } = props;
-  const [status, setStatus] = useState<Status>(kind === "paid" ? "checking" : "cancelled");
+  const [status, setStatus] = useState<Status>(kind === "paid" ? "checking" : kind);
   const [mode, setMode] = useState<"sandbox" | "live" | null>(null);
   const [order, setOrder] = useState<PublicOrder | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -82,9 +82,10 @@ export function StripeReturn(props: Props) {
     unpaid: { title: "Paiement non confirmé", text: "Stripe n'a pas encore confirmé le règlement de cette commande." },
     error: { title: "Vérification impossible", text: "Nous n'avons pas pu confirmer le paiement." },
     cancelled: { title: "Paiement annulé", text: "Aucun débit n'a été effectué. Votre commande est enregistrée et attend son règlement." },
+    due: { title: "Réglez votre commande", text: "Votre commande est enregistrée et attend son règlement par carte bancaire." },
   };
   const current = copy[status];
-  const canRetry = status === "cancelled" || status === "unpaid";
+  const canRetry = status === "cancelled" || status === "unpaid" || status === "due";
 
   return (
     <main className="min-h-[calc(100dvh-5rem)] bg-muted px-4 py-12 text-foreground">
@@ -93,7 +94,7 @@ export function StripeReturn(props: Props) {
           <div aria-hidden="true" className="grid size-14 place-items-center rounded-full bg-primary/10 text-primary">
             {status === "checking" ? (
               <Loader2 className="size-7 animate-spin" />
-            ) : status === "cancelled" ? (
+            ) : status === "cancelled" || status === "due" ? (
               <CreditCard className="size-7" />
             ) : (
               <AlertCircle className="size-7" />
@@ -116,7 +117,7 @@ export function StripeReturn(props: Props) {
               disabled={isRetrying}
               className="h-12 bg-destructive font-bold hover:bg-destructive/90">
               {isRetrying ? <Loader2 className="size-4 animate-spin" /> : <CreditCard className="size-4" />}
-              Reprendre le paiement
+              {status === "due" ? "Payer ma commande" : "Reprendre le paiement"}
             </Button>
           ) : null}
           <Button asChild variant={canRetry ? "outline" : "default"} className="h-12">

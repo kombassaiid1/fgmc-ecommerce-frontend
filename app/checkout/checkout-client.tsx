@@ -76,6 +76,7 @@ import { useCartPricing } from "@/hooks/use-cart-pricing";
 import { ApiError } from "@/lib/api/http-client";
 import { cartLineHt, cartLineTtc, cartUnitTtc, useCartStore, type CartItem } from "@/lib/stores/cart-store";
 import { trackRecoPurchase } from "@/lib/reco/events";
+import { markCartOrdered, setCartCarrier, setCartContact } from "@/lib/cart-tracking";
 import { cn } from "@/lib/utils";
 
 type CheckoutForm = {
@@ -459,6 +460,10 @@ export function CheckoutClient() {
   }, []);
 
   const visibleForm = hasTouchedForm ? form : buildInitialForm(session);
+  // Kept with the cart, to follow up if the visitor leaves before ordering.
+  useEffect(() => {
+    setCartContact({ name: `${visibleForm.firstName} ${visibleForm.lastName}`, email: visibleForm.email, phone: visibleForm.phone });
+  }, [visibleForm.firstName, visibleForm.lastName, visibleForm.email, visibleForm.phone]);
   const addressStorageKey = getAddressStorageKey(session);
   const rawAddresses = useSyncExternalStore(
     (onStoreChange) => subscribeAddressStorage(addressStorageKey, onStoreChange),
@@ -581,6 +586,9 @@ export function CheckoutClient() {
       quote?.options[0] ??
       null)
     : null;
+  useEffect(() => {
+    setCartCarrier(chosenOption?.name);
+  }, [chosenOption?.name]);
 
   const totals = useMemo(() => {
     const productsTtc = items.reduce(
@@ -957,6 +965,7 @@ export function CheckoutClient() {
         try {
           const { url } = await createStripeCheckoutSession(order.id);
           setIsRedirecting(true);
+          markCartOrdered(order.id);
           clearCart();
           window.location.assign(url);
           return;
@@ -971,6 +980,7 @@ export function CheckoutClient() {
 
       setCompletedOrderId(order.id);
       setCompletedReference(order.reference ?? null);
+      markCartOrdered(order.id);
       clearCart();
     } catch (error) {
       // 409: the prices moved. 422: a product can no longer be bought. Either way, show the real cart again.

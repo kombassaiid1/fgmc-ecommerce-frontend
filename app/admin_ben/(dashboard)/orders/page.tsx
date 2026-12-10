@@ -1,13 +1,14 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Fragment, Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Badge, Banner, BlockStack, Box, Button, Card, InlineStack, Modal, Pagination, Text } from "@shopify/polaris";
 import { DeleteIcon, ExportIcon, RefreshIcon } from "@shopify/polaris-icons";
 
 import { getAdminOrders, updateOrderPaymentStatus, updateOrderStatus, type OrderListItem, type StoredOrderProduct } from "@/lib/api/orders";
 import { paymentLabel } from "@/lib/payment-label";
 import { useOrderStates } from "@/lib/use-order-states";
+import { AbandonedCarts } from "./abandoned-carts";
 import { OrderPreviewPanel } from "./order-preview";
 import { StatusPicker } from "./status-picker";
 import { toast } from "sonner";
@@ -98,7 +99,44 @@ function FilterInput({
   return <input type={type} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} aria-label={placeholder} className={`h-9 w-full min-w-0 rounded-sm border border-[#c7d1da] bg-white px-2.5 text-xs text-[#334155] outline-none placeholder:text-[#8796a5] focus:border-[#1e93ad] focus:ring-2 focus:ring-[#1e93ad]/15 ${className}`} />;
 }
 
+const TABS = [
+  { key: "commandes", label: "Commandes", url: "/admin_ben/orders" },
+  { key: "paniers", label: "Paniers abandonnés", url: "/admin_ben/orders?tab=paniers" },
+];
+
 export default function AdminOrdersPage() {
+  return (
+    // useSearchParams needs a Suspense boundary.
+    <Suspense>
+      <OrdersTabs />
+    </Suspense>
+  );
+}
+
+function OrdersTabs() {
+  const router = useRouter();
+  const current = useSearchParams().get("tab") === "paniers" ? "paniers" : "commandes";
+
+  return (
+    <BlockStack gap="300">
+      <nav aria-label="Vues des commandes" className="flex gap-1 border-b border-[#dce4ea]">
+        {TABS.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            aria-current={current === tab.key ? "page" : undefined}
+            onClick={() => router.replace(tab.url, { scroll: false })}
+            className={`-mb-px min-h-11 cursor-pointer border-b-2 bg-transparent px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-[#169bb5] ${current === tab.key ? "border-[#1e93ad] text-[#203142]" : "border-transparent text-[#607080] hover:text-[#203142]"}`}>
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+      {current === "paniers" ? <AbandonedCarts /> : <OrdersList />}
+    </BlockStack>
+  );
+}
+
+function OrdersList() {
   const router = useRouter();
   const [items, setItems] = useState<OrderListItem[]>([]);
   const { options: stateOptions } = useOrderStates();

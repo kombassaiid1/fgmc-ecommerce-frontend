@@ -301,32 +301,47 @@ export function TopCustomersPanel({ rows, className }: { rows: NonNullable<Sales
 export function AbandonedCartsPanel({ carts, className }: { carts: Sales["abandonedCarts"]; className: string }) {
   const rate = carts.total ? Math.round((carts.converted / carts.total) * 100) : 0;
   return (
-    <Card title="Paniers à relancer" id="paniers" className={className}>
+    <Card title="Paniers abandonnés" id="paniers" href="/admin_ben/orders?tab=paniers" className={className}>
       <p className={css.note}>
-        {formatNumber(carts.converted)} panier(s) sur {formatNumber(carts.total)} converti(s) sur la période, soit {rate} %.
+        {carts.total
+          ? `Sur la période : ${formatNumber(carts.total)} panier(s), dont ${formatNumber(carts.converted)} commandé(s), soit ${rate} %.`
+          : "Un panier est abandonné après 30 minutes sans commande."}
       </p>
       {carts.recent.length ? (
         <ul className={css.list}>
           {carts.recent.map((cart) => (
             <li key={cart.id} className={css.row}>
+              <Thumb src={cart.image} />
               <div className={css.rowMain}>
-                <p className={`${css.truncate} ${css.strong}`}>{cart.fullName || "Visiteur"}</p>
-                <p className={`${css.truncate} ${css.note}`} title={cart.productTitle}>
-                  {cart.quantity} × {cart.productTitle}
+                <p className={`${css.truncate} ${css.strong}`}>{cart.name || cart.email || cart.phone || "Visiteur anonyme"}</p>
+                <p className={`${css.truncate} ${css.note}`} title={cart.title ?? undefined}>
+                  {cart.title ?? "Panier"}
+                  {cart.otherLines > 0 && ` et ${cart.otherLines} autre(s)`}
                 </p>
-                <a href={`tel:${cart.phone}`} className={css.more}>
-                  {cart.phone}
-                </a>
+                <p className={`${css.truncate} ${css.note}`}>
+                  {cart.phone && (
+                    <a href={`tel:${cart.phone}`} className={css.more}>
+                      {cart.phone}
+                    </a>
+                  )}
+                  {cart.phone && cart.email && " "}
+                  {cart.email && (
+                    <a href={`mailto:${cart.email}`} className={css.more}>
+                      {cart.email}
+                    </a>
+                  )}
+                  {!cart.phone && !cart.email && "Aucun contact laissé"}
+                </p>
               </div>
               <div className={css.rowEnd}>
-                <p>{formatEuro(cart.unitPrice * cart.quantity)}</p>
-                <p className={css.note}>{formatDateTime(cart.createdAt)}</p>
+                <p className={css.strong}>{formatEuro(cart.total)}</p>
+                <p className={css.note}>{formatDateTime(cart.leftAt)}</p>
               </div>
             </li>
           ))}
         </ul>
       ) : (
-        <Empty icon={ShoppingCart}>Personne à relancer pour l’instant.</Empty>
+        <Empty icon={ShoppingCart}>Aucun panier abandonné pour l’instant.</Empty>
       )}
     </Card>
   );

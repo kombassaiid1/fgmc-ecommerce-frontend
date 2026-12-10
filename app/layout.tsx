@@ -10,6 +10,7 @@ import { TopNavBar } from "@/components/client/top-navbar";
 import { ReactQueryProvider } from "@/components/providers/react-query-provider";
 import { ClientVisitTracker } from "@/components/providers/client-visit-tracker";
 import { RecoTracker } from "@/components/providers/reco-tracker";
+import { CartTracker } from "@/components/providers/cart-tracker";
 import { SiteFooter } from "@/components/footer/site-footer";
 import { SplashScreen } from "@/components/splash/splash-screen";
 import { SnowEffect } from "@/components/snow/snow-effect";
@@ -105,6 +106,7 @@ export default async function RootLayout({
             <SiteFooter />
             <Toaster />
             <RecoTracker />
+            <CartTracker />
             <ClientVisitTracker />
           </AgentThemeProvider>
         </ReactQueryProvider>
