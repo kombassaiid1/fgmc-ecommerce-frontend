@@ -3,7 +3,7 @@
 import { createContext, useContext } from "react";
 import { can } from "@/lib/permissions";
 
-type AdminSession = { userId: string; permissions: string[] };
+type AdminSession = { userId: string; name?: string; permissions: string[] };
 
 export const AdminSessionContext = createContext<AdminSession>({ userId: "", permissions: [] });
 

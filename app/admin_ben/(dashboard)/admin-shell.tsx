@@ -240,7 +240,7 @@ export function AdminShell({ children, user, agentName }: AdminShellProps) {
 
   return (
     <AppProvider i18n={en} linkComponent={PolarisNextLink}>
-      <AdminSessionContext.Provider value={{ userId: user.id, permissions }}>
+      <AdminSessionContext.Provider value={{ userId: user.id, name: user.firstName?.trim() || user.username?.trim() || "", permissions }}>
       <AgentAdminNavigationContext.Provider
         value={{
           isVisible: showAgentAdminMenu,
@@ -265,6 +265,9 @@ export function AdminShell({ children, user, agentName }: AdminShellProps) {
             </Page>
           ) : pathname === "/admin_ben/agent" ? (
             <div className="px-4 py-3">{children}</div>
+          ) : pathname === "/admin_ben" ? (
+            // The dashboard lays out its own panels, over the full width.
+            <Page fullWidth>{children}</Page>
           ) : (
             <Page>
               <Card roundedAbove="sm">{children}</Card>

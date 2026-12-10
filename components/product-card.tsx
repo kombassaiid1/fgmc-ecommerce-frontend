@@ -76,6 +76,8 @@ export type ProductCardProduct = {
   combinaisons?: Array<{ isActive?: boolean | null; qty?: string | null }> | null;
   /** Quantity in stock, as stored (a number in text). */
   qty?: string | null;
+  /** Used when no quantity is stored. */
+  stockStatus?: string | null;
   createdAt?: string;
 };
 
@@ -139,6 +141,13 @@ function stockOf(product: ProductCardProduct): number {
   const active = (product.combinaisons ?? []).filter((combination) => combination.isActive !== false);
   if (active.length > 0) return active.reduce((total, combination) => total + parseQty(combination.qty), 0);
   return parseQty(product.qty);
+}
+
+/** Same rule as the product page: the stored quantity decides, the stock status only when there is none. */
+function isSoldOut(product: ProductCardProduct): boolean {
+  const quantity = Number.parseInt(String(product.qty ?? "").trim(), 10);
+  if (Number.isFinite(quantity)) return quantity <= 0;
+  return String(product.stockStatus ?? "").toLowerCase().replace(/[^a-z]/g, "") === "outofstock";
 }
 
 function buildProductHref(categorySlug: string | undefined, productSlug: string): string {
@@ -223,8 +232,11 @@ export function ProductCard({
   // A product with combinations cannot go straight to the cart: the card asks to choose one on the product page.
   const hasOptions = Boolean(product.combinaisons?.some((combination) => combination.isActive !== false));
 
+  // Products with options are checked on the product page, once the choice is made.
+  const soldOut = !hasOptions && isSoldOut(product);
+
   const increase = () => {
-    if (isEditing) return; // never touch the real cart from the editor
+    if (isEditing || soldOut) return; // never touch the real cart from the editor
     if (quantity <= 0) {
       addItem(
         {
@@ -340,9 +352,16 @@ export function ProductCard({
               Choisir une option
               <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
+          ) : soldOut && quantity <= 0 ? (
+            <button
+              type="button"
+              disabled
+              className="mt-3 flex min-h-12 w-full cursor-not-allowed items-center justify-center rounded border-2 px-4 text-base font-semibold sm:mt-4"
+              style={{ borderColor: LINE, background: SURFACE, color: MUTED }}>
+              Rupture de stock
+            </button>
           ) : (
-            <>
-            {/* Quantity stepper, always visible: no « Ajouter au panier » button. */}
+            /* Quantity stepper: no « Ajouter au panier » button. A sold-out product left in the cart can only be removed. */
             <div
               className="mt-3 flex min-h-12 items-center justify-between rounded border-2 bg-white p-1 sm:mt-4"
               style={{ borderColor: buttonColor }}>
@@ -362,12 +381,12 @@ export function ProductCard({
                 type="button"
                 aria-label={`Augmenter la quantité de ${product.title}`}
                 onClick={increase}
-                className="grid size-10 cursor-pointer place-items-center rounded transition-colors duration-200 hover:bg-[#eef2f9] focus-visible:outline focus-visible:outline-2"
+                disabled={soldOut}
+                className="grid size-10 cursor-pointer place-items-center rounded transition-colors duration-200 hover:bg-[#eef2f9] focus-visible:outline focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent"
                 style={{ color: buttonColor }}>
                 <Plus className="size-4" aria-hidden="true" />
               </button>
             </div>
-            </>
           )}
         </div>
       </div>
