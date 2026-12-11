@@ -19,8 +19,11 @@ type Props = {
 /** The colour filter as a grid of round swatches with their names. */
 export function ColorSwatchList({ terms, selected, onChange }: Props) {
   const [expanded, setExpanded] = useState(false);
+  // Terms with a swatch come first: many are only a thread number, with no colour to show.
+  const hasSwatch = (term: CategoryFilterTerm) => Number(Boolean(term.swatchColor || term.swatchImage));
+  const ordered = [...terms].sort((a, b) => hasSwatch(b) - hasSwatch(a));
   // A ticked colour stays visible when the list is folded again.
-  const shown = expanded ? terms : terms.filter((term, index) => index < COLLAPSED || selected?.has(term.slug));
+  const shown = expanded ? ordered : ordered.filter((term, index) => index < COLLAPSED || selected?.has(term.slug));
 
   return (
     <>

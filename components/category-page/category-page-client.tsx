@@ -65,7 +65,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getImageUrl } from "@/lib/api";
 import { ColorSwatchList } from "./color-swatch-list";
 
-const ITEMS_PER_PAGE = 12;
+const ITEMS_PER_PAGE = 50;
 const SORT_OPTIONS = [
   { value: "position", label: "Par défaut" },
   { value: "newest", label: "Plus récent" },
@@ -739,7 +739,7 @@ export function CategoryPageClient({ slug }: Props) {
         )}
       </AccordionTrigger>
       <AccordionContent className="pb-4 pt-0">
-        {attr.id === colorAttributeId ? (
+        {attr.id === colorAttributeId || /couleur|coloris|colou?r|teinte/i.test(attr.name) ? (
           // Padding keeps the selection ring from being clipped by the accordion.
           <div className="px-1 pt-1.5">
             <ColorSwatchList
