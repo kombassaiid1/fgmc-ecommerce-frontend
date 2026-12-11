@@ -43,6 +43,44 @@ function NumberField({ label, unit, value, onChange }: { label: string; unit: st
   );
 }
 
+const carrierLabel = (carrier: Carrier) => (carrier.transitTime ? `${carrier.name} (${carrier.transitTime})` : carrier.name);
+
+/** One list of carriers under a box that ticks or unticks all of them. */
+function CarrierGroup({ title, carriers, selected, onChange }: { title: string; carriers: Carrier[]; selected: string[]; onChange: (carrierIds: string[]) => void }) {
+  if (carriers.length === 0) return null;
+  const ids = carriers.map((carrier) => carrier.id);
+  const ticked = ids.filter((id) => selected.includes(id)).length;
+  // The ticks of the other group are kept as they are.
+  const outside = selected.filter((id) => !ids.includes(id));
+  return (
+    <Box borderColor="border" borderWidth="025" borderRadius="200">
+      <Box padding="300" background="bg-surface-secondary" borderBlockEndWidth="025" borderColor="border" borderStartStartRadius="200" borderStartEndRadius="200">
+        <Checkbox
+          label={
+            <Text as="span" variant="bodyMd" fontWeight="semibold">
+              {title} : tout sélectionner ({ticked}/{ids.length})
+            </Text>
+          }
+          checked={ticked === 0 ? false : ticked === ids.length ? true : "indeterminate"}
+          onChange={() => onChange(ticked === ids.length ? outside : [...outside, ...ids])}
+        />
+      </Box>
+      <Box padding="300">
+        <BlockStack gap="100">
+          {carriers.map((carrier) => (
+            <Checkbox
+              key={carrier.id}
+              label={carrierLabel(carrier)}
+              checked={selected.includes(carrier.id)}
+              onChange={(on) => onChange(on ? [...selected, carrier.id] : selected.filter((id) => id !== carrier.id))}
+            />
+          ))}
+        </BlockStack>
+      </Box>
+    </Box>
+  );
+}
+
 /** The Livraison tab of a product, laid out like PrestaShop's Shipping tab. The parent saves it with the product. */
 export function ProductShippingTab({ value, onChange, loading }: { value: ProductShippingInput; onChange: (value: ProductShippingInput) => void; loading: boolean }) {
   const [carriers, setCarriers] = useState<Carrier[] | null>(null);
@@ -64,7 +102,8 @@ export function ProductShippingTab({ value, onChange, loading }: { value: Produc
   }, []);
 
   const set = <K extends keyof ProductShippingInput>(key: K, next: ProductShippingInput[K]) => onChange({ ...value, [key]: next });
-  const toggleCarrier = (id: string, on: boolean) => set("carrierIds", on ? [...value.carrierIds, id] : value.carrierIds.filter((existing) => existing !== id));
+  // The free-delivery offer is told apart by its name: other carriers, such as the shop pickup, can cost nothing too.
+  const isFreeOffer = (carrier: Carrier) => /livraison offerte/i.test(carrier.name);
 
   if (loading) return <SkeletonBodyText lines={8} />;
 
@@ -123,15 +162,9 @@ export function ProductShippingTab({ value, onChange, loading }: { value: Produc
             <p>Créez d’abord vos transporteurs dans Livraison.</p>
           </Banner>
         ) : (
-          <BlockStack gap="100">
-            {carriers.map((carrier) => (
-              <Checkbox
-                key={carrier.id}
-                label={carrier.transitTime ? `${carrier.name} (${carrier.transitTime})` : carrier.name}
-                checked={value.carrierIds.includes(carrier.id)}
-                onChange={(on) => toggleCarrier(carrier.id, on)}
-              />
-            ))}
+          <BlockStack gap="300">
+            <CarrierGroup title="Livraison offerte" carriers={carriers.filter(isFreeOffer)} selected={value.carrierIds} onChange={(ids) => set("carrierIds", ids)} />
+            <CarrierGroup title="Autres transporteurs" carriers={carriers.filter((carrier) => !isFreeOffer(carrier))} selected={value.carrierIds} onChange={(ids) => set("carrierIds", ids)} />
           </BlockStack>
         )}
         <Banner tone="warning"><p>Si aucun transporteur n’est coché, tous les transporteurs sont disponibles pour les commandes de ce produit.</p></Banner>

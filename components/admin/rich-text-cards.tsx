@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { BlockStack, Box, Button, InlineStack, Modal, Text, TextField, Thumbnail } from "@shopify/polaris";
-import { ImageIcon } from "@shopify/polaris-icons";
+import { Button, ButtonGroup, Icon, InlineStack, Modal, Text, TextField } from "@shopify/polaris";
+import { ImageIcon, PlusIcon } from "@shopify/polaris-icons";
 import type Quill from "quill";
 import { MediaPickerDialog, type MediaItem } from "./media-picker-dialog";
+import styles from "./rich-text-cards.module.css";
 
 export type Card = { image: string; title: string; text: string };
 
@@ -61,68 +62,115 @@ type CardsDialogProps = {
   toUrl: (url: string) => string;
 };
 
-export function CardsDialog({ initial, onClose, onSave, onRemove, toUrl }: CardsDialogProps) {
-  const [cards, setCards] = useState<Card[]>(initial?.length ? initial : [EMPTY_CARD, EMPTY_CARD, EMPTY_CARD]);
-  const [pickingFor, setPickingFor] = useState<number | null>(null);
-  const filled = cards.filter((card) => card.image || card.title.trim() || card.text.trim());
+const isFilled = (card: Card) => Boolean(card.image || card.title.trim() || card.text.trim());
 
-  const change = (index: number, patch: Partial<Card>) =>
-    setCards((list) => list.map((card, i) => (i === index ? { ...card, ...patch } : card)));
-  const move = (index: number, step: number) =>
-    setCards((list) => {
-      const next = [...list];
-      [next[index], next[index + step]] = [next[index + step], next[index]];
-      return next;
-    });
+export function CardsDialog({ initial, onClose, onSave, onRemove, toUrl }: CardsDialogProps) {
+  const [start] = useState<Card[]>(() => (initial?.length ? initial : [EMPTY_CARD, EMPTY_CARD, EMPTY_CARD]));
+  const [cards, setCards] = useState(start);
+  const [selected, setSelected] = useState(0);
+  const [picking, setPicking] = useState(false);
+  const card = cards[selected];
+  const filled = cards.filter(isFilled);
+
+  const change = (patch: Partial<Card>) =>
+    setCards((list) => list.map((item, i) => (i === selected ? { ...item, ...patch } : item)));
+  const move = (step: number) => {
+    const next = [...cards];
+    [next[selected], next[selected + step]] = [next[selected + step], next[selected]];
+    setCards(next);
+    setSelected(selected + step);
+  };
+  const add = () => {
+    setCards([...cards, EMPTY_CARD]);
+    setSelected(cards.length);
+  };
+  const remove = () => {
+    setCards(cards.filter((_, i) => i !== selected));
+    setSelected(Math.max(0, selected - 1));
+  };
+  /** Typed text is not thrown away by a stray click outside the dialog. */
+  const close = () => {
+    if (JSON.stringify(cards) !== JSON.stringify(start) && !window.confirm("Abandonner les modifications ?")) return;
+    onClose();
+  };
 
   return (
     <>
       {/* Two Polaris modals cannot be stacked: this one steps aside while an image is chosen. */}
       <Modal
-        open={pickingFor === null}
-        onClose={onClose}
+        size="large"
+        open={!picking}
+        onClose={close}
         title={initial ? "Modifier les cartes" : "Ajouter des cartes"}
         primaryAction={{ content: "Enregistrer", disabled: filled.length === 0, onAction: () => onSave(filled) }}
-        secondaryActions={[
-          { content: "Annuler", onAction: onClose },
-          ...(initial ? [{ content: "Supprimer le bloc", destructive: true, onAction: onRemove }] : []),
-        ]}
+        secondaryActions={[{ content: "Annuler", onAction: close }]}
       >
-        {cards.map((card, index) => (
-          <Modal.Section key={index}>
-            <BlockStack gap="200">
-              <InlineStack align="space-between" blockAlign="center">
-                <Text as="h3" variant="headingSm">{`Carte ${index + 1}`}</Text>
-                <InlineStack gap="200">
-                  <Button variant="plain" disabled={index === 0} onClick={() => move(index, -1)}>Monter</Button>
-                  <Button variant="plain" disabled={index === cards.length - 1} onClick={() => move(index, 1)}>Descendre</Button>
-                  <Button variant="plain" tone="critical" disabled={cards.length === 1} onClick={() => setCards((list) => list.filter((_, i) => i !== index))}>
-                    Retirer
-                  </Button>
-                </InlineStack>
-              </InlineStack>
-              <InlineStack gap="300" blockAlign="center">
-                <Thumbnail source={card.image || ImageIcon} alt="" size="large" />
-                <Button onClick={() => setPickingFor(index)}>{card.image ? "Changer l'image" : "Choisir une image"}</Button>
-              </InlineStack>
-              <TextField label="Titre" value={card.title} onChange={(title) => change(index, { title })} autoComplete="off" />
-              <TextField label="Texte" value={card.text} onChange={(text) => change(index, { text })} multiline={3} autoComplete="off" />
-            </BlockStack>
-          </Modal.Section>
-        ))}
-        <Modal.Section>
-          <Box>
-            <Button onClick={() => setCards((list) => [...list, EMPTY_CARD])}>Ajouter une carte</Button>
-          </Box>
-        </Modal.Section>
+        <div className={styles.layout}>
+          <div className={styles.board}>
+            <Text as="p" tone="subdued">Cliquez sur une carte pour la modifier. Les cartes vides ne sont pas enregistrées.</Text>
+            <ul className={styles.grid}>
+              {cards.map((item, index) => (
+                <li key={index}>
+                  <button
+                    type="button"
+                    className={styles.tile}
+                    aria-pressed={index === selected}
+                    aria-label={`Carte ${index + 1} : ${item.title || "sans titre"}`}
+                    onClick={() => setSelected(index)}
+                  >
+                    <span className={styles.thumb}>
+                      {item.image ? <img src={item.image} alt="" /> : <Icon source={ImageIcon} />}
+                    </span>
+                    <span className={item.title ? styles.tileTitle : `${styles.tileTitle} ${styles.placeholder}`}>
+                      {item.title || "Sans titre"}
+                    </span>
+                    {item.text ? <span className={styles.tileText}>{item.text}</span> : null}
+                  </button>
+                </li>
+              ))}
+              <li>
+                <button type="button" className={styles.add} onClick={add}>
+                  <Icon source={PlusIcon} />
+                  Ajouter une carte
+                </button>
+              </li>
+            </ul>
+            {initial ? (
+              <div className={styles.boardFoot}>
+                <Button variant="plain" tone="critical" onClick={onRemove}>Supprimer tout le bloc</Button>
+              </div>
+            ) : null}
+          </div>
+
+          <div className={styles.editor}>
+            <Text as="h3" variant="headingMd">{`Carte ${selected + 1} sur ${cards.length}`}</Text>
+            <div className={`${styles.thumb} ${styles.image}`}>
+              {card.image ? <img src={card.image} alt="" /> : <Icon source={ImageIcon} />}
+            </div>
+            <InlineStack gap="200">
+              <Button onClick={() => setPicking(true)}>{card.image ? "Changer l'image" : "Choisir une image"}</Button>
+              {card.image ? <Button variant="plain" onClick={() => change({ image: "" })}>Retirer l&apos;image</Button> : null}
+            </InlineStack>
+            {/* Keyed by card, so that Ctrl+Z never brings another card's text into this one. */}
+            <TextField key={`title-${selected}`} label="Titre" value={card.title} onChange={(title) => change({ title })} autoComplete="off" />
+            <TextField key={`text-${selected}`} label="Texte" value={card.text} onChange={(text) => change({ text })} multiline={4} maxHeight={200} autoComplete="off" />
+            <div className={styles.tools}>
+              <ButtonGroup>
+                <Button disabled={selected === 0} onClick={() => move(-1)}>Déplacer avant</Button>
+                <Button disabled={selected === cards.length - 1} onClick={() => move(1)}>Déplacer après</Button>
+              </ButtonGroup>
+              <Button variant="tertiary" tone="critical" disabled={cards.length === 1} onClick={remove}>Retirer la carte</Button>
+            </div>
+          </div>
+        </div>
       </Modal>
       <MediaPickerDialog
-        open={pickingFor !== null}
+        open={picking}
         imagesOnly
-        onClose={() => setPickingFor(null)}
+        onClose={() => setPicking(false)}
         onSelect={(item: MediaItem) => {
-          if (pickingFor !== null) change(pickingFor, { image: toUrl(item.url) });
-          setPickingFor(null);
+          change({ image: toUrl(item.url) });
+          setPicking(false);
         }}
       />
     </>

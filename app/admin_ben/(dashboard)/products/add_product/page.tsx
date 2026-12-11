@@ -15,7 +15,6 @@ import {
   InlineStack,
   Modal,
   Select,
-  Tabs,
   Text,
   TextField,
   UnstyledButton,
@@ -1358,33 +1357,37 @@ export default function AdminProductsPage() {
 
               <InlineGrid columns={{ xs: 1, md: "2fr 1fr" }} gap="300">
                 <BlockStack gap="200">
-                  <Tabs
-                    tabs={basicEditorTabs}
+                  <TabBar
+                    tabs={basicEditorTabs.map((tab) => ({ id: tab.id, label: tab.content }))}
                     selected={selectedBasicEditorTab}
                     onSelect={setSelectedBasicEditorTab}
+                    label="Textes du produit"
+                    panelId="product-text-panel"
                   />
-                  {selectedBasicEditorTab === 0 ? (
-                    <RichTextEditor
-                      label="Resume"
-                      value={formState.shortDescription}
-                      onChange={(value) =>
-                        setFormState((prev) => ({ ...prev, shortDescription: value }))
-                      }
-                      placeholder="Le resume apparait en haut de la fiche produit et dans les listes."
-                      minHeight={150}
-                    />
-                  ) : (
-                    <RichTextEditor
-                      label="Description"
-                      allowCards
-                      value={formState.description}
-                      onChange={(value) =>
-                        setFormState((prev) => ({ ...prev, description: value }))
-                      }
-                      placeholder="Ajoutez une description detaillee de votre produit."
-                      minHeight={220}
-                    />
-                  )}
+                  <div id="product-text-panel" role="tabpanel" aria-labelledby={`product-text-panel-tab-${basicEditorTabs[selectedBasicEditorTab].id}`}>
+                    {selectedBasicEditorTab === 0 ? (
+                      <RichTextEditor
+                        label="Resume"
+                        value={formState.shortDescription}
+                        onChange={(value) =>
+                          setFormState((prev) => ({ ...prev, shortDescription: value }))
+                        }
+                        placeholder="Le resume apparait en haut de la fiche produit et dans les listes."
+                        minHeight={150}
+                      />
+                    ) : (
+                      <RichTextEditor
+                        label="Description"
+                        allowCards
+                        value={formState.description}
+                        onChange={(value) =>
+                          setFormState((prev) => ({ ...prev, description: value }))
+                        }
+                        placeholder="Ajoutez une description detaillee de votre produit."
+                        minHeight={220}
+                      />
+                    )}
+                  </div>
                 </BlockStack>
 
                 <BlockStack gap="200">
