@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { OptimizedImage } from "@/components/shared/optimized-image";
 import { apiFetch, getImageUrl } from "@/lib/api";
+import { isOnOrderStatus, isUnavailableStatus, stockStatusLabel } from "@/lib/stock-status";
 import { useCartStore } from "@/lib/stores/cart-store";
 import { cn } from "@/lib/utils";
 
@@ -31,7 +32,7 @@ type SwatchFilterData =
 
 /** Stock of a product as a whole number, or null when the shop does not track it. */
 function stockOf(product: SwatchProduct): number | null {
-  if (product.qty == null) return null;
+  if (isOnOrderStatus(product.stockStatus) || product.qty == null) return null;
   const n = parseInt(String(product.qty).replace(/[^0-9-]/g, ""), 10);
   return Number.isFinite(n) ? Math.max(0, n) : null;
 }
@@ -172,7 +173,7 @@ export function SwatchFilter({ categorySlug, currentProductId }: Props) {
           <ul className="sw-grid">
             {visible.map((product) => {
               const stock = stockOf(product);
-              const out = stock != null && stock <= 0;
+              const out = stock != null ? stock <= 0 : isUnavailableStatus(product.stockStatus);
               const qty = quantities[product.id] ?? 0;
               return (
                 <li key={product.id} className={cn("sw-card", product.id === currentProductId && "is-current")}>
@@ -182,7 +183,7 @@ export function SwatchFilter({ categorySlug, currentProductId }: Props) {
                   <p className="sw-card-title">{product.title}</p>
                   <p className="sw-card-meta">
                     <span>Réf : {product.ref ?? "-"}</span>
-                    <span className={cn(out && "is-out")}>{stock == null ? "Disponible" : out ? "Rupture" : `Stock : ${stock}`}</span>
+                    <span className={cn(out && "is-out")}>{out || isOnOrderStatus(product.stockStatus) ? (stockStatusLabel(product.stockStatus) ?? "Rupture") : stock == null ? "Disponible" : `Stock : ${stock}`}</span>
                   </p>
                   <div className="sw-qty" role="group" aria-label={`Quantité ${product.title}`}>
                     <span>Quantité :</span>

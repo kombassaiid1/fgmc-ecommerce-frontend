@@ -28,6 +28,7 @@ import {
 } from "react-icons/pi";
 
 import { canClientReviewProduct, fetchProductReviews, getAttachmentAccess, submitProductReview, type ProductDetailsResponse, type ProductReviewsResponse } from "@/lib/product-details-api";
+import { isOnOrderStatus, isUnavailableStatus, stockStatusLabel } from "@/lib/stock-status";
 import { getImageUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useCartStore } from "@/lib/stores/cart-store";
@@ -406,12 +407,16 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
     const parts = choices.map((c) => singleByChoice.get(`${c.attributeId}:${c.termId}`));
     if (parts.some((part) => !part)) return null;
     const combos = parts as Combinaison[];
-    const quantities = combos.map((c) => parseQty(c.qty)).filter((n): n is number => n != null);
+    // A combination sold on order does not limit the quantity of the others.
+    const limiting = combos.filter((c) => !isOnOrderStatus(c.stockStatus));
+    const quantities = limiting.map((c) => parseQty(c.qty)).filter((n): n is number => n != null);
+    const stocked = limiting.find((c) => isUnavailableStatus(c.stockStatus))
+      ?? (quantities.length ? limiting[0] : (combos.find((c) => isOnOrderStatus(c.stockStatus)) ?? combos[0]));
     return {
       variantId: combos.map((c) => c.id).sort().join("+"),
       priceHt: combos.reduce((sum, c) => sum + (parsePrice(c.price ?? product.price) - baseHt), baseHt),
       qty: quantities.length ? String(Math.min(...quantities)) : null,
-      stockStatus: combos.some((c) => String(c.stockStatus ?? "").toLowerCase() === "outofstock") ? "outofstock" : combos[0]?.stockStatus,
+      stockStatus: stocked?.stockStatus,
       sku: product.sku,
       label: describe(combos),
     };
@@ -441,22 +446,26 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
     ? (resolved?.sku ?? product.sku)
     : product.sku;
 
+  const onOrder = isOnOrderStatus(displayedStockStatus);
+
   const maxPurchasableQty = useMemo(() => {
+    if (onOrder) return null;
     const raw = hasCombinaisons ? resolved?.qty : product.qty;
     const n = parseQty(raw);
     if (n == null) return null;
     return Math.max(0, n);
-  }, [hasCombinaisons, product.qty, resolved?.qty]);
+  }, [hasCombinaisons, onOrder, product.qty, resolved?.qty]);
 
   const stockBadgeLabel = useMemo(() => {
     const status = String(displayedStockStatus ?? "").toLowerCase();
     const qty = maxPurchasableQty;
+    if (isOnOrderStatus(status)) return stockStatusLabel(status) ?? "Disponible";
     if (qty != null) {
-      if (qty <= 0) return "Rupture de stock";
+      if (qty <= 0) return isUnavailableStatus(status) ? (stockStatusLabel(status) ?? "Rupture de stock") : "Rupture de stock";
       return "En stock";
     }
     if (status === "instock") return "En stock";
-    if (status === "outofstock") return "Rupture de stock";
+    if (isUnavailableStatus(status)) return stockStatusLabel(status) ?? "Rupture de stock";
     return "Disponible";
   }, [displayedStockStatus, maxPurchasableQty]);
 
@@ -509,7 +518,8 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
     ? `/${categorySlug}/${product.slug}.html`
     : `/${product.slug}.html`;
 
-  const unavailable = combinationMissing || (maxPurchasableQty != null && maxPurchasableQty <= 0);
+  const soldOut = maxPurchasableQty != null ? maxPurchasableQty <= 0 : isUnavailableStatus(displayedStockStatus);
+  const unavailable = combinationMissing || soldOut;
 
   // Hover zoom, as on the big marketplaces: a square on the photo, and the enlarged area shown beside it.
   const ZOOM = 2.5;
@@ -580,7 +590,7 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
     setJustAdded(true);
     window.setTimeout(() => setJustAdded(false), 1800);
   };
-  const inStock = stockBadgeLabel !== "Rupture de stock";
+  const inStock = !soldOut;
   const lowStock = inStock && maxPurchasableQty != null && maxPurchasableQty > 0 && maxPurchasableQty <= 5;
   const attachments = product.attachments ?? [];
   const specRows = [
@@ -767,7 +777,7 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
             <p className={cn("pd-stock", inStock ? "is-in" : "is-out")}>
               {inStock ? <Check className="size-4" aria-hidden="true" /> : <Close className="size-4" aria-hidden="true" />}
               <strong>{lowStock ? `Plus que ${maxPurchasableQty} en stock` : stockBadgeLabel}</strong>
-              {inStock ? <span>Expédié sous 48 à 72 h</span> : null}
+              {inStock && !onOrder ? <span>Expédié sous 48 à 72 h</span> : null}
             </p>
 
             <div className="pd-buy">

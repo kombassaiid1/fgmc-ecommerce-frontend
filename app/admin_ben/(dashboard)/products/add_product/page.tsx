@@ -38,6 +38,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { getCategories, type Category } from "@/lib/api/categories";
+import { STOCK_STATUS_OPTIONS } from "@/lib/stock-status";
 import { AttachmentsEditor } from "@/components/admin/attachments-editor";
 import { SparePartsPicker } from "@/components/admin/spare-parts-picker";
 import { getBrands, type Brand } from "@/lib/api/brands";
@@ -1375,6 +1376,7 @@ export default function AdminProductsPage() {
                   ) : (
                     <RichTextEditor
                       label="Description"
+                      allowCards
                       value={formState.description}
                       onChange={(value) =>
                         setFormState((prev) => ({ ...prev, description: value }))
@@ -1549,11 +1551,9 @@ export default function AdminProductsPage() {
               </InlineGrid>
               <Select
                 label="Statut stock"
-                options={[
-                  { label: "En stock", value: "instock" },
-                  { label: "Rupture", value: "outofstock" },
-                ]}
+                options={STOCK_STATUS_OPTIONS}
                 value={formState.stockStatus}
+                helpText="Sur commande et Précommande restent commandables même à quantité 0."
                 onChange={(value) =>
                   setFormState((prev) => ({ ...prev, stockStatus: value }))
                 }
@@ -2014,10 +2014,7 @@ export default function AdminProductsPage() {
                                   />
                                   <Select
                                     label="Statut stock"
-                                    options={[
-                                      { label: "En stock", value: "instock" },
-                                      { label: "Rupture", value: "outofstock" },
-                                    ]}
+                                    options={STOCK_STATUS_OPTIONS}
                                     value={variant.stockStatus}
                                     onChange={(value) =>
                                       setVariants((prev) =>

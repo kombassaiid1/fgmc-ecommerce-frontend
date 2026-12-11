@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { OptimizedImage } from "@/components/shared/optimized-image";
 import { getImageUrl } from "@/lib/api";
+import { isOnOrderStatus, isUnavailableStatus, stockStatusLabel } from "@/lib/stock-status";
 import { resolveSpecificPrice, type StorefrontSpecificPrice } from "@/lib/specific-pricing";
 import { cartItemKey, useCartStore } from "@/lib/stores/cart-store";
 import { cn } from "@/lib/utils";
@@ -145,9 +146,10 @@ function stockOf(product: ProductCardProduct): number {
 
 /** Same rule as the product page: the stored quantity decides, the stock status only when there is none. */
 function isSoldOut(product: ProductCardProduct): boolean {
+  if (isOnOrderStatus(product.stockStatus)) return false;
   const quantity = Number.parseInt(String(product.qty ?? "").trim(), 10);
   if (Number.isFinite(quantity)) return quantity <= 0;
-  return String(product.stockStatus ?? "").toLowerCase().replace(/[^a-z]/g, "") === "outofstock";
+  return isUnavailableStatus(product.stockStatus);
 }
 
 function buildProductHref(categorySlug: string | undefined, productSlug: string): string {
@@ -340,7 +342,7 @@ export function ProductCard({
             <span>{formatEur(priceHt)} HT</span>
           </p>
 
-          {showStock ? <StockLine quantity={stockOf(product)} /> : null}
+          {showStock ? <StockLine quantity={stockOf(product)} status={product.stockStatus} /> : null}
 
           {hasOptions ? (
             <Link
@@ -358,7 +360,7 @@ export function ProductCard({
               disabled
               className="mt-3 flex min-h-12 w-full cursor-not-allowed items-center justify-center rounded border-2 px-4 text-base font-semibold sm:mt-4"
               style={{ borderColor: LINE, background: SURFACE, color: MUTED }}>
-              Rupture de stock
+              {stockStatusLabel(isUnavailableStatus(product.stockStatus) ? product.stockStatus : "outofstock")}
             </button>
           ) : (
             /* Quantity stepper: no « Ajouter au panier » button. A sold-out product left in the cart can only be removed. */
@@ -395,14 +397,15 @@ export function ProductCard({
 }
 
 /** « Quantité en stock : 3 » in green, or « Plus de stock disponible » in red: the words carry the meaning, the colour repeats it. */
-function StockLine({ quantity }: { quantity: number }) {
-  const inStock = quantity > 0;
+function StockLine({ quantity, status }: { quantity: number; status?: string | null }) {
+  const onOrder = isOnOrderStatus(status);
+  const inStock = onOrder || quantity > 0;
   return (
     <p
       className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold"
       style={{ color: inStock ? STOCK_IN : STOCK_OUT }}>
       <span className="size-2 shrink-0 rounded-full" style={{ background: "currentColor" }} aria-hidden="true" />
-      {inStock ? `Quantité en stock : ${quantity}` : "Plus de stock disponible"}
+      {onOrder ? stockStatusLabel(status) : inStock ? `Quantité en stock : ${quantity}` : isUnavailableStatus(status) ? stockStatusLabel(status) : "Plus de stock disponible"}
     </p>
   );
 }
