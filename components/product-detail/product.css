@@ -108,7 +108,7 @@ a.pd-brand:hover { text-decoration: underline; }
 .pd-short :where(h1, h2, h3, h4, p) + :where(h1, h2, h3, h4, p) { margin-top: 4px !important; }
 .pd-short :where(h1, h2, h3, h4):first-child { color: var(--pd-ink) !important; font-weight: 700 !important; }
 .pd-short a { text-decoration: none; }
-.pd-short :where(img) { display: block; width: 88px !important; height: 88px !important; margin-top: 10px !important; object-fit: cover; border-radius: 10px; box-shadow: 0 0 0 1px var(--pd-line); }
+.pd-short :where(img) { display: block; max-width: 100% !important; height: auto !important; margin-top: 10px !important; }
 
 /* the price tag, hung from a red thread */
 .pd-tag { position: relative; display: flex; align-items: center; margin-top: 22px; padding-left: 44px; }
