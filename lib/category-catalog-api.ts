@@ -16,6 +16,8 @@ export interface CategoryFilterTerm {
   id: string;
   name: string;
   slug: string;
+  swatchColor?: string | null;
+  swatchImage?: string | null;
 }
 
 export interface CategoryFilterAttribute {
@@ -41,6 +43,8 @@ export interface CategoryFiltersResponse {
   subcategories: CategoryFilterSubcategory[];
   brands?: CategoryFilterBrand[];
   attributes: CategoryFilterAttribute[];
+  /** Colour attribute of the "nuancier" setting (else its « par nuancier » one); its filter is listed first. */
+  colorAttributeId?: string | null;
   totalProducts: number;
   categoryTitle: string;
 }

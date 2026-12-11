@@ -63,6 +63,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getImageUrl } from "@/lib/api";
+import { ColorSwatchList } from "./color-swatch-list";
 
 const ITEMS_PER_PAGE = 12;
 const SORT_OPTIONS = [
@@ -722,6 +723,46 @@ export function CategoryPageClient({ slug }: Props) {
   const filterItemClass =
     "border-0 border-b border-dashed border-[var(--cat-seam)] last:border-b-0";
 
+  const colorAttributeId = filterData?.colorAttributeId;
+  const colorAttribute = attributes.find((a: CategoryFilterAttribute) => a.id === colorAttributeId);
+  const otherAttributes = attributes.filter((a: CategoryFilterAttribute) => a !== colorAttribute);
+
+  const renderAttributeFilter = (idp: string, attr: CategoryFilterAttribute) => (
+    <AccordionItem
+      key={attr.id}
+      value={attr.slug}
+      className={filterItemClass}>
+      <AccordionTrigger className={filterTriggerClass}>
+        {filterSectionTitle(
+          attr.name,
+          selectedAttributes.get(attr.slug)?.size ?? 0,
+        )}
+      </AccordionTrigger>
+      <AccordionContent className="pb-4 pt-0">
+        {attr.id === colorAttributeId ? (
+          // Padding keeps the selection ring from being clipped by the accordion.
+          <div className="px-1 pt-1.5">
+            <ColorSwatchList
+              terms={attr.terms}
+              selected={selectedAttributes.get(attr.slug)}
+              onChange={(termSlug, c) => handleAttributeFilter(attr.slug, termSlug, c)}
+            />
+          </div>
+        ) : filterOptionList(
+          `${idp}-${attr.slug}`,
+          attr.terms.map((t: CategoryFilterTerm) => ({
+            key: t.slug,
+            label: t.name,
+            checked:
+              selectedAttributes.get(attr.slug)?.has(t.slug) ?? false,
+            onChange: (c) => handleAttributeFilter(attr.slug, t.slug, c),
+          })),
+          "Aucune option",
+        )}
+      </AccordionContent>
+    </AccordionItem>
+  );
+
   const renderFilterPanel = (idp: string, openSections: string[]) => (
     <div className="space-y-2">
       <div className="relative">
@@ -760,7 +801,11 @@ export function CategoryPageClient({ slug }: Props) {
           ))}
         </div>
       ) : (
-        <Accordion type="multiple" defaultValue={openSections}>
+        <Accordion
+          type="multiple"
+          defaultValue={colorAttribute ? [colorAttribute.slug, ...openSections] : openSections}>
+          {colorAttribute && renderAttributeFilter(idp, colorAttribute)}
+
           <AccordionItem value="categories" className={filterItemClass}>
             <AccordionTrigger className={filterTriggerClass}>
               {filterSectionTitle("Sous-catégories", selectedCategories.size)}
@@ -838,32 +883,7 @@ export function CategoryPageClient({ slug }: Props) {
             </AccordionContent>
           </AccordionItem>
 
-          {attributes.map((attr: CategoryFilterAttribute) => (
-            <AccordionItem
-              key={attr.id}
-              value={attr.slug}
-              className={filterItemClass}>
-              <AccordionTrigger className={filterTriggerClass}>
-                {filterSectionTitle(
-                  attr.name,
-                  selectedAttributes.get(attr.slug)?.size ?? 0,
-                )}
-              </AccordionTrigger>
-              <AccordionContent className="pb-4 pt-0">
-                {filterOptionList(
-                  `${idp}-${attr.slug}`,
-                  attr.terms.map((t: CategoryFilterTerm) => ({
-                    key: t.slug,
-                    label: t.name,
-                    checked:
-                      selectedAttributes.get(attr.slug)?.has(t.slug) ?? false,
-                    onChange: (c) => handleAttributeFilter(attr.slug, t.slug, c),
-                  })),
-                  "Aucune option",
-                )}
-              </AccordionContent>
-            </AccordionItem>
-          ))}
+          {otherAttributes.map((attr: CategoryFilterAttribute) => renderAttributeFilter(idp, attr))}
         </Accordion>
       )}
     </div>
