@@ -1,0 +1,33 @@
+.box {
+  border: 1px solid var(--p-color-border);
+  border-radius: var(--p-border-radius-300);
+  overflow: hidden;
+  background: var(--p-color-bg-surface);
+}
+.section { padding: var(--p-space-300); border-bottom: 1px solid var(--p-color-border); }
+.chosen { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--p-space-150); max-height: 220px; overflow-y: auto; }
+.chosenItem {
+  display: flex;
+  align-items: center;
+  gap: var(--p-space-100);
+  padding: var(--p-space-100) var(--p-space-100) var(--p-space-100) var(--p-space-200);
+  border: 1px solid var(--p-color-border);
+  border-radius: var(--p-border-radius-200);
+}
+.chosenItem[data-main="true"] { border-color: var(--p-color-border-focus); background: var(--p-color-bg-surface-selected); }
+.name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.chosenName { display: block; font-weight: 600; line-height: 1.35; }
+.path { display: block; font-size: var(--p-font-size-275); color: var(--p-color-text-secondary); }
+.tree { margin: 0; padding: var(--p-space-100); list-style: none; max-height: 340px; overflow-y: auto; }
+.row { display: flex; align-items: center; gap: var(--p-space-100); min-height: 36px; border-radius: var(--p-border-radius-200); padding-right: var(--p-space-200); }
+.row:hover { background: var(--p-color-bg-surface-hover); }
+.row[data-checked="true"] { background: var(--p-color-bg-surface-selected); }
+.toggle,
+.spacer { flex: none; display: grid; place-items: center; width: 32px; height: 32px; }
+.toggle { border: 0; background: transparent; padding: 0; cursor: pointer; border-radius: var(--p-border-radius-200); }
+.toggle:disabled { cursor: default; opacity: 0.5; }
+.toggle:focus-visible { outline: 2px solid var(--p-color-border-focus); }
+.label { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--p-space-200); min-height: 36px; cursor: pointer; overflow-wrap: anywhere; }
+.label input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--p-color-bg-fill-brand); cursor: pointer; }
+.match { background: var(--p-color-bg-fill-caution-secondary); border-radius: var(--p-border-radius-100); }
+.empty { padding: var(--p-space-400); text-align: center; color: var(--p-color-text-secondary); }

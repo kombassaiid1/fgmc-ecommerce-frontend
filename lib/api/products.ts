@@ -51,6 +51,9 @@ export type ProductListItem = {
 export type ProductDetails = ProductListItem & {
   /** Id of the PrestaShop product this one was imported from, when it was imported. */
   prestashopId?: string | null;
+  /** Products that list this one as a spare part / associated (admin only). */
+  sparePartOfIds?: string[];
+  associatedToIds?: string[];
   description: string;
   shortDescription: string;
   tag: string;
@@ -160,6 +163,8 @@ export type CreateProductPayload = {
   reviewCount?: number | null;
   sparePartIds?: string[];
   associatedIds?: string[];
+  sparePartOfIds?: string[];
+  associatedToIds?: string[];
   attachments?: ProductAttachment[];
   mainCategoryId?: string | null;
   categoryIds?: string[];

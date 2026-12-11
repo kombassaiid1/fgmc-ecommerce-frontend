@@ -40,11 +40,13 @@ import { getCategories, type Category } from "@/lib/api/categories";
 import { STOCK_STATUS_OPTIONS } from "@/lib/stock-status";
 import { AttachmentsEditor } from "@/components/admin/attachments-editor";
 import { SparePartsPicker } from "@/components/admin/spare-parts-picker";
+import { ProductLinkTargets } from "@/components/admin/product-link-targets";
 import { getBrands, type Brand } from "@/lib/api/brands";
 import { createTerm, getAttributes, type Attribute } from "@/lib/api/attributes";
 import { getTaxes, type Tax } from "@/lib/api/taxes";
 import { getAdminSettings } from "@/lib/api/settings";
 import { TabBar } from "../../tab-bar";
+import { CategoryPicker } from "./category-picker";
 import { shippingAdmin, type ProductShippingInput } from "@/lib/api/shipping-admin";
 import { EMPTY_PRODUCT_SHIPPING, ProductShippingTab } from "./product-shipping-tab";
 import { ProductAttributesTab } from "./product-attributes-tab";
@@ -166,6 +168,8 @@ export default function AdminProductsPage() {
   const [mainCategoryId, setMainCategoryId] = useState<string | null>(null);
   const [sparePartIds, setSparePartIds] = useState<string[]>([]);
   const [associatedIds, setAssociatedIds] = useState<string[]>([]);
+  const [sparePartOfIds, setSparePartOfIds] = useState<string[]>([]);
+  const [associatedToIds, setAssociatedToIds] = useState<string[]>([]);
   const [attachments, setAttachments] = useState<ProductAttachment[]>([]);
   const [specificPrices, setSpecificPrices] = useState<SpecificPriceRule[]>([]);
   const [showSpecificPriceEditor, setShowSpecificPriceEditor] = useState(false);
@@ -182,7 +186,6 @@ export default function AdminProductsPage() {
     ownerId: productId ?? draftOwnerId,
     ownerName: formState.title.trim() || "Nouveau produit",
   };
-  const [categorySearch, setCategorySearch] = useState("");
   const [expandedCategoryIds, setExpandedCategoryIds] = useState<Set<string>>(
     new Set(),
   );
@@ -389,6 +392,8 @@ export default function AdminProductsPage() {
         );
         setSparePartIds(product.sparePartIds ?? []);
         setAssociatedIds(product.associatedIds ?? []);
+        setSparePartOfIds(product.sparePartOfIds ?? []);
+        setAssociatedToIds(product.associatedToIds ?? []);
         setAttachments(product.attachments ?? []);
         setSpecificPrices(Array.isArray(product.specificPrices) ? product.specificPrices : []);
         setSelectedTermIdsByAttribute(termMap);
@@ -809,62 +814,6 @@ export default function AdminProductsPage() {
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [priceTaxExcluded]);
-  const categorySearchTerm = categorySearch.trim().toLowerCase();
-  const categoryBranchMatches = useMemo(() => {
-    const memo = new Map<string, boolean>();
-    const visit = (id: string): boolean => {
-      if (memo.has(id)) {
-        return memo.get(id) ?? false;
-      }
-      const current = categoriesById.get(id);
-      if (!current) {
-        memo.set(id, false);
-        return false;
-      }
-      const ownMatch =
-        categorySearchTerm.length === 0 ||
-        current.title.toLowerCase().includes(categorySearchTerm) ||
-        current.slug.toLowerCase().includes(categorySearchTerm);
-      const children = childrenByCategory.get(id) ?? [];
-      const childMatch = children.some((child) => visit(child.id));
-      const value = ownMatch || childMatch;
-      memo.set(id, value);
-      return value;
-    };
-    for (const item of categories) {
-      visit(item.id);
-    }
-    return memo;
-  }, [categories, categoriesById, childrenByCategory, categorySearchTerm]);
-
-  const categoryRows = useMemo(() => {
-    const rows: Array<{ item: Category; depth: number; hasChildren: boolean }> =
-      [];
-    const walk = (parentId: string | null, depth: number) => {
-      const key = parentId ?? "__root__";
-      const nodes = childrenByCategory.get(key) ?? [];
-      for (const node of nodes) {
-        if (!(categoryBranchMatches.get(node.id) ?? false)) {
-          continue;
-        }
-        const hasChildren = (childrenByCategory.get(node.id)?.length ?? 0) > 0;
-        rows.push({ item: node, depth, hasChildren });
-        const shouldExpand =
-          categorySearchTerm.length > 0 || expandedCategoryIds.has(node.id);
-        if (hasChildren && shouldExpand) {
-          walk(node.id, depth + 1);
-        }
-      }
-    };
-    walk(null, 0);
-    return rows;
-  }, [
-    categoryBranchMatches,
-    categorySearchTerm.length,
-    childrenByCategory,
-    expandedCategoryIds,
-  ]);
-
   const onTitleChange = (value: string) => {
     setFormState((prev) => {
       const next = { ...prev, title: value };
@@ -962,6 +911,8 @@ export default function AdminProductsPage() {
       mainCategoryId,
       sparePartIds,
       associatedIds,
+      sparePartOfIds,
+      associatedToIds,
       attachments,
       attributeTerms,
       combinaisons:
@@ -1021,6 +972,8 @@ export default function AdminProductsPage() {
       setMainCategoryId(nextCategoryIds[0] ?? null);
       setSparePartIds([]);
       setAssociatedIds([]);
+      setSparePartOfIds([]);
+      setAssociatedToIds([]);
       setAttachments([]);
       setSelectedTermIdsByAttribute({});
       setImages([]);
@@ -1419,112 +1372,31 @@ export default function AdminProductsPage() {
                     }
                     disabled={loadingRefs || brandOptions.length === 0}
                   />
-                  <BlockStack gap="150">
-                    <Text as="p" variant="bodyMd" fontWeight="medium">
-                      Categories
-                    </Text>
-                    <Box borderColor="border" borderRadius="200" padding="200">
-                      <BlockStack gap="200">
-                        <TextField
-                          label=""
-                          labelHidden
-                          placeholder="Search categories"
-                          value={categorySearch}
-                          onChange={setCategorySearch}
-                          autoComplete="off"
-                        />
-                        <Text as="p" variant="bodySm" fontWeight="medium">
-                          ASSOCIATED CATEGORIES
-                        </Text>
-                        <InlineStack gap="100" wrap>
-                          {selectedCategoryIds.length === 0 ? (
-                            <Text as="span" tone="subdued">
-                              Aucune categorie
-                            </Text>
-                          ) : (
-                            selectedCategoryIds.map((id) => {
-                              const category = categoriesById.get(id);
-                              if (!category) return null;
-                              return (
-                                <Button
-                                  key={id}
-                                  size="slim"
-                                  onClick={() => updateCategorySelection(id, false)}>
-                                  {`${category.title} x`}
-                                </Button>
-                              );
-                            })
-                          )}
-                        </InlineStack>
-                        <InlineStack align="space-between">
-                          <Button
-                            size="micro"
-                            onClick={() =>
-                              setExpandedCategoryIds(new Set(categories.map((item) => item.id)))
-                            }>
-                            Deplier
-                          </Button>
-                          <Button size="micro" onClick={() => setExpandedCategoryIds(new Set())}>
-                            Reduire
-                          </Button>
-                        </InlineStack>
-                        <BlockStack gap="100">
-                          <div style={{ display: "flex", justifyContent: "flex-end", paddingRight: "8px", color: "#6d7175", fontSize: "12px", fontWeight: 600 }}><span>Main category</span></div>
-                          {categoryRows.map(({ item, depth, hasChildren }) => {
-                            const checked = selectedCategoryIds.includes(item.id);
-                            return (
-                              <div
-                                key={item.id}
-                                style={{
-                                  display: "flex",
-                                  alignItems: "center",
-                                  gap: "8px",
-                                  position: "relative",
-                                  paddingRight: "110px",
-                                  marginInlineStart: `${String(depth * 18)}px`,
-                                }}>
-                                {hasChildren ? (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setExpandedCategoryIds((prev) => {
-                                        const next = new Set(prev);
-                                        if (next.has(item.id)) next.delete(item.id);
-                                        else next.add(item.id);
-                                        return next;
-                                      })
-                                    }
-                                    style={{
-                                      border: "none",
-                                      background: "transparent",
-                                      cursor: "pointer",
-                                      color: "#6d7175",
-                                      padding: 0,
-                                    }}
-                                    aria-label="Expand category">
-                                    {expandedCategoryIds.has(item.id) || categorySearchTerm
-                                      ? "⌄"
-                                      : "›"}
-                                  </button>
-                                ) : (
-                                  <span style={{ color: "#c9cccf" }}>•</span>
-                                )}
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={(event) => updateCategorySelection(item.id, event.target.checked)}
-                                />
-                                <Text as="span">{item.title}</Text>
-                                <div style={{ position: "absolute", right: 0, width: "100px", display: "flex", justifyContent: "center" }}>
-                                  <input type="radio" name="product-main-category" aria-label={`Set ${item.title} as the main category`} checked={mainCategoryId === item.id} disabled={!checked} onChange={() => setMainCategoryId(item.id)} />
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </BlockStack>
-                      </BlockStack>
-                    </Box>
-                  </BlockStack>
+                  <CategoryPicker
+                    categoriesById={categoriesById}
+                    childrenByCategory={childrenByCategory}
+                    selectedIds={selectedCategoryIds}
+                    mainId={mainCategoryId}
+                    onToggle={updateCategorySelection}
+                    onMain={setMainCategoryId}
+                    expandedIds={expandedCategoryIds}
+                    onExpandedChange={setExpandedCategoryIds}
+                    loading={loadingRefs}
+                  />
+                  <ProductLinkTargets
+                    label="Pièce de rechange de"
+                    helpText="Ce produit apparaîtra dans « Pièces de rechange » des produits choisis."
+                    value={sparePartOfIds}
+                    onChange={setSparePartOfIds}
+                    excludeId={productId}
+                  />
+                  <ProductLinkTargets
+                    label="Associé à"
+                    helpText="Ce produit apparaîtra dans « Associées » des produits choisis."
+                    value={associatedToIds}
+                    onChange={setAssociatedToIds}
+                    excludeId={productId}
+                  />
                 </BlockStack>
               </InlineGrid>
             </BlockStack>

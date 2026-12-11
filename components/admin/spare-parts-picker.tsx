@@ -26,6 +26,8 @@ type Props = {
   onChange: (ids: string[]) => void;
   /** Product being edited: never selectable as its own spare part. */
   excludeId?: string | null;
+  /** Text above the selected tags; defaults to counting spare parts. */
+  selectionLabel?: (count: number) => string;
 };
 
 const PAGE_SIZE = 30;
@@ -56,7 +58,7 @@ function categoryOptions(categories: Category[]) {
   return options;
 }
 
-export function SparePartsPicker({ value, onChange, excludeId }: Props) {
+export function SparePartsPicker({ value, onChange, excludeId, selectionLabel }: Props) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [categoryId, setCategoryId] = useState("");
   const [search, setSearch] = useState("");
@@ -243,7 +245,9 @@ export function SparePartsPicker({ value, onChange, excludeId }: Props) {
 
       <BlockStack gap="150">
         <Text as="p" variant="bodySm" fontWeight="semibold">
-          {value.length} pièce{value.length > 1 ? "s" : ""} sélectionnée{value.length > 1 ? "s" : ""}
+          {selectionLabel
+            ? selectionLabel(value.length)
+            : `${value.length} pièce${value.length > 1 ? "s" : ""} sélectionnée${value.length > 1 ? "s" : ""}`}
         </Text>
         {value.length ? (
           <InlineStack gap="150" wrap>
