@@ -191,8 +191,8 @@ export default function AdminProductsPage() {
   );
   const [images, setImages] = useState<string[]>([]);
   const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
-  const [coverImageUrl, setCoverImageUrl] = useState<string | null>(null);
-  const [draftIsCoverChecked, setDraftIsCoverChecked] = useState(false);
+  // The cover is the first image: the order of `images` is what gets saved.
+  const coverImageUrl = images[0] ?? null;
   const [zoomImageUrl, setZoomImageUrl] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(false);
 
@@ -399,8 +399,6 @@ export default function AdminProductsPage() {
         setSelectedTermIdsByAttribute(termMap);
         setImages(product.images ?? []);
         setSelectedImageUrl(null);
-        setCoverImageUrl(product.images?.[0] ?? null);
-        setDraftIsCoverChecked(false);
         setZoomImageUrl(null);
         setIsOnline(product.status === "PUBLIC");
 
@@ -519,20 +517,10 @@ export default function AdminProductsPage() {
   useEffect(() => {
     if (images.length === 0) {
       setSelectedImageUrl(null);
-      setCoverImageUrl(null);
       return;
     }
-    setCoverImageUrl((prev) => (prev && images.includes(prev) ? prev : images[0]));
     setSelectedImageUrl((prev) => (prev && images.includes(prev) ? prev : null));
   }, [images]);
-
-  useEffect(() => {
-    if (!selectedImageUrl) {
-      setDraftIsCoverChecked(false);
-      return;
-    }
-    setDraftIsCoverChecked(coverImageUrl === selectedImageUrl);
-  }, [coverImageUrl, selectedImageUrl]);
 
   useEffect(() => {
     const selectedTabId = tabs[selectedTabIndex]?.id ?? "basic";
@@ -978,8 +966,6 @@ export default function AdminProductsPage() {
       setSelectedTermIdsByAttribute({});
       setImages([]);
       setSelectedImageUrl(null);
-      setCoverImageUrl(null);
-      setDraftIsCoverChecked(false);
       setZoomImageUrl(null);
       setIsOnline(false);
     } catch (saveError) {
@@ -1187,8 +1173,15 @@ export default function AdminProductsPage() {
                               <InlineStack align="space-between" blockAlign="center">
                                 <Checkbox
                                   label="Image de couverture"
-                                  checked={draftIsCoverChecked}
-                                  onChange={setDraftIsCoverChecked}
+                                  checked={coverImageUrl === selectedImageUrl}
+                                  // There is always a cover: to change it, tick another image.
+                                  disabled={coverImageUrl === selectedImageUrl}
+                                  onChange={() =>
+                                    setImages((prev) => [
+                                      selectedImageUrl,
+                                      ...prev.filter((img) => img !== selectedImageUrl),
+                                    ])
+                                  }
                                 />
                                 <InlineStack gap="200">
                                   <Button
@@ -1206,19 +1199,6 @@ export default function AdminProductsPage() {
                                 </InlineStack>
                               </InlineStack>
                               <InlineStack gap="200">
-                                <Button
-                                  variant="primary"
-                                  onClick={() => {
-                                    if (draftIsCoverChecked) {
-                                      setCoverImageUrl(selectedImageUrl);
-                                    } else if (coverImageUrl === selectedImageUrl) {
-                                      const fallback =
-                                        images.find((img) => img !== selectedImageUrl) ?? null;
-                                      setCoverImageUrl(fallback);
-                                    }
-                                  }}>
-                                  Enregistrer les parametres image
-                                </Button>
                                 <Button
                                   tone="critical"
                                   onClick={() => {

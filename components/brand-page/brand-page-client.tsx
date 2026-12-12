@@ -266,7 +266,7 @@ export function BrandPageClient({ slug }: { slug: string }) {
   }, [searchParams]);
 
   useEffect(() => {
-    if (!hasInitializedFromUrl) return;
+    if (!hasInitializedFromUrl || debouncedSearch !== searchQuery) return;
     if (
       prevSortRef.current === sortBy &&
       prevSearchRef.current === debouncedSearch
@@ -276,10 +276,12 @@ export function BrandPageClient({ slug }: { slug: string }) {
     prevSortRef.current = sortBy;
     prevSearchRef.current = debouncedSearch;
     queueMicrotask(() => setCurrentPage(1));
-  }, [hasInitializedFromUrl, sortBy, debouncedSearch]);
+  }, [hasInitializedFromUrl, sortBy, searchQuery, debouncedSearch]);
 
+  // Writes the filters to the URL. It must not depend on `searchParams`: re-running
+  // on a URL change writes stale state back and the two effects loop forever.
   useEffect(() => {
-    if (!hasInitializedFromUrl) return;
+    if (!hasInitializedFromUrl || debouncedSearch !== searchQuery) return;
     const next = buildSearchParams({
       page: currentPage,
       sort: sortBy,
@@ -290,7 +292,7 @@ export function BrandPageClient({ slug }: { slug: string }) {
       priceFilterActive,
     });
     const nextStr = next.toString();
-    if (nextStr === searchParams.toString()) return;
+    if (nextStr === new URLSearchParams(window.location.search).toString()) return;
     router.replace(nextStr ? `${pathname}?${nextStr}` : pathname, {
       scroll: false,
     });
@@ -298,9 +300,9 @@ export function BrandPageClient({ slug }: { slug: string }) {
     hasInitializedFromUrl,
     pathname,
     router,
-    searchParams,
     currentPage,
     sortBy,
+    searchQuery,
     debouncedSearch,
     selectedCategories,
     selectedAttributes,
@@ -335,7 +337,7 @@ export function BrandPageClient({ slug }: { slug: string }) {
   ) => {
     setSelectedAttributes((prev) => {
       const next = new Map(prev);
-      const terms = next.get(attrSlug) ?? new Set<string>();
+      const terms = new Set(next.get(attrSlug));
       if (checked) terms.add(termSlug);
       else terms.delete(termSlug);
       if (terms.size) next.set(attrSlug, terms);
