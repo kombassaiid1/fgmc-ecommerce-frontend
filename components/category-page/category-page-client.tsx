@@ -62,7 +62,7 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getImageUrl } from "@/lib/api";
 import { ColorSwatchList } from "./color-swatch-list";
 
@@ -331,6 +331,21 @@ export function CategoryPageClient({ slug }: Props) {
 
   const breadcrumbQuery = useCategoryBreadcrumb(slug?.trim() || null);
   const breadcrumbChain = breadcrumbQuery.data ?? [];
+
+  // A last-level category keeps its sister categories on screen, to switch without going back.
+  const isLeafCategory = Boolean(filterData) && subcategories.length === 0;
+  const parentSlug =
+    isLeafCategory && breadcrumbChain.length > 1 && breadcrumbChain[breadcrumbChain.length - 1].slug === slug
+      ? breadcrumbChain[breadcrumbChain.length - 2].slug
+      : null;
+  const siblings = useCategoryFilters(parentSlug).data?.subcategories ?? [];
+  const showSiblings = parentSlug !== null && siblings.length > 1;
+  const navCategories = showSiblings ? siblings : subcategories;
+  // Brings the current category into view in the scrolling row, without moving the page.
+  const centerCurrentPill = useCallback((item: HTMLLIElement | null) => {
+    const list = item?.parentElement;
+    if (item && list) list.scrollLeft = item.offsetLeft - (list.clientWidth - item.offsetWidth) / 2;
+  }, []);
 
   const selectedCategorySlugs = Array.from(selectedCategories);
   const expandedCategorySlugsQuery = useExpandedCategoryFilterSlugs({
@@ -831,7 +846,27 @@ export function CategoryPageClient({ slug }: Props) {
               {filterSectionTitle("Sous-catégories", selectedCategories.size)}
             </AccordionTrigger>
             <AccordionContent className="pb-4 pt-0">
-              {filterOptionList(
+              {showSiblings ? (
+                <ul className="-mx-2 max-h-64 overflow-y-auto pr-1 [scrollbar-width:thin]">
+                  {siblings.map((cat: CategoryFilterSubcategory) => {
+                    const current = cat.slug === slug;
+                    const link = (
+                      <Link
+                        href={`/${cat.slug}`}
+                        aria-current={current ? "page" : undefined}
+                        className={cn(
+                          "flex min-h-11 items-center justify-between gap-2 rounded px-2 py-1.5 text-[15px] transition-colors duration-150 hover:bg-[var(--cat-linen)] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2",
+                          current && "bg-[var(--cat-linen)] font-semibold text-[var(--cat-royal)]",
+                        )}>
+                        <span>{cat.title}</span>
+                        <ChevronRight className="size-4 shrink-0 text-[var(--cat-muted)]" aria-hidden />
+                      </Link>
+                    );
+                    // In the phone sheet, choosing a category also closes it.
+                    return <li key={cat.id}>{idp === "m" ? <SheetClose asChild>{link}</SheetClose> : link}</li>;
+                  })}
+                </ul>
+              ) : filterOptionList(
                 `${idp}-cat`,
                 subcategories.map((cat: CategoryFilterSubcategory) => ({
                   key: cat.slug,
@@ -1175,19 +1210,26 @@ export function CategoryPageClient({ slug }: Props) {
               </div>
             </div>
 
-            {subcategories.length > 0 && (
+            {navCategories.length > 0 && (
               <nav aria-label="Sous-catégories">
-                <ul className="-mx-1 flex gap-2.5 overflow-x-auto px-1 pb-2 [scrollbar-width:thin]">
-                  {subcategories.map((sc: CategoryFilterSubcategory) => {
+                <ul className="relative -mx-1 flex gap-2.5 overflow-x-auto px-1 pb-2 [scrollbar-width:thin]">
+                  {navCategories.map((sc: CategoryFilterSubcategory) => {
+                    const current = sc.slug === slug;
                     const imgUrl = sc.image?.trim()
                       ? getImageUrl(sc.image)
                       : null;
                     return (
-                      <li key={sc.id} className="shrink-0">
+                      <li key={sc.id} ref={current ? centerCurrentPill : undefined} className="shrink-0">
                         <Link
                           href={`/${sc.slug}`}
                           title={sc.title}
-                          className="group flex min-h-12 items-center gap-3 rounded-full border border-[var(--cat-line)] bg-white py-1.5 pl-1.5 pr-5 text-[var(--cat-ink)] transition-colors duration-200 hover:border-[var(--cat-royal)] hover:text-[var(--cat-royal)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 active:bg-[var(--cat-linen)]">
+                          aria-current={current ? "page" : undefined}
+                          className={cn(
+                            "group flex min-h-12 items-center gap-3 rounded-full border py-1.5 pl-1.5 pr-5 transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
+                            current
+                              ? "border-[var(--cat-royal)] bg-[var(--cat-royal)] text-white"
+                              : "border-[var(--cat-line)] bg-white text-[var(--cat-ink)] hover:border-[var(--cat-royal)] hover:text-[var(--cat-royal)] active:bg-[var(--cat-linen)]",
+                          )}>
                           <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-[var(--cat-linen)]">
                             {imgUrl ? (
                               // eslint-disable-next-line @next/next/no-img-element
