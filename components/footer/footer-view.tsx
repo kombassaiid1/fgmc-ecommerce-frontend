@@ -105,11 +105,11 @@ export function FooterView({ config, site, preview = false }: { config: FooterCo
             {showMap ? (
               <section className="ft-col ft-map" aria-label="Où nous trouver">
                 <h3>Où nous trouver</h3>
-                {/* Google draws an address card at the top left of its embedded map: the frame is pushed up so only the map shows. */}
                 <div className="ft-map-view">
+                  {/* t=k is the satellite view. The frame fills the box as it is, so the pin stays in the middle. */}
                   <iframe
                     title={`Carte : ${address}`}
-                    src={`https://www.google.com/maps?q=${encodeURIComponent(address)}&output=embed`}
+                    src={`https://www.google.com/maps?q=${encodeURIComponent(address)}&t=k&z=17&output=embed`}
                     loading="lazy"
                     referrerPolicy="no-referrer-when-downgrade"
                   />
