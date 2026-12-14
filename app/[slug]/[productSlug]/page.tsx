@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { buildProductMetadata, ProductJsonLd } from "@/lib/product-seo";
 import { fetchProductBySlugWithDebug } from "@/lib/product-details-api";
+import { AdminEditTarget } from "@/components/admin-bar/admin-edit-target";
 import { CatalogSidePanels } from "@/components/catalog/catalog-side-panels";
 import { ProductDetailClient } from "@/components/product-detail/product-detail-client";
 import { PageNotFound } from "@/components/shared/page-not-found";
@@ -75,6 +76,7 @@ export default async function ProductDetailsPage({ params }: Props) {
   return (
     <>
       <ProductJsonLd product={product} />
+      <AdminEditTarget href={`/admin_ben/products/add_product?id=${encodeURIComponent(product.id)}`} label="Modifier ce produit" permission="products.edit" />
       <CatalogSidePanels><ProductDetailClient categorySlug={slug} product={product} /></CatalogSidePanels>
     </>
   );

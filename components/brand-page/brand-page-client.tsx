@@ -15,6 +15,7 @@ import {
 
 import { ProductCard } from "@/components/product-card";
 import { getImageUrl } from "@/lib/api";
+import { scrollToTop } from "@/lib/scroll-to-top";
 import { cn } from "@/lib/utils";
 import {
   Accordion,
@@ -144,6 +145,17 @@ function buildSearchParams(params: {
   });
   return next;
 }
+
+/** The page colours. The filter sheet needs them too: it is drawn in <body>, outside the page. */
+const CATALOG_THEME = {
+  "--cat-ink": "#0f1f45",
+  "--cat-royal": "#153675",
+  "--cat-thread": "#d6202e",
+  "--cat-linen": "#f2f5fa",
+  "--cat-seam": "#b4c2dc",
+  "--cat-line": "#d5deee",
+  "--cat-muted": "#5b6b8a",
+} as React.CSSProperties;
 
 export function BrandPageClient({ slug }: { slug: string }) {
   const router = useRouter();
@@ -328,6 +340,7 @@ export function BrandPageClient({ slug }: { slug: string }) {
       return next;
     });
     setCurrentPage(1);
+    scrollToTop();
   };
 
   const handleAttributeFilter = (
@@ -345,12 +358,14 @@ export function BrandPageClient({ slug }: { slug: string }) {
       return next;
     });
     setCurrentPage(1);
+    scrollToTop();
   };
 
   const applyPriceFilter = () => {
     setAppliedPriceRange(selectedPriceRange);
     setPriceFilterActive(true);
     setCurrentPage(1);
+    scrollToTop();
   };
 
   const resetFilters = () => {
@@ -360,6 +375,7 @@ export function BrandPageClient({ slug }: { slug: string }) {
     setSelectedPriceRange([minPrice, maxPrice]);
     setAppliedPriceRange([minPrice, maxPrice]);
     setCurrentPage(1);
+    scrollToTop();
   };
 
   const removeFilter = (
@@ -373,6 +389,7 @@ export function BrandPageClient({ slug }: { slug: string }) {
       setSelectedPriceRange([minPrice, maxPrice]);
       setAppliedPriceRange([minPrice, maxPrice]);
       setCurrentPage(1);
+      scrollToTop();
     }
     if (type === "attribute" && value && attrSlug) {
       handleAttributeFilter(attrSlug, value, false);
@@ -651,17 +668,7 @@ export function BrandPageClient({ slug }: { slug: string }) {
   return (
     <main
       className="min-h-screen bg-[var(--cat-linen)]"
-      style={
-        {
-          "--cat-ink": "#0f1f45",
-          "--cat-royal": "#153675",
-          "--cat-thread": "#d6202e",
-          "--cat-linen": "#f2f5fa",
-          "--cat-seam": "#b4c2dc",
-          "--cat-line": "#d5deee",
-          "--cat-muted": "#5b6b8a",
-        } as React.CSSProperties
-      }>
+      style={CATALOG_THEME}>
       {/* Same tailor's tape as the category pages: the product count is pinned to it. */}
       <header className="relative bg-[var(--cat-ink)] text-white">
         <div className="container mx-auto flex max-w-450 items-end justify-between gap-6 px-4 pb-20 pt-6 sm:px-6 lg:px-8 lg:pb-24">
@@ -763,6 +770,7 @@ export function BrandPageClient({ slug }: { slug: string }) {
                   <SheetContent
                     side="left"
                     className="w-full max-w-[400px] overflow-y-auto bg-white p-0"
+                    style={CATALOG_THEME}
                     onOpenAutoFocus={(e) => e.preventDefault()}>
                     <div className="sticky top-0 z-10 border-b border-border/60 bg-white px-4 py-4 shadow-sm">
                       <div className="flex items-center gap-2">
@@ -799,10 +807,16 @@ export function BrandPageClient({ slug }: { slug: string }) {
                         </Button>
                       )}
                       <SheetClose asChild>
-                        <Button className="h-12 flex-1 rounded-[4px] bg-[var(--cat-royal)] text-base text-white hover:bg-[var(--cat-ink)]">
+                        <Button
+                          className="h-12 flex-1 rounded-[4px] bg-[var(--cat-royal)] text-base text-white hover:bg-[var(--cat-ink)]"
+                          onClick={() => {
+                            // Ticked boxes filter as they are ticked; a price moved on the slider still waits for this.
+                            const [low, high] = priceFilterActive ? appliedPriceRange : [minPrice, maxPrice];
+                            if (selectedPriceRange[0] !== low || selectedPriceRange[1] !== high) applyPriceFilter();
+                          }}>
                           {loadingProducts
-                            ? "Voir les produits"
-                            : `Voir ${totalCount} produit${totalCount !== 1 ? "s" : ""}`}
+                            ? "Appliquer"
+                            : `Appliquer (${totalCount} produit${totalCount !== 1 ? "s" : ""})`}
                         </Button>
                       </SheetClose>
                     </div>

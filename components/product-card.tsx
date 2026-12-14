@@ -324,14 +324,15 @@ export function ProductCard({
         </h3>
 
         <div className="mt-auto pt-3 sm:pt-4">
-          <div className="flex items-baseline gap-x-2">
+          {/* Wraps as a last resort: « TTC » moves under the price rather than being cut off. */}
+          <div className={"flex flex-wrap items-baseline gap-x-1 gap-y-1"}>
             <span
               className="whitespace-nowrap font-semibold leading-none tracking-tight tabular-nums"
               style={{ color: hasDiscount ? accentColor : INK }}
               aria-label={formatEur(priceTtc)}>
-              <span className="text-[30px] sm:text-[38px]" aria-hidden="true">{euros}</span>
-              <span className="align-top text-lg sm:text-xl" aria-hidden="true">,{cents}</span>
-              <span className="ml-1 text-sm sm:text-base" aria-hidden="true">€</span>
+              <span className="text-[24px] sm:text-[30px]" aria-hidden="true">{euros}</span>
+              <span className="align-top text-sm sm:text-base" aria-hidden="true">,{cents}</span>
+              <span className="ml-0.5 text-sm sm:text-base" aria-hidden="true">€</span>
             </span>
             <span className="text-xs font-medium sm:text-sm" style={{ color: MUTED }}>TTC</span>
           </div>

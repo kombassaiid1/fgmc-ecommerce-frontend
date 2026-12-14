@@ -251,7 +251,7 @@ export function TopNavBar() {
       ref={headerRef}
       className={cn(
         "hd-mat z-[9999] text-[#142c5b] transition-shadow",
-        headerConfig.sticky ? "sticky top-0" : "relative",
+        headerConfig.sticky ? "sticky top-[var(--admin-bar-height,0px)]" : "relative",
         isScrolled && "shadow-lg",
       )}
       style={headerVars}>
@@ -341,7 +341,7 @@ export function TopNavBar() {
 
 function TopNavBarSkeleton({ isScrolled }: { isScrolled: boolean }) {
   return (
-    <header className={cn("sticky top-0 z-[9999] bg-white", isScrolled && "shadow-lg")} aria-busy="true" aria-label="Header loading">
+    <header className={cn("sticky top-[var(--admin-bar-height,0px)] z-[9999] bg-white", isScrolled && "shadow-lg")} aria-busy="true" aria-label="Header loading">
       <div className="flex h-[3px]" aria-hidden="true">
         <span className="flex-1 bg-[#0A224F]" />
         <span className="flex-1 bg-[#FFFFFF]" />

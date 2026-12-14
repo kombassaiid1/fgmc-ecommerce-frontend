@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { getSiteSeo } from "@/lib/site-seo";
+import { getAdminUserFromSession } from "@/lib/admin-auth";
+import { AdminBar } from "@/components/admin-bar/admin-bar";
 import { getSiteOrigin } from "@/lib/site-origin";
 import { buildOrganizationJsonLd, jsonLdString } from "@/lib/seo";
 import { toOgSafeImageUrl } from "@/lib/metadata";
@@ -14,6 +17,7 @@ import { CartTracker } from "@/components/providers/cart-tracker";
 import { SiteFooter } from "@/components/footer/site-footer";
 import { SplashScreen } from "@/components/splash/splash-screen";
 import { SnowEffect } from "@/components/snow/snow-effect";
+import { TopLoader } from "@/components/top-loader/top-loader";
 import { Toaster } from "@/components/ui/sonner";
 import { AgentThemeProvider } from "@/components/providers/agent-theme-provider";
 import { getAgentCommercialName } from "@/lib/agent-commercial-name";
@@ -72,6 +76,8 @@ export default async function RootLayout({
   // « fr_TN » → « fr »: the language of the page, for browsers and search engines.
   const lang = seo.locale?.split(/[_-]/)[0]?.toLowerCase() || "fr";
   const origin = await getSiteOrigin();
+  // Only asks the API when the admin cookie is there; a visitor costs nothing.
+  const admin = await getAdminUserFromSession().catch(() => null);
   const agentTheme = resolveAgentTheme(getAgentCommercialName());
   const organizationLd =
     origin && seo.indexable
@@ -95,8 +101,12 @@ export default async function RootLayout({
       </head>
       <body className="min-h-screen! flex flex-col bg-[#F2F5FA]!" suppressHydrationWarning>
         {organizationLd ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(organizationLd) }} /> : null}
+        {admin ? <AdminBar name={admin.firstName?.trim() || admin.username?.trim() || ""} permissions={admin.permissions ?? []} /> : null}
         {seo.splashEnabled ? <SplashScreen /> : null}
         {seo.snowEnabled ? <SnowEffect intensity={seo.snowIntensity} /> : null}
+        <Suspense fallback={null}>
+          <TopLoader />
+        </Suspense>
         <ReactQueryProvider>
           <AgentThemeProvider theme={agentTheme}>
             <main className="flex-1!">

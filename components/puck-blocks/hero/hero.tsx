@@ -474,6 +474,27 @@ export function Hero(props: Partial<HeroProps> & { isEditing?: boolean }) {
 /* Category panel                                                             */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * A submenu opens level with its category. Near the bottom of the screen that would cut its list off,
+ * so it is moved up just enough to end inside the window (never above the sticky header).
+ */
+function keepSubmenuOnScreen(item: HTMLElement) {
+  const submenu = item.querySelector<HTMLElement>(":scope > [data-submenu]");
+  const win = item.ownerDocument.defaultView;
+  if (!submenu || !win) return;
+  const margin = 8;
+  const header = item.ownerDocument.querySelector("header");
+  const headerPosition = header ? win.getComputedStyle(header).position : "";
+  const ceiling =
+    margin + (header && (headerPosition === "sticky" || headerPosition === "fixed") ? Math.max(0, header.getBoundingClientRect().bottom) : 0);
+
+  submenu.style.top = "0px";
+  const rect = submenu.getBoundingClientRect();
+  const overflow = rect.bottom - (win.innerHeight - margin);
+  const room = rect.top - ceiling;
+  if (overflow > 0 && room > 0) submenu.style.top = `-${Math.min(overflow, room)}px`;
+}
+
 export function CategoryPanel({
   title,
   href,
@@ -604,7 +625,12 @@ export function CategoryPanel({
       </h2>
       <ul className={cn("divide-y divide-dashed divide-[#b4c2dc]", collapsed ? "hidden" : "hidden lg:block")} aria-label={`${title} categories`}>
         {categories.map((category) => (
-          <li key={category.id} className="group relative">
+          <li
+            key={category.id}
+            className="group relative"
+            onPointerEnter={(event) => keepSubmenuOnScreen(event.currentTarget)}
+            onFocus={(event) => keepSubmenuOnScreen(event.currentTarget)}
+          >
             <Link
               href={`/${category.slug}`}
               onClick={onLinkClick}
@@ -622,13 +648,14 @@ export function CategoryPanel({
             </Link>
             {category.children.length > 0 || category.menuImage ? (
               <div
+                data-submenu=""
                 className={cn(
                   "invisible absolute top-0 z-50 rounded-[6px] border border-[#d5deee] border-t-[3px] border-t-[var(--panel)] bg-white opacity-0 shadow-xl transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100",
                   category.menuImage ? "w-[min(760px,calc(100vw-2rem))]" : "w-72",
                   submenuSide === "right" ? "left-full" : "right-full",
                 )}
               >
-                <div className={cn("flex max-h-[440px]", category.menuImage ? "gap-6 p-5" : "p-1")}>
+                <div className={cn("flex max-h-[min(440px,calc(100dvh-7rem))]", category.menuImage ? "gap-6 p-5" : "p-1")}>
                   <div className={cn("flex min-w-0 flex-1 flex-col", !category.menuImage && "w-full")}>
                     {/* Header: the category itself, with one clear way to open it. */}
                     <div className={cn("flex items-center justify-between gap-4 border-b border-dashed border-[#b4c2dc] pb-3", !category.menuImage && "px-3 pt-3")}>
@@ -754,7 +781,10 @@ function useFollowScroll(
       const header = doc.querySelector("header");
       if (header) {
         const position = win.getComputedStyle(header).position;
-        if (position === "sticky" || position === "fixed") top += header.getBoundingClientRect().height;
+        if (position === "sticky" || position === "fixed") {
+          // Its own offset counts too: it sits under the admin bar when there is one.
+          top += header.getBoundingClientRect().height + (Number.parseFloat(win.getComputedStyle(header).top) || 0);
+        }
       }
 
       const cellRect = cell.getBoundingClientRect();

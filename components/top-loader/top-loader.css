@@ -1,0 +1,37 @@
+.top-loader {
+  --top-loader-color: #d6202e;
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 3px;
+  /* Above the header, below the opening splash screen. */
+  z-index: 2147482000;
+  pointer-events: none;
+  transition: opacity 200ms ease-out 200ms;
+}
+
+.top-loader[data-done] {
+  opacity: 0;
+}
+
+.top-loader__bar {
+  height: 100%;
+  transform-origin: left;
+  background: var(--top-loader-color);
+  box-shadow: 0 0 8px var(--top-loader-color);
+  animation: top-loader-in 200ms ease-out;
+  transition: transform 250ms ease-out;
+}
+
+@keyframes top-loader-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .top-loader,
+  .top-loader__bar {
+    animation: none;
+    transition: none;
+  }
+}

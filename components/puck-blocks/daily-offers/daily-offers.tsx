@@ -574,13 +574,13 @@ function OfferCard({
         </h3>
 
         <div className={cn("mt-auto pt-4", compact && "max-sm:pt-2")}>
-          <div className="flex items-baseline gap-x-2">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <span
               className="whitespace-nowrap font-semibold leading-none tracking-tight tabular-nums"
               style={{ color: accentColor }}
               aria-label={formatEuro(offer.salePrice)}
             >
-              <span className={cn("text-[38px]", compact && "max-sm:text-[26px]")} aria-hidden="true">
+              <span className={cn("text-[30px]", compact && "max-sm:text-[22px]")} aria-hidden="true">
                 {euros}
               </span>
               <span className={cn("align-top text-xl", compact && "max-sm:text-sm")} aria-hidden="true">
