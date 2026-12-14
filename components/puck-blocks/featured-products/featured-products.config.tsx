@@ -12,7 +12,7 @@ import {
 } from "./featured-products";
 
 /** Indented category list (parents first); the empty value means "all categories". */
-function categoryOptions(categories: Category[]) {
+export function categoryOptions(categories: Category[]) {
   const byParent = new Map<string, Category[]>();
   for (const category of categories) {
     const key = category.parentCategoryId ?? "__root__";
