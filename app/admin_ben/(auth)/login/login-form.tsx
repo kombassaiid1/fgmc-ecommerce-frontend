@@ -1,96 +1,28 @@
 "use client";
 
-import Image from "next/image";
+import Link from "next/link";
 import { useActionState, useState } from "react";
-import { useFormStatus } from "react-dom";
-import { AppProvider, Icon, TextField } from "@shopify/polaris";
-import { HideIcon, ViewIcon } from "@shopify/polaris-icons";
-import en from "@shopify/polaris/locales/en.json";
 
+import { AuthFrame, Field, FormError, Submit } from "../auth-ui";
+import styles from "../auth.module.css";
 import { adminLoginAction, type AdminLoginFormState } from "./actions";
-import styles from "./login.module.css";
-
-function SubmitButton() {
-  const { pending } = useFormStatus();
-
-  return (
-    <button type="submit" className={styles.submitButton} disabled={pending}>
-      {pending ? "Connexion..." : "Se connecter"}
-    </button>
-  );
-}
 
 export function AdminLoginForm() {
-  const [state, formAction] = useActionState<AdminLoginFormState, FormData>(
-    adminLoginAction,
-    {},
-  );
+  const [state, formAction, pending] = useActionState<AdminLoginFormState, FormData>(adminLoginAction, {});
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
 
   return (
-    <AppProvider i18n={en}>
-      <div className={styles.page}>
-        <div className={styles.logoWrap}>
-          <Image
-            src="/logo.png"
-            alt="Logo FGMC"
-            width={250}
-            height={180}
-            priority
-          />
-        </div>
-
-        <div className={styles.card}>
-          <h1 className={styles.title}>Connexion</h1>
-          <p className={styles.subtitle}>Continuer vers FGMC Admin</p>
-
-          <form action={formAction} className={styles.form}>
-            <TextField
-              label="Adresse e-mail"
-              name="email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={setEmail}
-              placeholder="admin@exemple.com"
-            />
-
-            <TextField
-              label="Mot de passe"
-              name="password"
-              type={showPassword ? "text" : "password"}
-              autoComplete="current-password"
-              value={password}
-              onChange={setPassword}
-              suffix={
-                <button
-                  type="button"
-                  className={styles.passwordIconButton}
-                  onClick={() => setShowPassword((value) => !value)}
-                  aria-label={
-                    showPassword
-                      ? "Masquer le mot de passe"
-                      : "Afficher le mot de passe"
-                  }>
-                  <Icon source={showPassword ? HideIcon : ViewIcon} />
-                </button>
-              }
-            />
-
-            <a className={styles.forgotLink} href="#">
-              Mot de passe oublie ?
-            </a>
-
-            {state.error ? (
-              <p className={styles.errorText}>{state.error}</p>
-            ) : null}
-
-            <SubmitButton />
-          </form>
-        </div>
-      </div>
-    </AppProvider>
+    <AuthFrame title="Connexion" intro="Accédez à l’administration de FGMC.">
+      <form action={formAction} className={styles.form}>
+        <FormError>{state.error}</FormError>
+        <Field id="email" name="email" label="Adresse e-mail" type="email" autoComplete="username" value={email} onChange={setEmail} required autoFocus />
+        <Field id="password" name="password" label="Mot de passe" type="password" autoComplete="current-password" value={password} onChange={setPassword} required />
+        <Link href="/admin_ben/forgot-password" className={styles.link}>
+          Mot de passe oublié ?
+        </Link>
+        <Submit pending={pending} busy="Connexion…">Se connecter</Submit>
+      </form>
+    </AuthFrame>
   );
 }
