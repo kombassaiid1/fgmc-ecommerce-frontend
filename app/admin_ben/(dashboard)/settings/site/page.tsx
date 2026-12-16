@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Banner, Button, Checkbox, FormLayout, Select, Spinner, TextField } from "@shopify/polaris";
 import { MediaPickerDialog } from "@/components/admin/media-picker-dialog";
 import { getImageUrl } from "@/lib/api";
-import { ExternalLink, ImageOff, Phone, Search, Share2, Store, type LucideIcon } from "lucide-react";
+import { ExternalLink, ImageOff, Palmtree, Phone, Search, Share2, Store, type LucideIcon } from "lucide-react";
 import { FaFacebookF, FaInstagram, FaLinkedinIn, FaPinterestP, FaSnapchat, FaTiktok, FaWhatsapp, FaXTwitter, FaYoutube } from "react-icons/fa6";
 import { toast } from "sonner";
 
@@ -36,18 +36,20 @@ type SiteSettings = {
   splashEnabled: boolean;
   snowEnabled?: boolean;
   snowIntensity?: "light" | "normal" | "storm";
+  vacationEnabled?: boolean;
+  vacationMessage?: string;
 };
 
 const TEXT_KEYS = [
   "siteName", "siteUrl", "logo", "emailLogo", "favicon", "contactEmail", "phoneNumber", "secondPhoneNumber", "address", "postalCode", "city", "country",
   "orderNotificationEmail", "metaTitle", "metaDescription", "metaKeywords", "ogImage", "robotsDefault",
-  "locale",
+  "locale", "vacationMessage",
 ] as const;
 
 type TextKey = (typeof TEXT_KEYS)[number];
 type SocialId = "facebook" | "instagram" | "x" | "youtube" | "tiktok" | "linkedin" | "pinterest" | "whatsapp" | "snapchat";
 type SnowIntensity = "light" | "normal" | "storm";
-type Form = Record<TextKey, string> & { social: Record<SocialId, string>; splashEnabled: boolean; snowEnabled: boolean; snowIntensity: SnowIntensity };
+type Form = Record<TextKey, string> & { social: Record<SocialId, string>; splashEnabled: boolean; snowEnabled: boolean; snowIntensity: SnowIntensity; vacationEnabled: boolean };
 
 /** The social networks the shop can link to. Each has its brand colour and its logo (Font Awesome brand icons) for its tile. */
 const SOCIAL: Array<{ id: SocialId; label: string; placeholder: string; background: string; color?: string; glyph: React.ReactNode }> = [
@@ -74,12 +76,13 @@ function isHttpUrl(value: string) {
 const SECTIONS: Array<{ id: string; label: string; icon: LucideIcon; tone: string; color: string; keys: TextKey[]; description: string }> = [
   { id: "identite", label: "Identité", icon: Store, tone: "#eaf2ff", color: "#2456a6", keys: ["siteName", "siteUrl", "locale", "logo", "emailLogo", "favicon"], description: "Le nom, l’adresse, la langue et les logos qui représentent votre boutique." },
   { id: "coordonnees", label: "Coordonnées", icon: Phone, tone: "#e7f7ef", color: "#18794e", keys: ["contactEmail", "phoneNumber", "secondPhoneNumber", "address", "postalCode", "city", "country", "orderNotificationEmail"], description: "Comment vos clients vous joignent, et où partent les alertes de commande." },
+  { id: "conge", label: "Mode congé", icon: Palmtree, tone: "#fff4e0", color: "#8a5300", keys: ["vacationMessage"], description: "Prévenez vos clients de vos congés avec votre propre message, affiché sur le panier et à la caisse." },
   { id: "seo", label: "Référencement", icon: Search, tone: "#f2edff", color: "#7044a6", keys: ["metaTitle", "metaDescription", "metaKeywords", "ogImage", "robotsDefault"], description: "Ce que Google et les réseaux sociaux affichent quand votre site apparaît." },
   { id: "reseaux", label: "Réseaux sociaux", icon: Share2, tone: "#fdeaf0", color: "#b3265a", keys: [], description: "Les pages qui représentent votre boutique sur les réseaux. Laissez vide ce que vous n’utilisez pas." },
 ];
 
 function toForm(settings: SiteSettings): Form {
-  const form = { splashEnabled: settings.splashEnabled !== false, snowEnabled: settings.snowEnabled === true, snowIntensity: settings.snowIntensity ?? "normal", social: Object.fromEntries(SOCIAL.map((network) => [network.id, settings.socialLinks?.[network.id] ?? ""])) } as Form;
+  const form = { splashEnabled: settings.splashEnabled !== false, snowEnabled: settings.snowEnabled === true, snowIntensity: settings.snowIntensity ?? "normal", vacationEnabled: settings.vacationEnabled === true, social: Object.fromEntries(SOCIAL.map((network) => [network.id, settings.socialLinks?.[network.id] ?? ""])) } as Form;
   for (const key of TEXT_KEYS) form[key] = settings[key] ?? "";
   return form;
 }
@@ -183,6 +186,10 @@ export default function SiteSettingsPage() {
       setError("Indiquez le nom de la boutique.");
       return;
     }
+    if (form.vacationEnabled && !form.vacationMessage.trim()) {
+      setError("Mode congé : écrivez le message à afficher avant de l’activer.");
+      return;
+    }
     for (const network of SOCIAL) {
       const link = form.social[network.id].trim();
       if (link && !isHttpUrl(link)) {
@@ -190,7 +197,7 @@ export default function SiteSettingsPage() {
         return;
       }
     }
-    const payload: Record<string, unknown> = { splashEnabled: form.splashEnabled, snowEnabled: form.snowEnabled, snowIntensity: form.snowIntensity };
+    const payload: Record<string, unknown> = { splashEnabled: form.splashEnabled, snowEnabled: form.snowEnabled, snowIntensity: form.snowIntensity, vacationEnabled: form.vacationEnabled };
     for (const key of TEXT_KEYS) payload[key] = form[key].trim();
     payload.socialLinks = Object.fromEntries(SOCIAL.map((network) => [network.id, form.social[network.id].trim()]).filter(([, link]) => link));
     setSaving(true);
@@ -316,6 +323,29 @@ export default function SiteSettingsPage() {
                 {text("country", "Pays", { placeholder: "France" })}
               </FormLayout.Group>
               {text("orderNotificationEmail", "E-mail des notifications de commande", { type: "email", helpText: "Reçoit un message à chaque nouvelle commande." })}
+            </FormLayout>
+          </Section>
+
+          {/* ------------------------------------------------------------ congé */}
+          <Section id="conge">
+            <FormLayout>
+              <Checkbox
+                label="Activer le mode congé"
+                helpText="Affiche votre message en haut du panier et de la caisse. Les clients peuvent toujours commander."
+                checked={form.vacationEnabled}
+                onChange={(vacationEnabled) => setForm((current) => (current ? { ...current, vacationEnabled } : current))}
+              />
+              <TextField
+                label="Message affiché aux clients"
+                value={form.vacationMessage}
+                onChange={set("vacationMessage")}
+                autoComplete="off"
+                multiline={4}
+                maxLength={1000}
+                showCharacterCount
+                placeholder="Nous sommes en congé jusqu’au 5 janvier. Les commandes seront expédiées à notre retour."
+                helpText="Les retours à la ligne sont conservés."
+              />
             </FormLayout>
           </Section>
 

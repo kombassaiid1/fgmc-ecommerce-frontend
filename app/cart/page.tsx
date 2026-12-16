@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AlertCircle, ChevronRight, Minus, Package, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { useVacationMessage, VacationReminder } from "@/components/vacation-reminder";
 import { getImageUrl } from "@/lib/api";
 import { useCartPricing } from "@/hooks/use-cart-pricing";
 import { cartLineHt, cartLineTtc, cartUnitTtc, useCartStore, type CartItem } from "@/lib/stores/cart-store";
@@ -176,10 +177,12 @@ export default function CartPage() {
     [items],
   );
   const hasItems = items.length > 0;
+  // On phones the fixed bottom bar is taller while the congé message is in it.
+  const vacationMessage = useVacationMessage();
 
   return (
     <main
-      className="min-h-screen bg-[var(--cart-linen)] pb-28 text-[var(--cart-ink)] lg:pb-0"
+      className={`min-h-screen bg-[var(--cart-linen)] text-[var(--cart-ink)] lg:pb-0 ${vacationMessage ? "pb-60" : "pb-28"}`}
       style={
         {
           "--cart-ink": "#0f1f45",
@@ -408,9 +411,10 @@ export default function CartPage() {
                     Les prix n’ont pas pu être vérifiés. {pricing.error}
                   </p>
                 ) : null}
+                <VacationReminder className="mt-6" />
                 <CheckoutAction
                   pricing={pricing}
-                  className="mt-6 hidden min-h-14 w-full items-center justify-center rounded-[4px] bg-[var(--cart-royal)] text-lg font-medium text-white transition-colors duration-200 hover:bg-[var(--cart-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-[var(--cart-royal)] lg:flex"
+                  className="mt-3 hidden min-h-14 w-full items-center justify-center rounded-[4px] bg-[var(--cart-royal)] text-lg font-medium text-white transition-colors duration-200 hover:bg-[var(--cart-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-[var(--cart-royal)] lg:flex"
                 />
               </div>
               {/* Torn edge of the receipt. */}
@@ -429,7 +433,8 @@ export default function CartPage() {
 
       {/* Phone: the total and the order button stay in reach. */}
       {hasItems ? (
-        <div className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-4 border-t border-[var(--cart-line)] bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(15,31,69,0.08)] lg:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-40 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--cart-line)] bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(15,31,69,0.08)] lg:hidden">
+          <VacationReminder className="-mb-1 w-full" />
           <div>
             <p className="text-xs text-[var(--cart-muted)]">Total TTC hors livraison</p>
             <BigPrice value={productsSubtotalTtc} />

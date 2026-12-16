@@ -33,6 +33,7 @@ import { ChevronRight,
   User,
   X,
 } from "lucide-react";
+import { VacationReminder } from "@/components/vacation-reminder";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -1588,6 +1589,7 @@ export function CheckoutClient() {
                 <p className="text-sm text-muted-foreground" aria-live="polite">Vérification des prix…</p>
               ) : null}
 
+              <VacationReminder />
               <Button
                 type="submit"
                 disabled={isSubmitting || isRedirecting || pricing.blocking || (carrierMode && (quoteLoading || !chosenOption))}
