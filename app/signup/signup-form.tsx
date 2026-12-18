@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { FormEvent, useState } from "react";
-import { PiArrowRightBold, PiAtDuotone, PiBuildingsDuotone, PiCalendarBlankDuotone, PiEnvelopeSimpleDuotone, PiFingerprintDuotone, PiLockKeyDuotone, PiUserDuotone } from "react-icons/pi";
+import { FormEvent, useRef, useState } from "react";
+import { PiArrowRightBold, PiBuildingsDuotone, PiEnvelopeSimpleDuotone, PiFingerprintDuotone, PiLockKeyDuotone, PiUserDuotone } from "react-icons/pi";
 
 import { AuthShell } from "@/components/client-auth/auth-shell";
 import {
@@ -20,6 +20,9 @@ import {
   type ClientTitre,
   type CreateClientPayload,
 } from "@/lib/api/clients";
+import { PhoneField, type PhoneFieldHandle } from "@/components/shared/phone-field";
+import { DateField, type DateFieldHandle } from "@/components/shared/date-field";
+import { Label } from "@/components/ui/label";
 import { saveClientSession } from "@/lib/client-auth";
 
 type SignupFormState = {
@@ -27,7 +30,8 @@ type SignupFormState = {
   firstName: string;
   lastName: string;
   email: string;
-  username: string;
+  /** International form (+33612345678), or "". */
+  phone: string;
   company: string;
   numberIdFiscale: string;
   dateOfBirth: string;
@@ -40,7 +44,7 @@ const INITIAL_FORM: SignupFormState = {
   firstName: "",
   lastName: "",
   email: "",
-  username: "",
+  phone: "",
   company: "",
   numberIdFiscale: "",
   dateOfBirth: "",
@@ -54,6 +58,8 @@ export function SignupForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const phone = useRef<PhoneFieldHandle>(null);
+  const birthDate = useRef<DateFieldHandle>(null);
 
   function updateField<K extends keyof SignupFormState>(
     key: K,
@@ -75,6 +81,11 @@ export function SignupForm() {
     event.preventDefault();
     setError(null);
 
+    // The phone number is optional, but if one is typed it must be a real one.
+    const phoneProblem = phone.current?.validate();
+    const birthDateProblem = birthDate.current?.validate();
+    if (phoneProblem || birthDateProblem) return;
+
     if (form.password.length < 6) {
       setError("Le mot de passe doit contenir au moins 6 caractères.");
       return;
@@ -92,7 +103,7 @@ export function SignupForm() {
       firstName: form.firstName.trim(),
       lastName: form.lastName.trim(),
       email: form.email.trim(),
-      username: nullableText(form.username),
+      phoneNumber: nullableText(form.phone),
       company: nullableText(form.company),
       numberIdFiscale: nullableText(form.numberIdFiscale),
       dateOfBirth: nullableText(form.dateOfBirth),
@@ -156,7 +167,13 @@ export function SignupForm() {
         <AuthGroup title="Vos coordonnées">
           <div className="grid gap-4 sm:grid-cols-2">
             <AuthField id="client-signup-email" label="Adresse e-mail" type="email" value={form.email} onChange={(value) => updateField("email", value)} autoComplete="email" placeholder="vous@exemple.com" icon={PiEnvelopeSimpleDuotone} required />
-            <AuthField id="client-username" label="Nom d’utilisateur" value={form.username} onChange={(value) => updateField("username", value)} autoComplete="username" icon={PiAtDuotone} optional />
+            <div className="space-y-1.5">
+              <Label htmlFor="client-signup-phone" className="text-sm font-semibold text-[var(--auth-ink)]">
+                Téléphone
+                <span className="ml-1.5 font-normal text-[var(--auth-muted)]">(facultatif)</span>
+              </Label>
+              <PhoneField ref={phone} id="client-signup-phone" tone="auth" value={form.phone} onChange={(value) => updateField("phone", value)} />
+            </div>
           </div>
         </AuthGroup>
 
@@ -165,7 +182,13 @@ export function SignupForm() {
             <AuthField id="client-company" label="Société" value={form.company} onChange={(value) => updateField("company", value)} autoComplete="organization" icon={PiBuildingsDuotone} optional />
             <AuthField id="client-tax-id" label="Matricule fiscal" value={form.numberIdFiscale} onChange={(value) => updateField("numberIdFiscale", value)} icon={PiFingerprintDuotone} optional />
           </div>
-          <AuthField id="client-birth-date" label="Date de naissance" type="date" value={form.dateOfBirth} onChange={(value) => updateField("dateOfBirth", value)} autoComplete="bday" icon={PiCalendarBlankDuotone} optional />
+          <div className="space-y-1.5">
+            <Label htmlFor="client-birth-date" className="text-sm font-semibold text-[var(--auth-ink)]">
+              Date de naissance
+              <span className="ml-1.5 font-normal text-[var(--auth-muted)]">(facultatif)</span>
+            </Label>
+            <DateField ref={birthDate} id="client-birth-date" value={form.dateOfBirth} onChange={(value) => updateField("dateOfBirth", value)} />
+          </div>
         </AuthGroup>
 
         <AuthGroup title="Votre mot de passe">

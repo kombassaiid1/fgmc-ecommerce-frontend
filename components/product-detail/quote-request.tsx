@@ -12,17 +12,10 @@ import {
   PiXBold as Close,
 } from "react-icons/pi";
 
-import PhoneInput, { isValidPhoneNumber, type Country } from "react-phone-number-input";
-import flags from "react-phone-number-input/flags";
-import french from "react-phone-number-input/locale/fr.json";
-import "react-phone-number-input/style.css";
-
-import { CountrySelect } from "@/components/product-detail/country-select";
-
+import { PhoneField, type PhoneFieldHandle } from "@/components/shared/phone-field";
 import { OptimizedImage } from "@/components/shared/optimized-image";
 import { apiRequest } from "@/lib/api/http-client";
 
-const CODE_ERROR = "Cet indicatif n’existe pas. Choisissez un pays dans la liste ou saisissez un indicatif valide, par exemple +33.";
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const EMPTY = { name: "", email: "", phone: "", note: "", website: "" };
 const MAX_QUANTITY = 999;
@@ -41,14 +34,8 @@ export function QuoteRequest({ productTitle, sku, image, quantity, disabled }: Q
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState(EMPTY);
   const [qty, setQty] = useState(quantity);
-  const [errors, setErrors] = useState<Partial<Record<"name" | "email" | "phone", string>>>({});
-  // A new key rebuilds the phone field, which also puts its country back to France.
-  const [phoneKey, setPhoneKey] = useState(0);
-  // The country the typed code points to; undefined when the code is one that does not exist.
-  const [country, setCountry] = useState<Country | undefined>("FR");
-  // What is in the number box, as typed: an unknown code gives no usable value, so the text itself is checked.
-  const [typed, setTyped] = useState("");
-  const [phoneTouched, setPhoneTouched] = useState(false);
+  const [errors, setErrors] = useState<Partial<Record<"name" | "email", string>>>({});
+  const phone = useRef<PhoneFieldHandle>(null);
   const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
   const [failure, setFailure] = useState("");
   const [sentTo, setSentTo] = useState("");
@@ -64,13 +51,6 @@ export function QuoteRequest({ productTitle, sku, image, quantity, disabled }: Q
   const set = (key: keyof typeof values) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setValues((current) => ({ ...current, [key]: event.target.value }));
 
-  function resetPhone() {
-    setPhoneKey((key) => key + 1);
-    setCountry("FR");
-    setTyped("");
-    setPhoneTouched(false);
-  }
-
   function openDialog() {
     setQty(quantity);
     setOpen(true);
@@ -85,30 +65,23 @@ export function QuoteRequest({ productTitle, sku, image, quantity, disabled }: Q
         setErrors({});
         setFailure("");
         setSentTo("");
-        resetPhone();
+        phone.current?.reset();
         return "idle";
       }
       return current;
     });
   }
 
-  // « +999 »: digits after the plus sign, and no country has that code.
-  const typedDigits = typed.replace(/\D/g, "");
-  const unknownCode = !country && typed.trim().startsWith("+") && typedDigits.length > 0;
-  // Codes are at most three digits long: from the third one the answer is final, before that it may still be on its way.
-  const liveCodeError = unknownCode && (typedDigits.length >= 3 || phoneTouched) ? CODE_ERROR : "";
-  const phoneError = errors.phone || liveCodeError;
-
   async function submit(event: FormEvent) {
     event.preventDefault();
     const next: typeof errors = {};
     if (!values.name.trim()) next.name = "Indiquez votre nom.";
     if (!EMAIL.test(values.email.trim())) next.email = "Indiquez une adresse e-mail valide.";
-    if (unknownCode) next.phone = CODE_ERROR;
-    else if (values.phone && !isValidPhoneNumber(values.phone)) next.phone = "Ce numéro n’est pas valide pour le pays choisi.";
+    // Checks the phone number too and shows its problem under the field.
+    const phoneProblem = phone.current?.validate();
     setErrors(next);
     setFailure("");
-    if (Object.keys(next).length > 0) return;
+    if (Object.keys(next).length > 0 || phoneProblem) return;
 
     const message = [
       `Demande de devis : ${productTitle}`,
@@ -136,7 +109,7 @@ export function QuoteRequest({ productTitle, sku, image, quantity, disabled }: Q
       // Cleared at once: whatever happens next, the form is blank when it opens again.
       setValues(EMPTY);
       setErrors({});
-      resetPhone();
+      phone.current?.reset();
       setStatus("sent");
     } catch (error) {
       setFailure(error instanceof Error ? error.message : "La demande n’a pas pu être envoyée. Réessayez dans un instant.");
@@ -145,10 +118,7 @@ export function QuoteRequest({ productTitle, sku, image, quantity, disabled }: Q
   }
 
   const sending = status === "sending";
-  const field = (key: "name" | "email" | "phone") => {
-    const message = key === "phone" ? phoneError : errors[key];
-    return { "aria-invalid": Boolean(message), "aria-describedby": message ? `${id}-${key}-err` : undefined };
-  };
+  const field = (key: "name" | "email") => ({ "aria-invalid": Boolean(errors[key]), "aria-describedby": errors[key] ? `${id}-${key}-err` : undefined });
 
   return (
     <>
@@ -213,32 +183,9 @@ export function QuoteRequest({ productTitle, sku, image, quantity, disabled }: Q
                   <input type="email" value={values.email} onChange={set("email")} autoComplete="email" inputMode="email" required {...field("email")} />
                   {errors.email ? <em id={`${id}-email-err`} role="alert"><Warning className="size-4" aria-hidden="true" />{errors.email}</em> : null}
                 </label>
-                <div
-                  className="pd-quote-wide pd-quote-field"
-                  onInput={(event) => {
-                    if (event.target instanceof HTMLInputElement && event.target.id === `${id}-phone`) {
-                      setTyped(event.target.value);
-                      setErrors((current) => ({ ...current, phone: undefined }));
-                    }
-                  }}>
+                <div className="pd-quote-wide pd-quote-field">
                   <label htmlFor={`${id}-phone`}>Téléphone <small>facultatif</small></label>
-                  <PhoneInput
-                    key={phoneKey}
-                    international
-                    defaultCountry="FR"
-                    countryOptionsOrder={["FR", "TN", "BE", "DE", "ES", "IT", "CH", "GB", "|", "..."]}
-                    countrySelectComponent={CountrySelect}
-                    flags={flags}
-                    labels={french}
-                    value={values.phone || undefined}
-                    onChange={(phone) => setValues((current) => ({ ...current, phone: phone ?? "" }))}
-                    onCountryChange={setCountry}
-                    onBlur={() => setPhoneTouched(true)}
-                    className="pd-quote-phone"
-                    countrySelectProps={{ "aria-label": "Pays et indicatif" }}
-                    numberInputProps={{ id: `${id}-phone`, autoComplete: "tel-national", ...field("phone") }}
-                  />
-                  {phoneError ? <em id={`${id}-phone-err`} role="alert"><Warning className="size-4" aria-hidden="true" />{phoneError}</em> : null}
+                  <PhoneField ref={phone} id={`${id}-phone`} value={values.phone} onChange={(number) => setValues((current) => ({ ...current, phone: number }))} />
                 </div>
                 <label className="pd-quote-wide">
                   <span>Précisions <small>facultatif</small></span>

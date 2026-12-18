@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { KeyboardEvent } from "react";
 import countries from "world-countries";
+import flags from "react-phone-number-input/flags";
 import { ChevronRight,
   AlertCircle,
   Building2,
@@ -38,6 +39,7 @@ import { VacationReminder } from "@/components/vacation-reminder";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PhoneField, type PhoneFieldHandle } from "@/components/shared/phone-field";
 import {
   Select,
   SelectContent,
@@ -134,7 +136,7 @@ const DEFAULT_FORM: CheckoutForm = {
   address: "",
   city: "",
   postalCode: "",
-  country: "Tunisie",
+  country: "France",
   deliveryMethod: "standard",
   paymentMethod: "card",
   notes: "",
@@ -151,7 +153,7 @@ const EMPTY_ADDRESS_FORM: CheckoutAddressForm = {
   apartment: "",
   city: "",
   postalCode: "",
-  country: "Tunisie",
+  country: "France",
   isDefault: false,
 };
 
@@ -792,11 +794,17 @@ export function CheckoutClient() {
   const stepStatus = (step: number): "done" | "open" | "locked" => (step <= doneUpTo ? "done" : step === doneUpTo + 1 ? "open" : "locked");
 
   /** What must be right before a step can be confirmed; the same rules as the order, asked one step at a time. */
+  const phoneField = useRef<PhoneFieldHandle>(null);
+
   function validateStep(step: number): string | null {
     if (step === 1) {
       if (!visibleForm.firstName.trim() || !visibleForm.lastName.trim()) return "Indiquez votre prénom et votre nom.";
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(visibleForm.email.trim())) return "Indiquez une adresse e-mail valide.";
-      if (!visibleForm.phone.trim()) return "Indiquez votre numéro de téléphone.";
+      if (!visibleForm.phone.trim()) {
+        phoneField.current?.validate();
+        return "Indiquez votre numéro de téléphone.";
+      }
+      if (phoneField.current?.validate()) return "Corrigez votre numéro de téléphone.";
       if (!session?.token && accountPassword.length < 6) return "Choisissez un mot de passe d’au moins 6 caractères pour créer votre compte.";
       return null;
     }
@@ -1232,16 +1240,12 @@ export function CheckoutClient() {
                 icon={Mail}
                 required
               />
-              <TextField
-                id="checkout-phone"
-                label="Téléphone"
-                type="tel"
-                value={visibleForm.phone}
-                onChange={(value) => updateField("phone", value)}
-                autoComplete="tel"
-                icon={Phone}
-                required
-              />
+              <div className="space-y-2">
+                <Label htmlFor="checkout-phone">
+                  Téléphone<span className="text-destructive">*</span>
+                </Label>
+                <PhoneField ref={phoneField} id="checkout-phone" value={visibleForm.phone} onChange={(value) => updateField("phone", value)} />
+              </div>
               <TextField
                 id="checkout-client-company"
                 label="Société"
@@ -2350,6 +2354,8 @@ function CountrySelect({
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const listboxId = `${id}-listbox`;
+  // Chrome offers saved addresses on anything whose id, name or label looks like a country, so the box gets a neutral id.
+  const inputId = `${id.replace(/country/g, "zone")}-box`;
   const options =
     value && !countryOptions.some((country) => country.name === value)
       ? [{ code: "custom", name: value }, ...countryOptions]
@@ -2412,21 +2418,35 @@ function CountrySelect({
           setActiveIndex(0);
         }
       }}>
-      <Label htmlFor={id}>
+      <Label htmlFor={inputId}>
         Pays
         <span className="text-destructive">*</span>
       </Label>
       <div className="relative">
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+        {(() => {
+          const code = countryCodeFromName(value);
+          const Flag = code ? flags[code as keyof typeof flags] : undefined;
+          return Flag && !isOpen ? (
+            <span className="pointer-events-none absolute top-1/2 left-3 flex h-4 w-6 -translate-y-1/2 items-center overflow-hidden rounded-[2px]" aria-hidden="true">
+              <Flag title="" />
+            </span>
+          ) : (
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          );
+        })()}
         <Input
-          id={id}
+          id={inputId}
           type="text"
           role="combobox"
           aria-autocomplete="list"
           aria-controls={listboxId}
           aria-expanded={isOpen}
           aria-required
-          autoComplete="country-name"
+          // Chrome ignores "off" on fields it recognises as an address, so the name is neutral too.
+          name={`${inputId}-q`}
+          autoComplete="nope"
+          data-form-type="other"
+          data-lpignore="true"
           value={isOpen ? query : value}
           onFocus={() => {
             setIsOpen(true);
@@ -2441,7 +2461,7 @@ function CountrySelect({
           onKeyDown={handleKeyDown}
           placeholder="Rechercher un pays"
           required
-          className="h-12 pr-10 pl-10"
+          className="h-12 pr-10 pl-12"
         />
         <Button
           type="button"
@@ -2492,7 +2512,19 @@ function CountrySelect({
                   onMouseDown={(event) => event.preventDefault()}
                   onMouseEnter={() => setActiveIndex(index)}
                   onClick={() => selectCountry(country.name)}>
-                  <span>{country.name}</span>
+                  <span className="flex items-center gap-3">
+                    {(() => {
+                      const Flag = flags[country.code as keyof typeof flags];
+                      return Flag ? (
+                        <span className="flex h-4 w-6 shrink-0 items-center overflow-hidden rounded-[2px]" aria-hidden="true">
+                          <Flag title="" />
+                        </span>
+                      ) : (
+                        <span className="w-6 shrink-0" />
+                      );
+                    })()}
+                    {country.name}
+                  </span>
                   {isSelected ? <Check className="size-4 text-primary" /> : null}
                 </button>
               );

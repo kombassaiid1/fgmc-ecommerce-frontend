@@ -1,0 +1,69 @@
+/*
+ * Phone field: flag + searchable country list + number, drawn as one field (react-phone-number-input underneath).
+ * The two looks are set by variables: "shop" follows the product page, "auth" follows the sign-in and sign-up pages.
+ */
+.pf {
+  --pf-ink: #13254f;
+  --pf-blue: #1f56b0;
+  --pf-red: #c81e29;
+  --pf-muted: #56627d;
+  --pf-mist: #f4f6fa;
+  --pf-line: #c3cbdb;
+  --pf-soft: #e2e6ee;
+  --pf-border: 1px;
+  --pf-ring: rgb(31 86 176 / 0.16);
+  --PhoneInput-color--focus: var(--pf-blue);
+  --PhoneInputCountrySelectArrow-opacity: 0.6;
+  --PhoneInputCountryFlag-height: 1.05em;
+  --PhoneInputCountryFlag-borderColor: rgb(19 37 79 / 0.25);
+  color: var(--pf-ink);
+}
+.pf--auth {
+  --pf-ink: var(--auth-ink);
+  --pf-blue: var(--auth-blue);
+  --pf-red: var(--auth-red);
+  --pf-muted: var(--auth-muted);
+  --pf-mist: var(--auth-wash);
+  --pf-line: var(--auth-line);
+  --pf-soft: var(--auth-line);
+  --pf-border: 2px;
+  --pf-ring: rgb(8 88 177 / 0.15);
+}
+.pf--shop {
+  --pf-ink: var(--pd-ink, #13254f);
+  --pf-blue: var(--pd-blue, #1f56b0);
+  --pf-red: var(--pd-red, #c81e29);
+  --pf-muted: var(--pd-muted, #56627d);
+  --pf-mist: var(--pd-mist, #f4f6fa);
+  --pf-soft: var(--pd-line, #e2e6ee);
+}
+
+.pf-box { position: relative; min-height: 48px; border: var(--pf-border) solid var(--pf-line); border-radius: 12px; background: #fff; padding: 0 0 0 12px; transition: border-color 0.15s, box-shadow 0.15s; }
+.pf-box:hover { border-color: #9aa6c0; }
+.pf-box:focus-within { border-color: var(--pf-blue); box-shadow: 0 0 0 4px var(--pf-ring); }
+.pf-box:has(.PhoneInputInput[aria-invalid="true"]) { border-color: var(--pf-red); box-shadow: 0 0 0 4px rgb(200 30 41 / 0.1); }
+.pf .PhoneInputInput { min-height: 44px; border: 0; border-radius: 0 12px 12px 0; background: transparent; padding: 0 14px 0 8px; font: inherit; font-size: 1rem; color: var(--pf-ink); font-variant-numeric: tabular-nums; outline: none; box-shadow: none; }
+.pf .PhoneInputInput::placeholder { color: #8b95ab; }
+.pf .PhoneInputCountry { position: static; align-self: stretch; margin-right: 4px; border-right: var(--pf-border) solid var(--pf-soft); }
+
+.pf-cbtn { display: inline-flex; height: 100%; min-width: 64px; cursor: pointer; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 10px 0 0 10px; background: transparent; padding: 0 10px 0 0; color: var(--pf-muted); }
+.pf-cbtn:hover:not(:disabled) { color: var(--pf-ink); }
+.pf-cbtn:focus-visible { outline: 2px solid var(--pf-blue); outline-offset: -2px; }
+
+.pf-picker { position: absolute; z-index: 5; top: calc(100% + 6px); right: 0; left: 0; overflow: hidden; border: 1px solid var(--pf-line); border-radius: 14px; background: #fff; box-shadow: 0 16px 40px -10px rgb(19 37 79 / 0.35); }
+.pf-search { display: flex; align-items: center; gap: 10px; margin: 0; border-bottom: 1px solid var(--pf-soft); padding: 0 14px; color: var(--pf-muted); }
+.pf-search input { width: 100%; min-height: 48px; border: 0; border-radius: 0; background: transparent; padding: 0; font: inherit; font-size: 1rem; color: var(--pf-ink); outline: none; box-shadow: none; }
+.pf-search input::placeholder { color: #8b95ab; }
+.pf-picker ul { max-height: 248px; margin: 0; overflow-y: auto; padding: 6px; list-style: none; overscroll-behavior: contain; }
+.pf-picker li { position: relative; display: flex; min-height: 44px; cursor: pointer; align-items: center; gap: 12px; border-radius: 10px; padding: 0 10px; font-size: 0.9375rem; }
+.pf-picker li[data-active] { background: var(--pf-mist); }
+.pf-picker li[aria-selected="true"] { font-weight: 700; color: var(--pf-blue); }
+.pf-picker li[data-split] { margin-top: 7px; }
+.pf-picker li[data-split]::before { content: ""; position: absolute; top: -5px; right: 10px; left: 10px; border-top: 1px solid var(--pf-soft); }
+.pf-picker .PhoneInputCountryIcon { flex: none; }
+.pf-cname { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-cdial { flex: none; color: var(--pf-muted); font-variant-numeric: tabular-nums; }
+.pf-none { margin: 0; padding: 20px 14px; text-align: center; font-size: 0.9375rem; color: var(--pf-muted); }
+
+.pf-error { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0 0; font-size: 0.8125rem; font-weight: 600; line-height: 1.4; color: var(--pf-red); }
+.pf-error svg { flex: none; margin-top: 1px; }

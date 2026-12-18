@@ -6,7 +6,7 @@ import { PiCaretDownBold as Caret, PiCheckBold as Check, PiGlobeSimpleDuotone as
 
 type Option = { value?: Country; label: string; divider?: boolean };
 
-type CountrySelectProps = {
+type PhoneCountrySelectProps = {
   value?: Country;
   options: Option[];
   onChange: (country?: Country) => void;
@@ -25,7 +25,7 @@ const plain = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g
  * The country list of the phone field: a button with the flag, opening a list that can be searched
  * by name (« tun ») or by dial code (« 216 » or « +216 »). Plugged into react-phone-number-input as `countrySelectComponent`.
  */
-export function CountrySelect({ value, options, onChange, iconComponent: Flag, disabled, readOnly, "aria-label": label = "Pays et indicatif" }: CountrySelectProps) {
+export function PhoneCountrySelect({ value, options, onChange, iconComponent: Flag, disabled, readOnly, "aria-label": label = "Pays et indicatif" }: PhoneCountrySelectProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -117,10 +117,10 @@ export function CountrySelect({ value, options, onChange, iconComponent: Flag, d
   }
 
   return (
-    <div ref={root} className="PhoneInputCountry pd-quote-country">
+    <div ref={root} className="PhoneInputCountry pf-country">
       <button
         type="button"
-        className="pd-quote-cbtn"
+        className="pf-cbtn"
         disabled={disabled || readOnly}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -132,8 +132,8 @@ export function CountrySelect({ value, options, onChange, iconComponent: Flag, d
       </button>
 
       {open ? (
-        <div className="pd-quote-picker" onKeyDown={onKeyDown}>
-          <label className="pd-quote-search">
+        <div className="pf-picker" onKeyDown={onKeyDown}>
+          <label className="pf-search">
             <Search className="size-4" aria-hidden="true" />
             <span className="sr-only">Rechercher un pays ou un indicatif</span>
             <input
@@ -152,7 +152,7 @@ export function CountrySelect({ value, options, onChange, iconComponent: Flag, d
             />
           </label>
           {shown.length === 0 ? (
-            <p className="pd-quote-none" role="status">Aucun pays ne correspond à « {query.trim()} ».</p>
+            <p className="pf-none" role="status">Aucun pays ne correspond à « {query.trim()} ».</p>
           ) : (
             <ul ref={list} id={`${id}-list`} role="listbox" aria-label="Pays">
               {shown.map((entry, index) => (
@@ -166,8 +166,8 @@ export function CountrySelect({ value, options, onChange, iconComponent: Flag, d
                   onPointerMove={() => setActive(index)}
                   onClick={() => choose(entry)}>
                   <Flag aria-hidden="true" country={entry.code} label="" />
-                  <span className="pd-quote-cname">{entry.name}</span>
-                  <span className="pd-quote-cdial">+{entry.dial}</span>
+                  <span className="pf-cname">{entry.name}</span>
+                  <span className="pf-cdial">+{entry.dial}</span>
                   {entry.code === value ? <Check className="size-4" aria-hidden="true" /> : <span className="size-4" aria-hidden="true" />}
                 </li>
               ))}
