@@ -65,6 +65,15 @@ export default function EmailPage() {
   useEffect(loadFolders, [loadFolders]);
   useEffect(load, [load]);
 
+  // A link such as /admin_ben/email?to=…&subject=…&body=… (from the Messages page) opens the composer already filled in.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const to = params.get("to");
+    if (!to) return;
+    setDraft({ ...EMPTY_DRAFT, to, subject: params.get("subject") ?? "", text: params.get("body") ?? "", key: Date.now() });
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+
   const kind = account?.folders.find((f) => f.path === folder)?.kind ?? "inbox";
   const has = (wanted: FolderKind) => account?.folders.some((f) => f.kind === wanted);
   const outgoing = kind === "sent" || kind === "drafts";

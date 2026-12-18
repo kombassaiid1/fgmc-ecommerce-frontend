@@ -38,6 +38,7 @@ import type { AdminUser } from "@/lib/admin-auth";
 import { AdminSessionContext } from "@/components/admin/admin-session";
 import { can, permissionForPath } from "@/lib/permissions";
 import Image from "next/image";
+import { NotificationBell } from "@/components/admin/notification-bell";
 import { AgentFloatingButton } from "@/components/agent/agent-floating-button";
 import { AgentAdminNavigationContext } from "@/components/agent/agent-admin-navigation-context";
 
@@ -194,17 +195,20 @@ export function AdminShell({ children, user, agentName }: AdminShellProps) {
       showNavigationToggle={!isAgentPage}
       onNavigationToggle={() => setShowMobileNavigation((prev) => !prev)}
       secondaryMenu={
-        <a
-          href="/fr"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 rounded-lg border border-white/30 px-3 py-1.5 text-sm font-medium text-white no-underline transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-        >
-          <ExternalLink className="size-4" aria-hidden="true" />
-          <span className="hidden sm:inline">Voir la boutique</span>
-          <span className="sr-only sm:hidden">Voir la boutique</span>
-          <span className="sr-only">(s’ouvre dans un nouvel onglet)</span>
-        </a>
+        <div className="flex items-center gap-3">
+          <NotificationBell permissions={permissions} />
+          <a
+            href="/fr"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 rounded-lg border border-white/30 px-3 py-1.5 text-sm font-medium text-white no-underline transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            <ExternalLink className="size-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Voir la boutique</span>
+            <span className="sr-only sm:hidden">Voir la boutique</span>
+            <span className="sr-only">(s’ouvre dans un nouvel onglet)</span>
+          </a>
+        </div>
       }
       userMenu={
         <TopBar.UserMenu

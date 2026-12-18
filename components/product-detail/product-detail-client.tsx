@@ -38,6 +38,7 @@ import { resolveSpecificPrice } from "@/lib/specific-pricing";
 import { RichTextDisplay } from "@/components/ui/rich-text-display";
 import { ProductCard, type ProductCardProduct } from "@/components/product-card";
 import { SwatchFilter } from "@/components/product-detail/swatch-filter";
+import { QuoteRequest } from "@/components/product-detail/quote-request";
 import { getProductById, getProducts } from "@/lib/api/products";
 import { toast } from "sonner";
 import { getClientSession, subscribeToClientSession, type ClientSession } from "@/lib/client-auth";
@@ -815,6 +816,10 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
               }}>
               Acheter maintenant
             </button>
+            {/* In stock, on order or pre-order: a quote can be asked. Out of stock, restocking and discontinued products have none. */}
+            {!soldOut ? (
+              <QuoteRequest productTitle={product.title} sku={displayedSku} image={selectedImageUrl} quantity={effectiveQuantity} disabled={combinationMissing} />
+            ) : null}
 
             <ul className="pd-trust">
               <li><Truck className="size-5" aria-hidden="true" /><span><b>Livraison en France et en Europe</b> sous 48 à 72 h</span></li>

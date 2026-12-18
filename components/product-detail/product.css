@@ -161,6 +161,114 @@ a.pd-brand:hover { text-decoration: underline; }
 .pd-now:hover:not(:disabled) { background: var(--pd-ink); color: #fff; }
 .pd-add:disabled, .pd-now:disabled { cursor: not-allowed; opacity: 0.5; }
 
+/* « Demander un devis » (products sold on order) */
+.pd-quote {
+  display: inline-flex; width: 100%; min-height: 52px; margin-top: 10px; cursor: pointer; align-items: center; justify-content: center; gap: 8px;
+  border: 2px solid var(--pd-red); border-radius: 12px; background: #fff; color: var(--pd-red); padding: 0 20px; font-size: 1rem; font-weight: 700;
+  transition: background 0.15s, color 0.15s;
+}
+.pd-quote:hover:not(:disabled) { background: var(--pd-red); color: #fff; }
+.pd-quote:disabled { cursor: not-allowed; opacity: 0.5; }
+.pd-quote-dialog {
+  width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; overflow: auto; border: 0; border-radius: 20px; padding: 0;
+  color: var(--pd-ink); background: #fff; box-shadow: 0 24px 60px -12px rgb(19 37 79 / 0.45);
+}
+.pd-quote-dialog[open] { animation: pd-quote-in 0.2s ease-out; }
+.pd-quote-dialog::backdrop { background: rgb(19 37 79 / 0.55); backdrop-filter: blur(3px); }
+@keyframes pd-quote-in { from { opacity: 0; transform: translateY(12px) scale(0.985); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pd-quote-dialog[open] { animation: none; } }
+.pd-quote-box { position: relative; padding: 28px 28px 24px; }
+@media (max-width: 519px) { .pd-quote-box { padding: 24px 18px 20px; } }
+.pd-quote-x { position: absolute; top: 14px; right: 14px; display: grid; width: 44px; height: 44px; cursor: pointer; place-items: center; border: 0; border-radius: 12px; background: transparent; color: var(--pd-muted); transition: background 0.15s, color 0.15s; }
+.pd-quote-x:hover { background: var(--pd-mist); color: var(--pd-ink); }
+.pd-quote-head { padding-right: 44px; }
+.pd-quote-head h2 { margin: 0; font-family: var(--pd-display); font-size: 1.875rem; font-weight: 500; line-height: 1.1; letter-spacing: 0.01em; }
+.pd-quote-head p { margin: 8px 0 0; max-width: 46ch; font-size: 0.9375rem; line-height: 1.5; color: var(--pd-muted); }
+
+/* the product being quoted */
+.pd-quote-item { display: flex; align-items: center; gap: 14px; margin-top: 20px; border-radius: 14px; background: var(--pd-mist); padding: 12px; }
+.pd-quote-thumb { position: relative; display: grid; flex: none; width: 64px; height: 64px; place-items: center; overflow: hidden; border-radius: 10px; background: #fff; color: var(--pd-muted); box-shadow: inset 0 0 0 1px var(--pd-line); }
+.pd-quote-thumb img { object-fit: contain; padding: 4px; }
+.pd-quote-item-text { display: grid; min-width: 0; flex: 1; gap: 2px; }
+.pd-quote-item-text b { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 0.9375rem; line-height: 1.3; }
+.pd-quote-item-text small { font-size: 0.8125rem; color: var(--pd-muted); font-variant-numeric: tabular-nums; }
+.pd-quote-qty { display: inline-flex; flex: none; align-items: center; border: 1px solid var(--pd-line); border-radius: 12px; background: #fff; }
+.pd-quote-qty button { display: grid; width: 40px; height: 44px; cursor: pointer; place-items: center; border: 0; background: transparent; color: var(--pd-ink); border-radius: 12px; }
+.pd-quote-qty button:hover:not(:disabled) { background: var(--pd-mist); }
+.pd-quote-qty button:disabled { cursor: not-allowed; opacity: 0.35; }
+.pd-quote-qty output { min-width: 32px; text-align: center; font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* the stitched seam */
+.pd-quote-seam { height: 0; margin: 22px 0; border-top: 2px dashed #c3cbdb; }
+
+/* fields */
+.pd-quote-grid { display: grid; gap: 16px; }
+@media (min-width: 520px) { .pd-quote-grid { grid-template-columns: 1fr 1fr; } .pd-quote-wide { grid-column: 1 / -1; } }
+.pd-quote-grid label, .pd-quote-field { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.pd-quote-grid label > span, .pd-quote-field > label { font-size: 0.875rem; font-weight: 700; }
+.pd-quote-grid label > span i { font-style: normal; color: var(--pd-red); }
+.pd-quote-grid label > span small, .pd-quote-field > label small { margin-left: 4px; font-size: 0.8125rem; font-weight: 400; color: var(--pd-muted); }
+.pd-quote-grid input, .pd-quote-grid textarea {
+  width: 100%; min-height: 48px; border: 1px solid #c3cbdb; border-radius: 12px; background: #fff; padding: 11px 14px; font: inherit; font-size: 1rem; color: var(--pd-ink);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.pd-quote-grid textarea { min-height: 96px; resize: vertical; line-height: 1.5; }
+.pd-quote-grid input::placeholder, .pd-quote-grid textarea::placeholder { color: #8b95ab; }
+.pd-quote-grid input:hover, .pd-quote-grid textarea:hover { border-color: #9aa6c0; }
+.pd-quote-grid input:focus-visible, .pd-quote-grid textarea:focus-visible { outline: none; border-color: var(--pd-blue); box-shadow: 0 0 0 4px rgb(31 86 176 / 0.16); }
+.pd-quote-grid input[aria-invalid="true"] { border-color: var(--pd-red); box-shadow: 0 0 0 4px rgb(200 30 41 / 0.1); }
+.pd-quote-grid .pd-quote-field > label { display: block; }
+/* phone: flag + country list + number, drawn as one field (react-phone-number-input) */
+.pd-quote-phone { --PhoneInput-color--focus: var(--pd-blue); --PhoneInputCountrySelectArrow-opacity: 0.6; --PhoneInputCountryFlag-height: 1.05em; --PhoneInputCountryFlag-borderColor: rgb(19 37 79 / 0.25);
+  min-height: 48px; border: 1px solid #c3cbdb; border-radius: 12px; background: #fff; padding: 0 0 0 12px; transition: border-color 0.15s, box-shadow 0.15s; }
+.pd-quote-phone:hover { border-color: #9aa6c0; }
+.pd-quote-phone:focus-within { border-color: var(--pd-blue); box-shadow: 0 0 0 4px rgb(31 86 176 / 0.16); }
+.pd-quote-phone:has(.PhoneInputInput[aria-invalid="true"]) { border-color: var(--pd-red); box-shadow: 0 0 0 4px rgb(200 30 41 / 0.1); }
+.pd-quote-phone { position: relative; }
+.pd-quote-phone .PhoneInputCountry { position: static; align-self: stretch; margin-right: 4px; border-right: 1px solid var(--pd-line); }
+.pd-quote-cbtn { display: inline-flex; height: 100%; min-width: 64px; cursor: pointer; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 11px 0 0 11px; background: transparent; padding: 0 10px 0 0; color: var(--pd-muted); }
+.pd-quote-cbtn:hover:not(:disabled) { color: var(--pd-ink); }
+.pd-quote-cbtn:focus-visible { outline: 2px solid var(--pd-blue); outline-offset: -2px; }
+
+/* the searchable country list */
+.pd-quote-picker { position: absolute; z-index: 5; top: calc(100% + 6px); right: 0; left: 0; overflow: hidden; border: 1px solid #c3cbdb; border-radius: 14px; background: #fff; box-shadow: 0 16px 40px -10px rgb(19 37 79 / 0.35); }
+.pd-quote-grid .pd-quote-search { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--pd-line); padding: 0 14px; color: var(--pd-muted); }
+.pd-quote-grid .pd-quote-search input { min-height: 48px; border: 0; border-radius: 0; box-shadow: none; background: transparent; padding: 0; outline: none; }
+.pd-quote-grid .pd-quote-search input:hover, .pd-quote-grid .pd-quote-search input:focus-visible { border: 0; box-shadow: none; }
+.pd-quote-picker ul { max-height: 248px; margin: 0; overflow-y: auto; padding: 6px; list-style: none; overscroll-behavior: contain; }
+.pd-quote-picker li { display: flex; min-height: 44px; cursor: pointer; align-items: center; gap: 12px; border-radius: 10px; padding: 0 10px; font-size: 0.9375rem; }
+.pd-quote-picker li[data-active] { background: var(--pd-mist); }
+.pd-quote-picker li[aria-selected="true"] { font-weight: 700; color: var(--pd-blue); }
+.pd-quote-picker li[data-split] { margin-top: 7px; position: relative; }
+.pd-quote-picker li[data-split]::before { content: ""; position: absolute; top: -5px; right: 10px; left: 10px; border-top: 1px solid var(--pd-line); }
+.pd-quote-picker .PhoneInputCountryIcon { flex: none; }
+.pd-quote-cname { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pd-quote-cdial { flex: none; color: var(--pd-muted); font-variant-numeric: tabular-nums; }
+.pd-quote-none { margin: 0; padding: 20px 14px; text-align: center; font-size: 0.9375rem; color: var(--pd-muted); }
+.pd-quote-grid .PhoneInputInput, .pd-quote-grid .PhoneInputInput:hover, .pd-quote-grid .PhoneInputInput:focus-visible {
+  min-height: 46px; border: 0; border-radius: 0 12px 12px 0; box-shadow: none; background: transparent; padding: 0 14px 0 8px; outline: none; font-variant-numeric: tabular-nums; }
+.pd-quote-grid em { display: flex; align-items: center; gap: 6px; font-size: 0.8125rem; font-style: normal; font-weight: 600; color: var(--pd-red-deep); }
+.pd-quote-trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.pd-quote-fail { display: flex; align-items: flex-start; gap: 8px; margin: 16px 0 0; border-radius: 12px; background: #fdecee; padding: 12px 14px; font-size: 0.875rem; font-weight: 600; color: var(--pd-red-deep); }
+.pd-quote-fail svg { flex: none; margin-top: 1px; }
+
+/* actions */
+.pd-quote-submit {
+  display: inline-flex; width: 100%; min-height: 54px; margin-top: 20px; cursor: pointer; align-items: center; justify-content: center; gap: 10px;
+  border: 0; border-radius: 14px; background: var(--pd-red); color: #fff; font-size: 1.0625rem; font-weight: 700; transition: background 0.15s;
+}
+.pd-quote-submit:hover:not(:disabled) { background: var(--pd-red-deep); }
+.pd-quote-submit:disabled { cursor: wait; opacity: 0.75; }
+.pd-quote-note { margin: 12px 0 0; text-align: center; font-size: 0.8125rem; color: var(--pd-muted); }
+
+/* sent */
+.pd-quote-sent { display: grid; justify-items: center; gap: 12px; padding: 16px 0 4px; text-align: center; }
+.pd-quote-sent h2 { margin: 0; font-family: var(--pd-display); font-size: 1.875rem; font-weight: 500; }
+.pd-quote-sent p { margin: 0; max-width: 40ch; color: var(--pd-muted); line-height: 1.55; }
+.pd-quote-sent p b { color: var(--pd-ink); overflow-wrap: anywhere; }
+.pd-quote-sent .pd-quote-submit { margin-top: 12px; }
+.pd-quote-sent-icon { display: grid; width: 64px; height: 64px; place-items: center; border-radius: 999px; background: var(--pd-ok); color: #fff; box-shadow: 0 0 0 8px rgb(21 122 60 / 0.12); }
+
 .pd-trust { display: grid; gap: 10px; margin: 24px 0 0; padding: 18px 0 0; list-style: none; border-top: 1px solid var(--pd-line); }
 .pd-trust li { display: flex; align-items: flex-start; gap: 10px; font-size: 0.875rem; line-height: 1.45; color: var(--pd-muted); }
 .pd-trust svg { flex: none; margin-top: 1px; color: var(--pd-blue); }

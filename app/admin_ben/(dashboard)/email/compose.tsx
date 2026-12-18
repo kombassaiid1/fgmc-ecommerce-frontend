@@ -38,7 +38,9 @@ export function Compose({ initial, onClose, onSent }: { initial: Draft; onClose:
     setError("");
     setSending(true);
     const body = new FormData();
-    for (const [key, value] of Object.entries({ ...draft, bcc })) if (value) body.append(key, value);
+    // Only the fields the server knows: the draft also carries a React `key` that the API rejects.
+    const fields = { to: draft.to, cc: draft.cc, bcc, subject: draft.subject, text: draft.text, inReplyTo: draft.inReplyTo, references: draft.references };
+    for (const [key, value] of Object.entries(fields)) if (value) body.append(key, value);
     for (const file of files) body.append("files", file);
     try {
       const result = await call<{ saved: boolean }>("/send", { method: "POST", body });
