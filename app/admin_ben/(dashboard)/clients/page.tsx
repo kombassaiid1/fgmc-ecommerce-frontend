@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Badge,
@@ -33,6 +34,7 @@ import {
   PersonIcon,
   RefreshIcon,
   SearchIcon,
+  ViewIcon,
   XIcon,
 } from "@shopify/polaris-icons";
 
@@ -60,11 +62,11 @@ const YES_NO = [
 
 /** Table column index -> backend sort key (columns without a key are not sortable). */
 const HEADINGS = [
-  "", "Titre", "Prénom", "Nom", "E-mail", "Société", "Ventes",
+  "", "Titre", "Prénom", "Nom", "E-mail", "Téléphone", "Société", "Ventes",
   "Activé", "Newsletter", "Offres partenaires", "Inscription", "Dernière visite", "Actions",
 ];
 const SORT_KEYS: Array<string | null> = [
-  null, null, "firstName", "lastName", "email", "company", null, null, null, null, "createdAt", "lastVisitAt", null,
+  null, null, "firstName", "lastName", "email", null, "company", null, null, null, null, "createdAt", "lastVisitAt", null,
 ];
 
 function formatDate(value: string | null) {
@@ -126,7 +128,7 @@ export default function AdminClientsPage() {
   const [filters, setFilters] = useState<AdminClientFilters>(EMPTY_CLIENT_FILTERS);
   const [debouncedFilters, setDebouncedFilters] = useState<AdminClientFilters>(EMPTY_CLIENT_FILTERS);
   const [page, setPage] = useState(1);
-  const [sortColumn, setSortColumn] = useState(10);
+  const [sortColumn, setSortColumn] = useState(11);
   const [sortDir, setSortDir] = useState<"ascending" | "descending">("descending");
   const [editing, setEditing] = useState<AdminClient | null>(null);
   const [toDelete, setToDelete] = useState<AdminClient[]>([]);
@@ -229,6 +231,7 @@ export default function AdminClientsPage() {
     input("firstName", "Rechercher prénom"),
     input("lastName", "Rechercher nom"),
     input("email", "Rechercher e-mail", 170),
+    "",
     input("company", "Rechercher société"),
     "",
     select("isActive", "Activé", [{ label: "", value: "" }, { label: "Oui", value: "true" }, { label: "Non", value: "false" }]),
@@ -262,9 +265,14 @@ export default function AdminClientsPage() {
       }
     />,
     client.Titre === "M" ? "M." : client.Titre,
-    client.firstName,
-    client.lastName,
+    <Link key={`f-${client.id}`} href={`/admin_ben/clients/${client.id}`} style={{ color: "#168ca8", fontWeight: 600 }}>{client.firstName}</Link>,
+    <Link key={`l-${client.id}`} href={`/admin_ben/clients/${client.id}`} style={{ color: "#168ca8", fontWeight: 600 }}>{client.lastName}</Link>,
     client.email,
+    client.phoneNumber ? (
+      <a key={`t-${client.id}`} href={`tel:${client.phoneNumber.replace(/\s/g, "")}`} style={{ color: "inherit", whiteSpace: "nowrap" }}>{client.phoneNumber}</a>
+    ) : (
+      "--"
+    ),
     client.company || "",
     client.sales > 0 ? (
       <Badge key="sales" tone="success">
@@ -278,18 +286,21 @@ export default function AdminClientsPage() {
     <FlagToggle key="p" value={client.partnerOffers} label="Offres partenaires" disabled={!canEdit} onToggle={() => toggle(client, "partnerOffers")} />,
     formatDate(client.createdAt),
     formatDate(client.lastVisitAt),
-    canEdit ? (
-      <ButtonGroup key="act" variant="segmented">
+    <ButtonGroup key="act" variant="segmented">
+      <Tooltip content="Voir la fiche client">
+        <Button icon={ViewIcon} accessibilityLabel="Voir la fiche client" url={`/admin_ben/clients/${client.id}`} />
+      </Tooltip>
+      {canEdit ? (
+        <>
         <Tooltip content="Se connecter en tant que ce client">
           <Button icon={ExternalIcon} accessibilityLabel="Se connecter en tant que ce client"
             disabled={!client.isActive} onClick={() => void loginAsClient(client)} />
         </Tooltip>
         <Button icon={EditIcon} accessibilityLabel="Modifier" onClick={() => setEditing(client)} />
         <Button icon={DeleteIcon} tone="critical" accessibilityLabel="Supprimer" onClick={() => setToDelete([client])} />
-      </ButtonGroup>
-    ) : (
-      ""
-    ),
+        </>
+      ) : null}
+    </ButtonGroup>,
   ]);
 
   const loginAsClient = async (client: AdminClient) => {
@@ -360,7 +371,7 @@ export default function AdminClientsPage() {
           headings={headings}
           rows={[filterRow, ...clientRows]}
           sortable={SORT_KEYS.map((key) => key !== null)}
-          initialSortColumnIndex={10}
+          initialSortColumnIndex={11}
           defaultSortDirection="descending"
           onSort={(index, direction) => {
             setSortColumn(index);

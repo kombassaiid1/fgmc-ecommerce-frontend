@@ -151,6 +151,7 @@ export type OrderClient = {
   email: string;
   firstName: string;
   lastName: string;
+  phoneNumber?: string | null;
 };
 
 export type OrderAddress = {

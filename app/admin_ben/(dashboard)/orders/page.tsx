@@ -52,7 +52,11 @@ function getCustomerName(order: OrderListItem) {
 }
 
 function getCustomerDetail(order: OrderListItem) {
-  return order.Client?.email || order.guestEmail || order.guestPhone || "-";
+  return order.Client?.email || order.guestEmail || "-";
+}
+
+function getCustomerPhone(order: OrderListItem) {
+  return order.Client?.phoneNumber?.trim() || order.guestPhone?.trim() || "";
 }
 
 function getProducts(order: OrderListItem): StoredOrderProduct[] {
@@ -180,7 +184,7 @@ function OrdersList() {
     const query = (value: string) => value.trim().toLowerCase();
     const idMatch = !filters.id || order.id.toLowerCase().includes(query(filters.id));
     const refMatch = !filters.reference || order.id.toLowerCase().includes(query(filters.reference));
-    const customerMatch = !filters.customer || `${clientName} ${getCustomerDetail(order).toLowerCase()}`.includes(query(filters.customer));
+    const customerMatch = !filters.customer || `${clientName} ${getCustomerDetail(order).toLowerCase()} ${getCustomerPhone(order).replace(/[\s.()-]/g, "")}`.includes(query(filters.customer));
     const companyMatch = !filters.company || company.includes(query(filters.company));
     const deliveryMatch = !filters.delivery || delivery.includes(query(filters.delivery));
     const paymentMatch = !filters.payment || paymentLabel(order).toLowerCase().includes(query(filters.payment));
@@ -243,8 +247,8 @@ function OrdersList() {
   const exportSelected = () => {
     const rows = items.filter((item) => selectedIds.includes(item.id));
     const csv = [
-      ["ID", "Reference", "Client", "Adresse", "Total EUR", "Paiement", "Statut", "Date"],
-      ...rows.map((item) => [item.id, item.id, getCustomerName(item), getDeliveryAddress(item), String(item.total), item.paymentStatus, item.etat, item.createdAt]),
+      ["ID", "Reference", "Client", "Telephone", "Adresse", "Total EUR", "Paiement", "Statut", "Date"],
+      ...rows.map((item) => [item.id, item.id, getCustomerName(item), getCustomerPhone(item), getDeliveryAddress(item), String(item.total), item.paymentStatus, item.etat, item.createdAt]),
     ].map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(";")).join("\r\n");
     const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
@@ -324,7 +328,7 @@ function OrdersList() {
                   <td className="px-3 font-medium text-[#168ca8]">{item.reference ?? item.id.slice(0, 10).toUpperCase()}</td>
                   <td className="px-3">{item.Client ? "Non" : "Oui"}</td>
                   <td className="max-w-40 truncate px-3" title={getDeliveryAddress(item)}>{getDeliveryAddress(item)}</td>
-                  <td className="px-3"><div className="min-w-32"><div className="font-medium text-[#168ca8]">{getCustomerName(item)}</div><div className="max-w-44 truncate text-[11px] text-[#8190a0]">{getCustomerDetail(item)}</div></div></td>
+                  <td className="px-3"><div className="min-w-32"><div className="font-medium text-[#168ca8]">{getCustomerName(item)}</div><div className="max-w-44 truncate text-[11px] text-[#8190a0]">{getCustomerDetail(item)}</div>{getCustomerPhone(item) ? <a href={`tel:${getCustomerPhone(item).replace(/\s/g, "")}`} className="block text-[11px] font-medium tabular-nums text-[#334155] hover:underline">{getCustomerPhone(item)}</a> : null}</div></td>
                   <td className="max-w-40 truncate px-3" title={getCompany(item)}>{getCompany(item)}</td>
                   <td className="px-3"><span className="inline-flex rounded-sm bg-[#75b98a] px-1.5 py-1 font-semibold text-white">{formatEuro(item.total)}</span></td>
                   <td className="px-3">
@@ -379,7 +383,7 @@ function OrdersList() {
           <section role="dialog" aria-modal="true" aria-labelledby="order-detail-title" className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#dce4ea] px-5 py-4"><h2 id="order-detail-title" className="text-lg font-semibold text-[#203142]">Commande {activeOrder.id}</h2><button type="button" onClick={() => setActiveOrder(null)} className="rounded px-3 py-1 text-lg text-[#607080] hover:bg-slate-100" aria-label="Fermer">×</button></div>
             <div className="grid gap-5 p-5 sm:grid-cols-2">
-              <div><p className="text-xs font-semibold uppercase text-[#748395]">Client</p><p className="mt-1 font-medium">{getCustomerName(activeOrder)}</p><p className="text-sm text-[#718096]">{getCustomerDetail(activeOrder)}</p></div>
+              <div><p className="text-xs font-semibold uppercase text-[#748395]">Client</p><p className="mt-1 font-medium">{getCustomerName(activeOrder)}</p><p className="text-sm text-[#718096]">{getCustomerDetail(activeOrder)}</p>{getCustomerPhone(activeOrder) ? <p className="text-sm text-[#718096]">{getCustomerPhone(activeOrder)}</p> : null}</div>
               <div><p className="text-xs font-semibold uppercase text-[#748395]">Livraison</p><p className="mt-1">{getDeliveryAddress(activeOrder)}</p></div>
               <div><p className="text-xs font-semibold uppercase text-[#748395]">Statut et paiement</p><p className="mt-1">{readableStatus(activeOrder.etat)} · {readableStatus(activeOrder.paymentStatus)}</p></div>
               <div><p className="text-xs font-semibold uppercase text-[#748395]">Date</p><p className="mt-1">{formatDate(activeOrder.createdAt)}</p></div>

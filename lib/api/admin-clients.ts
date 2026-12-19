@@ -137,3 +137,31 @@ export async function openClientAccount(id: string): Promise<void> {
     throw error;
   }
 }
+
+export type AdminClientOverview = {
+  client: AdminClient & { privateNote: string | null; updatedAt: string; age: number | null; birthDate: string | null };
+  orders: Array<{
+    id: string;
+    reference: string | null;
+    createdAt: string;
+    total: number;
+    itemCount: number;
+    paymentMethod: string;
+    paymentType: string | null;
+    paymentStatus: string;
+    etat: string;
+    valid: boolean;
+  }>;
+  totals: { validCount: number; validAmount: number; invalidCount: number };
+  addresses: Array<{ id: string; street: string; City: string; state: string; zipCode: string; country: string }>;
+  messages: Array<{ id: string; subject: string | null; message: string; isRead: boolean; createdAt: string }>;
+  carts: Array<{ id: string; createdAt: string; productTitle: string; productSlug: string; quantity: number; unitPrice: number; converted: boolean }>;
+  coupons: Array<{ code: string; uses: number }>;
+  products: Array<{ title: string; variantLabel: string | null; quantity: number; lastAt: string }>;
+};
+
+export const getAdminClientOverview = (id: string) =>
+  request<AdminClientOverview>(`/${encodeURIComponent(id)}/overview`);
+
+export const saveAdminClientNote = (id: string, note: string) =>
+  request<{ privateNote: string | null }>(`/${encodeURIComponent(id)}/note`, { method: "PATCH", body: JSON.stringify({ note }) });
