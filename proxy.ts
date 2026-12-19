@@ -18,8 +18,26 @@ function isStorefrontPath(pathname: string) {
   return !last.includes(".") || last.endsWith(".html");
 }
 
+/** Customer-only area: without the client token cookie, visitors are sent to the login page. */
+const PROTECTED_ROOT = "/mon-compte";
+const CLIENT_TOKEN_COOKIE = "fgmc_client_token";
+
+function isProtectedPath(pathname: string) {
+  const path = pathname.startsWith(`${PREFIX}/`) ? pathname.slice(PREFIX.length) : pathname;
+  return path === PROTECTED_ROOT || path.startsWith(`${PROTECTED_ROOT}/`);
+}
+
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  if (isProtectedPath(pathname) && !request.cookies.get(CLIENT_TOKEN_COOKIE)?.value) {
+    const login = request.nextUrl.clone();
+    login.pathname = `${PREFIX}/login`;
+    login.search = "";
+    const returnTo = pathname.startsWith(`${PREFIX}/`) ? pathname.slice(PREFIX.length) : pathname;
+    login.searchParams.set("returnTo", `${returnTo}${request.nextUrl.search}`);
+    return NextResponse.redirect(login);
+  }
 
   if (pathname === PREFIX || pathname.startsWith(`${PREFIX}/`)) {
     const url = request.nextUrl.clone();
