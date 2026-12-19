@@ -27,7 +27,7 @@ import {
 
 import "@/components/client-auth/auth.css";
 import { AuthChoice, AuthField } from "@/components/client-auth/auth-fields";
-import { updateClient, type ClientAuthUser, type ClientTitre, type UpdateClientPayload } from "@/lib/api/clients";
+import { updateMyProfile, type ClientAuthUser, type ClientTitre, type UpdateClientPayload } from "@/lib/api/clients";
 import { getClientSession, saveClientSession, subscribeToClientSession, type ClientSession } from "@/lib/client-auth";
 
 import "../account.css";
@@ -169,7 +169,7 @@ export function InformationsClient() {
     setIsSubmitting(true);
 
     try {
-      const updatedClient = await updateClient(session.user.id, payload);
+      const updatedClient = await updateMyProfile(session.token, payload);
       saveClientSession({
         token: session.token,
         client: {

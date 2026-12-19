@@ -120,6 +120,19 @@ export async function updateClient(
   });
 }
 
+/** The signed-in customer edits their own sheet (the token proves who they are). */
+export async function updateMyProfile(
+  token: string,
+  payload: UpdateClientPayload,
+): Promise<ClientAuthUser> {
+  return apiRequest<ClientAuthUser>({
+    path: "/auth/me",
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function deleteClient(id: string): Promise<void> {
   await apiRequest<void>({
     path: `/clients/${id}`,

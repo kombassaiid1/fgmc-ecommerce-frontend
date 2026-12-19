@@ -5,6 +5,11 @@ const CLIENT_AUTH_USER_KEY = "fgmc_client_user";
 const CLIENT_SESSION_EVENT = "fgmc-client-session";
 const CLIENT_COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
 
+// The user is never persisted: it lives in memory and is loaded from /api/client/me
+// (which resolves it from the token cookie) once per page load.
+let cachedUser: ClientAuthUser | null = null;
+let hydrationAttemptedFor: string | null = null;
+
 export type ClientSession = {
   token: string;
   user: ClientAuthUser | null;
@@ -51,6 +56,28 @@ function emitClientSessionChange() {
   window.dispatchEvent(new Event(CLIENT_SESSION_EVENT));
 }
 
+async function hydrateClientUser(token: string) {
+  try {
+    const response = await fetch("/api/client/me", {
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+
+    if (getCookie(CLIENT_AUTH_TOKEN_KEY) !== token) return; // signed out or switched meanwhile
+
+    if (response.status === 401) {
+      clearClientSession();
+      return;
+    }
+    if (!response.ok) return;
+
+    cachedUser = (await response.json()) as ClientAuthUser;
+    emitClientSessionChange();
+  } catch {
+    // Offline or server error: stay signed in without profile data; no retry until the next page load.
+  }
+}
+
 export function getClientAuthToken(response: ClientAuthResponse): string {
   return response.access_token ?? response.token ?? "";
 }
@@ -71,12 +98,11 @@ export function saveClientSession(response: ClientAuthResponse): ClientSession {
 
   const storage = getStorage();
   setCookie(CLIENT_AUTH_TOKEN_KEY, token, CLIENT_COOKIE_MAX_AGE);
-  storage?.setItem(CLIENT_AUTH_TOKEN_KEY, token);
-  if (user) {
-    storage?.setItem(CLIENT_AUTH_USER_KEY, JSON.stringify(user));
-  } else {
-    storage?.removeItem(CLIENT_AUTH_USER_KEY);
-  }
+  // The token lives in the cookie only; drop any copy left by older versions.
+  storage?.removeItem(CLIENT_AUTH_TOKEN_KEY);
+  storage?.removeItem(CLIENT_AUTH_USER_KEY);
+  cachedUser = user;
+  hydrationAttemptedFor = token;
 
   emitClientSessionChange();
 
@@ -85,21 +111,30 @@ export function saveClientSession(response: ClientAuthResponse): ClientSession {
 
 export function getClientSession(): ClientSession | null {
   const storage = getStorage();
-  const token =
-    getCookie(CLIENT_AUTH_TOKEN_KEY) ?? storage?.getItem(CLIENT_AUTH_TOKEN_KEY);
+  let token = getCookie(CLIENT_AUTH_TOKEN_KEY);
+
+  // Sessions opened before the cookie-only change: migrate the token once, and always drop the stale copy.
+  const legacyToken = storage?.getItem(CLIENT_AUTH_TOKEN_KEY);
+  if (legacyToken) {
+    if (!token) {
+      setCookie(CLIENT_AUTH_TOKEN_KEY, legacyToken, CLIENT_COOKIE_MAX_AGE);
+      token = legacyToken;
+    }
+    storage?.removeItem(CLIENT_AUTH_TOKEN_KEY);
+  }
 
   if (!token) return null;
 
-  const rawUser = storage?.getItem(CLIENT_AUTH_USER_KEY);
-  let user: ClientAuthUser | null = null;
+  // Drop the copy left in localStorage by older versions.
+  storage?.removeItem(CLIENT_AUTH_USER_KEY);
 
-  if (rawUser) {
-    try {
-      user = JSON.parse(rawUser) as ClientAuthUser;
-    } catch {
-      user = null;
-    }
+  if (hydrationAttemptedFor !== token) {
+    hydrationAttemptedFor = token;
+    cachedUser = null;
+    void hydrateClientUser(token);
   }
+
+  const user = cachedUser;
 
   return { token, user };
 }
@@ -109,6 +144,8 @@ export function clearClientSession() {
   removeCookie(CLIENT_AUTH_TOKEN_KEY);
   storage?.removeItem(CLIENT_AUTH_TOKEN_KEY);
   storage?.removeItem(CLIENT_AUTH_USER_KEY);
+  cachedUser = null;
+  hydrationAttemptedFor = null;
   emitClientSessionChange();
 }
 
