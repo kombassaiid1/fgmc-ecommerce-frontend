@@ -75,6 +75,7 @@ import {
   subscribeToClientSession,
   type ClientSession,
 } from "@/lib/client-auth";
+import { CouponField } from "@/components/cart/coupon-field";
 import { useCartPricing } from "@/hooks/use-cart-pricing";
 import { ApiError } from "@/lib/api/http-client";
 import { cartLineHt, cartLineTtc, cartUnitTtc, useCartStore, type CartItem } from "@/lib/stores/cart-store";
@@ -602,18 +603,23 @@ export function CheckoutClient() {
       (sum, item) => sum + itemTotals(item).lineHt,
       0,
     );
+    // The server's answer for the promo code: what it takes off, and whether it makes delivery free.
+    const discount = items.length > 0 ? Math.min(pricing.quote?.discount ?? 0, productsTtc) : 0;
+    const freeShipping = Boolean(pricing.quote?.freeShipping);
     // Only a real carrier quote is ever charged: no flat rate.
-    const shipping = items.length > 0 && carrierMode ? (chosenOption?.total ?? 0) : 0;
+    const shipping = items.length > 0 && carrierMode && !freeShipping ? (chosenOption?.total ?? 0) : 0;
 
     return {
       productsHt,
       productsTtc,
+      discount,
+      freeShipping,
       shipping,
-      subtotalTtc: items.length > 0 ? productsTtc + shipping : 0,
+      subtotalTtc: items.length > 0 ? productsTtc - discount + shipping : 0,
     };
-  }, [items, carrierMode, chosenOption?.total]);
+  }, [items, carrierMode, chosenOption?.total, pricing.quote]);
   /** Standard delivery without a carrier quote: the price is not known yet. */
-  const shippingPending = items.length > 0 && !carrierMode && visibleForm.deliveryMethod === "standard";
+  const shippingPending = items.length > 0 && !carrierMode && !pricing.quote?.freeShipping && visibleForm.deliveryMethod === "standard";
 
   function updateField<K extends keyof CheckoutForm>(
     key: K,
@@ -917,7 +923,7 @@ export function CheckoutClient() {
     try {
       const payOnline = paymentChoice === "card" && Boolean(stripeConfig?.enabled);
       const payload = {
-        ...buildOrderTotalsPayload(items, totals),
+        ...buildOrderTotalsPayload(items, totals, pricing.quote?.couponCode),
         paymentMethod: payOnline ? ("En_ligne" as const) : ("COD" as const),
         paymentType: payOnline ? PAYMENT_LABELS.card : paymentChoice === "bank" ? PAYMENT_LABELS.bank : PAYMENT_LABELS.cash,
         ...(carrierMode && chosenOption
@@ -1548,8 +1554,12 @@ export function CheckoutClient() {
                       ? "Retrait magasin"
                       : "Livraison"
                 }
-                value={shippingPending ? "À confirmer" : formatEuro(totals.shipping)}
+                value={totals.freeShipping ? "Offerte" : shippingPending ? "À confirmer" : formatEuro(totals.shipping)}
               />
+              {totals.discount > 0 ? (
+                <SummaryRow label={`Code ${pricing.quote?.couponCode ?? ""}`} value={`−${formatEuro(totals.discount)}`} />
+              ) : null}
+              <CouponField pricing={pricing} />
               <div className="border-t border-border pt-4">
                 <div className="flex items-baseline justify-between gap-4">
                   <span className="text-lg font-semibold">Total TTC</span>
@@ -1643,6 +1653,7 @@ function buildOrderTotalsPayload(
     shipping: number;
     subtotalTtc: number;
   },
+  couponCode?: string | null,
 ): OrderTotalsPayload {
   // Only what the customer chose. The server prices the order itself; `total` is the amount the customer
   // saw, which the server compares with its own and refuses the order when they differ.
@@ -1656,6 +1667,8 @@ function buildOrderTotalsPayload(
     items: orderItems,
     total: roundMoney(totals.subtotalTtc),
     deliveryFee: roundMoney(totals.shipping),
+    // Only a code the server accepted: a refused one would make the order fail.
+    ...(couponCode ? { couponCode } : {}),
   };
 }
 

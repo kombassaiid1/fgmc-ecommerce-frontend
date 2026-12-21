@@ -95,6 +95,7 @@ const NAV_ITEMS = [
       { label: "Classer les produits", url: "/admin_ben/products/classer" },
       { label: "Attributs", url: "/admin_ben/products/attributs" },
       { label: "Marques", url: "/admin_ben/products/marques" },
+      { label: "Codes promo", url: "/admin_ben/products/coupon" },
     ],
   },
   {

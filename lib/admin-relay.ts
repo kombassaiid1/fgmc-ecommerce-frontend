@@ -4,13 +4,19 @@
  */
 export const ADMIN_RELAY_ROOTS = ["products", "categories", "attributes", "brands", "terms", "taxes", "coupons", "blog", "header", "color-palette", "seo", "improve-product"];
 
+/** Areas that are also read through the relay: what they list is not for the public (the discount codes). */
+const PRIVATE_READ_ROOTS = ["coupons"];
+
 const WRITES = ["POST", "PATCH", "PUT", "DELETE"];
 
 /** The address a browser call must use: through the relay for an admin change, straight to the backend otherwise. */
 export function relayedPath(method: string | undefined, path: string): string | null {
-  if (typeof window === "undefined" || !WRITES.includes((method ?? "GET").toUpperCase())) return null;
+  const verb = (method ?? "GET").toUpperCase();
+  if (typeof window === "undefined") return null;
   const root = path.replace(/^\/+/, "").split(/[/?]/)[0];
   if (!ADMIN_RELAY_ROOTS.includes(root)) return null;
+  // Reading goes direct, except for the areas whose lists need the admin's session.
+  if (!WRITES.includes(verb) && !(verb === "GET" && PRIVATE_READ_ROOTS.includes(root))) return null;
   // The storefront's coupon check is public and stays direct.
   if (root === "coupons" && /^\/?coupons\/validate/.test(path)) return null;
   return `/frontend-api/admin/backend/${path.replace(/^\/+/, "")}`;

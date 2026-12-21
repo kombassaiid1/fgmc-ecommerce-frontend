@@ -1,0 +1,80 @@
+/* Two big tabs: the one you are on is filled with the shop's blue and sits on a line of red stitches. */
+.bar {
+  --ink: #0f1f45;
+  --royal: #153675;
+  --thread: #d6202e;
+  --linen: #f2f5fa;
+  --seam: #b4c2dc;
+  --muted: #5b6b8a;
+  --paper: #fff;
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.75rem 0.75rem 0;
+  background: var(--linen);
+  border-bottom: 2px solid var(--royal);
+  font-family: var(--font-oswald), var(--p-font-family-sans), sans-serif;
+}
+.tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 1.1rem;
+  border: 1.5px dashed var(--seam);
+  border-bottom: 0;
+  border-radius: 0.6rem 0.6rem 0 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 1.0625rem;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+.tab:hover {
+  color: var(--ink);
+  border-color: var(--royal);
+  background: var(--paper);
+}
+.tab[aria-selected="true"] {
+  margin-bottom: -2px;
+  border: 1.5px solid var(--royal);
+  border-bottom: 0;
+  background: var(--royal);
+  color: var(--paper);
+  font-weight: 600;
+  cursor: default;
+}
+/* Red stitches under the tab you are on. */
+.tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 0.6rem;
+  right: 0.6rem;
+  bottom: 0.2rem;
+  height: 3px;
+  background: repeating-linear-gradient(90deg, var(--thread) 0 6px, transparent 6px 10px);
+}
+.tab:focus-visible {
+  outline: 3px solid var(--thread);
+  outline-offset: 2px;
+}
+.count {
+  min-width: 1.6rem;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--seam);
+  color: var(--ink);
+  font-size: 0.875rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.tab[aria-selected="true"] .count {
+  background: var(--paper);
+  color: var(--royal);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab {
+    transition: none;
+  }
+}

@@ -44,6 +44,8 @@ async function relay(request: Request, { params }: Context) {
   }
 }
 
+// GET is only used for what the public must not read (see PRIVATE_READ_ROOTS in lib/admin-relay.ts).
+export const GET = relay;
 export const POST = relay;
 export const PATCH = relay;
 export const PUT = relay;

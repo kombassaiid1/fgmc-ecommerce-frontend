@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { ApiError } from "@/lib/api/http-client";
 import { quoteCart, type CartQuote, type CartQuoteIssue } from "@/lib/api/orders";
 import { useCartStore, type CartItem } from "@/lib/stores/cart-store";
 
 export type CartPricingStatus = "idle" | "loading" | "ready" | "error";
 
-type Result = { signature: string; status: "ready" | "error"; quote: CartQuote | null; error: string | null };
+type Result = { signature: string; status: "ready" | "error"; quote: CartQuote | null; error: string | null; couponError: string | null };
 
 /**
  * Has the server price the cart.
@@ -23,11 +24,13 @@ type Result = { signature: string; status: "ready" | "error"; quote: CartQuote |
 export function useCartPricing() {
   const itemsByKey = useCartStore((state) => state.items);
   const applyServerPrices = useCartStore((state) => state.applyServerPrices);
+  const couponCode = useCartStore((state) => state.couponCode);
+  const setCouponCode = useCartStore((state) => state.setCouponCode);
   const [result, setResult] = useState<Result | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   // What the server needs to know: product, variant, quantity. A price change must not trigger a new check.
-  const signature = useMemo(
+  const lineSignature = useMemo(
     () =>
       Object.values(itemsByKey)
         .map((item) => `${item.productId}:${item.variantId ?? ""}:${item.qty}`)
@@ -35,31 +38,45 @@ export function useCartPricing() {
         .join("|"),
     [itemsByKey],
   );
+  // The code is part of the question too: a new code is a new check.
+  const signature = lineSignature ? `${lineSignature}#${couponCode}` : "";
 
   useEffect(() => {
     if (!signature) return;
-    const lines = signature.split("|").map((part) => {
+    const lines = lineSignature.split("|").map((part) => {
       const [id, variantId, quantity] = part.split(":");
       return { id, variantId: variantId || null, quantity: Number(quantity) };
     });
     const controller = new AbortController();
     // A short pause: someone tapping + several times asks once.
     const timer = window.setTimeout(() => {
-      quoteCart(lines, { signal: controller.signal })
-        .then((quote) => {
-          applyServerPrices(quote.lines);
-          setResult({ signature, status: "ready", quote, error: null });
-        })
+      const fail = (error: unknown) => {
+        if (controller.signal.aborted) return;
+        setResult({ signature, status: "error", quote: null, error: error instanceof Error ? error.message : "Impossible de vérifier les prix.", couponError: null });
+      };
+      const done = (quote: CartQuote, couponError: string | null) => {
+        applyServerPrices(quote.lines);
+        setResult({ signature, status: "ready", quote, error: null, couponError });
+      };
+      quoteCart(lines, { signal: controller.signal, ...(couponCode ? { couponCode } : {}) })
+        .then((quote) => done(quote, null))
         .catch((error: unknown) => {
           if (controller.signal.aborted) return;
-          setResult({ signature, status: "error", quote: null, error: error instanceof Error ? error.message : "Impossible de vérifier les prix." });
+          // The server refuses a code it does not accept (400/404/429): the cart is still priced, without it.
+          if (couponCode && error instanceof ApiError && [400, 404, 429].includes(error.status)) {
+            quoteCart(lines, { signal: controller.signal })
+              .then((quote) => done(quote, error.message))
+              .catch(fail);
+            return;
+          }
+          fail(error);
         });
     }, 300);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [signature, attempt, applyServerPrices]);
+  }, [signature, lineSignature, couponCode, attempt, applyServerPrices]);
 
   const current = result && result.signature === signature ? result : null;
   const status: CartPricingStatus = !signature ? "idle" : (current?.status ?? "loading");
@@ -78,6 +95,11 @@ export function useCartPricing() {
     error: status === "error" ? (current?.error ?? null) : null,
     issues,
     issueFor,
+    /** The code the customer typed, and why the server did not apply it (null when it did or none was typed). */
+    couponCode,
+    couponError: status === "ready" ? (current?.couponError ?? null) : null,
+    applyCoupon: setCouponCode,
+    removeCoupon: () => setCouponCode(""),
     /** True while the order must not be placed. */
     blocking: status === "loading" || status === "error" || issues.length > 0,
     /** Checks again (after a failure, or when the server said the prices moved). */

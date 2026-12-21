@@ -1,0 +1,273 @@
+/* A French date and time picker, in the shop's colours: the calendar on top, the time and quick choices below. */
+.root {
+  --ink: #0f1f45;
+  --royal: #153675;
+  --thread: #d6202e;
+  --linen: #f2f5fa;
+  --seam: #b4c2dc;
+  --muted: #5b6b8a;
+  --paper: #fff;
+  --danger: #b91c1c;
+  --danger-bg: #fef2f2;
+  font-family: var(--font-oswald), var(--p-font-family-sans), sans-serif;
+}
+.label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--p-color-border-input, #8a8a8a);
+  border-radius: 0.5rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9375rem;
+  text-align: left;
+  cursor: pointer;
+}
+.trigger:hover {
+  border-color: var(--royal);
+}
+.trigger:focus-visible {
+  outline: 3px solid var(--royal);
+  outline-offset: 1px;
+}
+.trigger[data-invalid="true"] {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+}
+.trigger svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+  fill: var(--royal);
+}
+.value {
+  flex: 1;
+  min-width: 0;
+}
+.placeholder {
+  color: var(--muted);
+}
+.clear {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.clear:hover {
+  background: var(--linen);
+}
+.clear svg {
+  width: 1rem;
+  height: 1rem;
+  fill: var(--muted);
+}
+.help {
+  margin: 0.25rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.error {
+  margin: 0.25rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--danger);
+}
+
+/* ------------------------------------------------------------ the panel */
+
+.panel {
+  --ink: #0f1f45;
+  --royal: #153675;
+  --thread: #d6202e;
+  --linen: #f2f5fa;
+  --seam: #b4c2dc;
+  --muted: #5b6b8a;
+  --paper: #fff;
+  width: 100%;
+  max-width: 24rem;
+  margin-top: 0.4rem;
+  padding: 0.7rem 0.8rem;
+  border: 1.5px solid var(--seam);
+  border-radius: 0.75rem;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-oswald), var(--p-font-family-sans), sans-serif;
+}
+.month {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.25rem;
+}
+.monthName {
+  font-size: 1.125rem;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.nav {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--seam);
+  border-radius: 0.5rem;
+  background: var(--paper);
+  cursor: pointer;
+}
+.nav:hover {
+  background: var(--linen);
+  border-color: var(--royal);
+}
+.nav svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: var(--ink);
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  text-align: center;
+}
+.weekday {
+  padding: 0.25rem 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.day {
+  position: relative;
+  height: 2rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.day:hover:not(:disabled) {
+  background: var(--linen);
+}
+.day[data-outside="true"] {
+  color: var(--seam);
+}
+.day[data-today="true"]::after {
+  content: "";
+  position: absolute;
+  left: 30%;
+  right: 30%;
+  bottom: 3px;
+  height: 2px;
+  background: var(--thread);
+  border-radius: 1px;
+}
+.day[aria-pressed="true"] {
+  background: var(--royal);
+  color: var(--paper);
+  font-weight: 600;
+}
+.day:disabled {
+  color: var(--seam);
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+.day:focus-visible,
+.nav:focus-visible,
+.chip:focus-visible,
+.done:focus-visible {
+  outline: 3px solid var(--thread);
+  outline-offset: 1px;
+}
+
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.5rem 0;
+}
+.chip {
+  padding: 0.2rem 0.7rem;
+  border: 1.5px dashed var(--seam);
+  border-radius: 999px;
+  background: var(--linen);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.chip:hover {
+  border-color: var(--royal);
+  background: var(--paper);
+}
+
+.time {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 2px dashed var(--seam);
+}
+.time span {
+  font-size: 0.9375rem;
+  color: var(--muted);
+}
+.select {
+  height: 2.25rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--seam);
+  border-radius: 0.5rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.select:focus-visible {
+  outline: 3px solid var(--royal);
+  outline-offset: 1px;
+}
+.sep {
+  font-weight: 600;
+}
+.actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.5rem;
+}
+.linkButton {
+  padding: 0.25rem 0.1rem;
+  border: 0;
+  background: none;
+  color: var(--royal);
+  font: inherit;
+  font-size: 0.9375rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.done {
+  padding: 0.35rem 1.1rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--royal);
+  color: var(--paper);
+  font: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}

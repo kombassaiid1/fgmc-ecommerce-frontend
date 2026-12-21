@@ -38,6 +38,9 @@ type CartState = {
   removeItem: (key: string) => void;
   /** Replaces the prices of the lines with the ones the server worked out. */
   applyServerPrices: (lines: Array<{ id: string; variantId: string | null; unitHt: number; unitTtc: number; taxRate: number; title?: string }>) => void;
+  /** The promo code the customer typed. The server decides whether it applies. */
+  couponCode: string;
+  setCouponCode: (code: string) => void;
   clear: () => void;
   totalQty: () => number;
   totalItems: () => number;
@@ -60,6 +63,9 @@ export const useCartStore = create<CartState>()(
   persist(
     (set, get) => ({
       items: {},
+      couponCode: "",
+
+      setCouponCode: (code) => set({ couponCode: code.trim().toUpperCase().slice(0, 40) }),
 
       addItem: (payload, qty = 1) => {
         const safeQty = clampQty(qty);
@@ -125,7 +131,7 @@ export const useCartStore = create<CartState>()(
           return changed ? { items } : state;
         }),
 
-      clear: () => set({ items: {} }),
+      clear: () => set({ items: {}, couponCode: "" }),
 
       totalQty: () =>
         Object.values(get().items).reduce((sum, item) => sum + (item.qty ?? 0), 0),
@@ -135,7 +141,7 @@ export const useCartStore = create<CartState>()(
     {
       name: "fgmc-cart",
       version: 1,
-      partialize: (state) => ({ items: state.items }),
+      partialize: (state) => ({ items: state.items, couponCode: state.couponCode }),
     },
   ),
 );

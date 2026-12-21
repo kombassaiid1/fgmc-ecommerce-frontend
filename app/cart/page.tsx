@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AlertCircle, ChevronRight, Minus, Package, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { CouponField } from "@/components/cart/coupon-field";
 import { useVacationMessage, VacationReminder } from "@/components/vacation-reminder";
 import { getImageUrl } from "@/lib/api";
 import { useCartPricing } from "@/hooks/use-cart-pricing";
@@ -172,6 +173,9 @@ export default function CartPage() {
     () => Math.round(items.reduce((sum, item) => sum + cartLineTtc(item), 0) * 100) / 100,
     [items],
   );
+  // What the code takes off, as the server worked it out (0 until it has answered).
+  const discount = pricing.quote?.discount ?? 0;
+  const payableTtc = Math.max(0, Math.round((productsSubtotalTtc - discount) * 100) / 100);
   const unitCount = useMemo(
     () => items.reduce((sum, item) => sum + Math.max(0, item.qty ?? 0), 0),
     [items],
@@ -390,17 +394,27 @@ export default function CartPage() {
                     </dt>
                     <dd className="tabular-nums">{formatEuro(productsSubtotalTtc)}</dd>
                   </div>
+                  {discount > 0 ? (
+                    <div className="flex items-baseline justify-between gap-4 text-emerald-800">
+                      <dt>Code {pricing.quote?.couponCode}</dt>
+                      <dd className="tabular-nums">−{formatEuro(discount)}</dd>
+                    </div>
+                  ) : null}
                   <div className="flex items-baseline justify-between gap-4">
                     <dt className="text-[var(--cart-muted)]">Livraison</dt>
-                    <dd className="text-right text-[var(--cart-muted)]">Calculée à la caisse</dd>
+                    <dd className="text-right text-[var(--cart-muted)]">
+                      {pricing.quote?.freeShipping ? "Offerte" : "Calculée à la caisse"}
+                    </dd>
                   </div>
                 </dl>
+
+                {hasItems ? <CouponField pricing={pricing} className="mt-4" /> : null}
 
                 <div className="my-5 border-t-2 border-dashed border-[var(--cart-seam)]" aria-hidden="true" />
 
                 <div className="flex items-end justify-between gap-4">
                   <span className="pb-1 text-base font-medium">Total TTC</span>
-                  <BigPrice value={productsSubtotalTtc} size="lg" />
+                  <BigPrice value={payableTtc} size="lg" />
                 </div>
                 <p className="mt-2 text-sm text-[var(--cart-muted)]">
                   Hors frais de livraison, calculés à la caisse selon votre adresse.
@@ -437,7 +451,7 @@ export default function CartPage() {
           <VacationReminder className="-mb-1 w-full" />
           <div>
             <p className="text-xs text-[var(--cart-muted)]">Total TTC hors livraison</p>
-            <BigPrice value={productsSubtotalTtc} />
+            <BigPrice value={payableTtc} />
           </div>
           <CheckoutAction
             pricing={pricing}

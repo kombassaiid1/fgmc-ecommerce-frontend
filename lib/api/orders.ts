@@ -54,6 +54,8 @@ export type CartQuote = {
   productsHt: number;
   discount: number;
   couponCode: string | null;
+  /** The coupon makes the delivery free: the carrier's price is not charged. */
+  freeShipping?: boolean;
   totalTtc: number;
   totalHt: number;
   tva: number;
