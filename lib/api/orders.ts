@@ -64,12 +64,14 @@ export type CartQuote = {
 /** Asks the server to price a cart: prices, promotions, tax and stock all come from the catalogue. */
 export async function quoteCart(
   items: Array<{ id: string; variantId?: string | null; quantity: number }>,
-  options?: { signal?: AbortSignal; couponCode?: string },
+  /** `token`: the signed-in customer's, so that codes reserved for them are accepted. */
+  options?: { signal?: AbortSignal; couponCode?: string; token?: string },
 ): Promise<CartQuote> {
   return apiRequest<CartQuote>({
     path: "/orders/quote",
     method: "POST",
     signal: options?.signal,
+    ...(options?.token ? { headers: authHeaders(options.token) } : {}),
     body: JSON.stringify({
       items: items.map((item) => ({ id: item.id, ...(item.variantId ? { variantId: item.variantId } : {}), quantity: item.quantity })),
       ...(options?.couponCode ? { couponCode: options.couponCode } : {}),
@@ -515,3 +517,28 @@ export const getOrderPaymentDetails = (id: string, paymentId: string) =>
 
 export const recordOrderPayment = (id: string, payment: RecordOrderPayment) =>
   adminOrderCall<OrderPayments>(`${encodeURIComponent(id)}/payments`, { method: "POST", body: JSON.stringify(payment) });
+
+export type MyCoupon = {
+  code: string;
+  discountType: "PERCENT" | "FIXED" | "FREE_SHIPPING";
+  discountValue: number;
+  maxDiscountAmount: number | null;
+  minOrderAmount: number | null;
+  minItems: number | null;
+  validFrom: string | null;
+  validUntil: string | null;
+  firstOrderOnly: boolean;
+  excludeSaleItems: boolean;
+  limitedProducts: boolean;
+  status: "active" | "upcoming" | "used" | "expired";
+};
+
+export type MyCouponUse = { orderId: string; reference: string | null; code: string; discount: number; createdAt: string };
+
+export async function getMyCoupons(token: string): Promise<{ coupons: MyCoupon[]; history: MyCouponUse[] }> {
+  return apiRequest<{ coupons: MyCoupon[]; history: MyCouponUse[] }>({
+    path: "/my/coupons",
+    method: "GET",
+    headers: authHeaders(token),
+  });
+}

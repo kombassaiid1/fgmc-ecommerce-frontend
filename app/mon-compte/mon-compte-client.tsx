@@ -41,8 +41,8 @@ type AccountRoom = {
 const PURCHASES: AccountRoom[] = [
   { id: "commandes", title: "Mes commandes", description: "Suivi, factures et achats passés.", href: "/mon-compte/commandes", icon: PiPackageDuotone, tone: "blue", badge: "orders", cta: "Voir mes commandes" },
   { id: "avoirs", title: "Avoirs", description: "Les crédits disponibles sur votre compte.", href: null, icon: PiReceiptDuotone, tone: "green", cta: "" },
-  { id: "reductions", title: "Bons de réduction", description: "Vos codes actifs et avantages client.", href: null, icon: PiTicketDuotone, tone: "red", cta: "" },
-  { id: "alertes", title: "Mes alertes", description: "Disponibilités et baisses de prix des produits suivis.", href: null, icon: PiBellRingingDuotone, tone: "amber", cta: "" },
+  { id: "reductions", title: "Bons de réduction", description: "Vos codes actifs et avantages client.", href: "/mon-compte/reductions", icon: PiTicketDuotone, tone: "red", cta: "Voir mes codes" },
+  { id: "alertes", title: "Mes alertes", description: "Disponibilités et baisses de prix des produits suivis.", href: "/mon-compte/alertes", icon: PiBellRingingDuotone, tone: "amber", cta: "Voir mes alertes" },
 ];
 
 const PROFILE: AccountRoom[] = [

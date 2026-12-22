@@ -38,6 +38,7 @@ import { resolveSpecificPrice } from "@/lib/specific-pricing";
 import { RichTextDisplay } from "@/components/ui/rich-text-display";
 import { ProductCard, type ProductCardProduct } from "@/components/product-card";
 import { SwatchFilter } from "@/components/product-detail/swatch-filter";
+import { FollowButton } from "./follow-button";
 import { QuoteRequest } from "@/components/product-detail/quote-request";
 import { getProductById, getProducts } from "@/lib/api/products";
 import { toast } from "sonner";
@@ -257,7 +258,8 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
       (product.variants as Combinaison[] | undefined) ??
       []) as Combinaison[];
     return list
-      .filter((c) => c && typeof c.id === "string")
+      // A switched-off combination is not on sale: its price and stock must not stand in for the product's.
+      .filter((c) => c && typeof c.id === "string" && c.isActive !== false)
       .map((c) => ({
         ...c,
         options: isOptionArray(c.options) ? c.options : [],
@@ -820,6 +822,8 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
             {!soldOut ? (
               <QuoteRequest productTitle={product.title} sku={displayedSku} image={selectedImageUrl} quantity={effectiveQuantity} disabled={combinationMissing} />
             ) : null}
+
+            <FollowButton key={product.id} productId={product.id} variantId={resolved?.variantId ?? ""} disabled={combinationMissing} />
 
             <ul className="pd-trust">
               <li><Truck className="size-5" aria-hidden="true" /><span><b>Livraison en France et en Europe</b> sous 48 à 72 h</span></li>

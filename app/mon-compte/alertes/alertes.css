@@ -1,0 +1,36 @@
+/* Mes alertes: one row per followed product; news (price drop, restock) wears the red stitches. */
+.al-hero { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px; }
+.al-figures { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.al-figures li { min-width: 130px; border-radius: 18px; background: rgba(255, 255, 255, 0.1); padding: 12px 18px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
+.al-figures strong { display: block; font-size: 1.75rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.al-figures span { font-size: 0.875rem; color: rgba(255, 255, 255, 0.75); }
+
+.al-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.al-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto 44px; align-items: center; gap: 18px; border-radius: 20px; background: #fff; padding: 14px 16px; box-shadow: 0 0 0 1px var(--ac-line); }
+.al-row.is-news { box-shadow: 0 0 0 2px var(--ac-red), 0 22px 38px -30px rgba(11, 31, 77, 0.55); }
+.al-image { display: grid; width: 96px; height: 96px; place-items: center; overflow: hidden; border-radius: 14px; background: #eef2f9; }
+.al-image img { width: 100%; height: 100%; object-fit: contain; }
+.al-info { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 6px; }
+.al-status { border-radius: 999px; padding: 2px 11px; font-size: 0.8125rem; font-weight: 700; background: #e3effc; color: var(--ac-blue); }
+.al-status.is-price_drop { background: #fde6e8; color: #a3121c; }
+.al-status.is-back_in_stock { background: #def3e6; color: #17703a; }
+.al-status.is-out_of_stock { background: #fff1d9; color: #8a4d00; }
+.al-status.is-unavailable { background: #e6ebf3; color: #4a5873; }
+.al-title { margin: 0; font-size: 1.0625rem; font-weight: 700; color: var(--ac-ink); text-decoration: none; overflow-wrap: anywhere; }
+a.al-title:hover { color: var(--ac-blue); text-decoration: underline; text-underline-offset: 3px; }
+.al-date { margin: 0; font-size: 0.875rem; color: var(--ac-muted); }
+.al-price { display: grid; justify-items: end; font-variant-numeric: tabular-nums; }
+.al-price strong { font-size: 1.35rem; }
+.al-price s { font-size: 0.875rem; color: var(--ac-muted); }
+.al-price span { font-size: 0.875rem; font-weight: 700; color: #a3121c; }
+.al-remove { display: grid; width: 44px; height: 44px; cursor: pointer; place-items: center; border: 1px solid var(--ac-line); border-radius: 12px; background: #fff; color: var(--ac-muted); }
+.al-remove:hover { border-color: var(--ac-red); color: var(--ac-red); }
+.al-button { border: 0; cursor: pointer; font-family: inherit; }
+.al-end { height: 56px; }
+
+@media (max-width: 640px) {
+  .al-row { grid-template-columns: 72px minmax(0, 1fr) 44px; gap: 12px; }
+  .al-image { width: 72px; height: 72px; }
+  .al-price { grid-column: 2 / -1; justify-items: start; }
+  .al-remove { grid-column: 3; grid-row: 1; }
+}

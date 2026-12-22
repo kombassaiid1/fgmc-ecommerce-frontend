@@ -161,6 +161,14 @@ a.pd-brand:hover { text-decoration: underline; }
 .pd-now:hover:not(:disabled) { background: var(--pd-ink); color: #fff; }
 .pd-add:disabled, .pd-now:disabled { cursor: not-allowed; opacity: 0.5; }
 
+.pd-follow {
+  display: inline-flex; width: 100%; min-height: 44px; margin-top: 10px; cursor: pointer; align-items: center; justify-content: center; gap: 8px;
+  border: 1px dashed var(--pd-line); border-radius: 12px; background: transparent; color: var(--pd-ink); font-size: 0.9375rem; font-weight: 600;
+}
+.pd-follow:hover:not(:disabled) { border-color: var(--pd-ink); background: var(--pd-mist); }
+.pd-follow[aria-pressed="true"] { border-style: solid; border-color: var(--pd-ink); background: var(--pd-mist); }
+.pd-follow:disabled { cursor: wait; opacity: 0.6; }
+
 /* « Demander un devis » (products sold on order) */
 .pd-quote {
   display: inline-flex; width: 100%; min-height: 52px; margin-top: 10px; cursor: pointer; align-items: center; justify-content: center; gap: 8px;

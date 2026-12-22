@@ -1,10 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import { ApiError } from "@/lib/api/http-client";
 import { quoteCart, type CartQuote, type CartQuoteIssue } from "@/lib/api/orders";
+import { getClientSession, subscribeToClientSession } from "@/lib/client-auth";
 import { useCartStore, type CartItem } from "@/lib/stores/cart-store";
+
+const tokenSnapshot = () => getClientSession()?.token ?? "";
+const serverTokenSnapshot = () => "";
 
 export type CartPricingStatus = "idle" | "loading" | "ready" | "error";
 
@@ -28,6 +32,8 @@ export function useCartPricing() {
   const setCouponCode = useCartStore((state) => state.setCouponCode);
   const [result, setResult] = useState<Result | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // Who is buying changes what a code is worth: signing in or out is a new check.
+  const token = useSyncExternalStore(subscribeToClientSession, tokenSnapshot, serverTokenSnapshot);
 
   // What the server needs to know: product, variant, quantity. A price change must not trigger a new check.
   const lineSignature = useMemo(
@@ -39,7 +45,7 @@ export function useCartPricing() {
     [itemsByKey],
   );
   // The code is part of the question too: a new code is a new check.
-  const signature = lineSignature ? `${lineSignature}#${couponCode}` : "";
+  const signature = lineSignature ? `${lineSignature}#${couponCode}#${token}` : "";
 
   useEffect(() => {
     if (!signature) return;
@@ -58,13 +64,13 @@ export function useCartPricing() {
         applyServerPrices(quote.lines);
         setResult({ signature, status: "ready", quote, error: null, couponError });
       };
-      quoteCart(lines, { signal: controller.signal, ...(couponCode ? { couponCode } : {}) })
+      quoteCart(lines, { signal: controller.signal, token, ...(couponCode ? { couponCode } : {}) })
         .then((quote) => done(quote, null))
         .catch((error: unknown) => {
           if (controller.signal.aborted) return;
           // The server refuses a code it does not accept (400/404/429): the cart is still priced, without it.
           if (couponCode && error instanceof ApiError && [400, 404, 429].includes(error.status)) {
-            quoteCart(lines, { signal: controller.signal })
+            quoteCart(lines, { signal: controller.signal, token })
               .then((quote) => done(quote, error.message))
               .catch(fail);
             return;
@@ -76,7 +82,7 @@ export function useCartPricing() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [signature, lineSignature, couponCode, attempt, applyServerPrices]);
+  }, [signature, lineSignature, couponCode, token, attempt, applyServerPrices]);
 
   const current = result && result.signature === signature ? result : null;
   const status: CartPricingStatus = !signature ? "idle" : (current?.status ?? "loading");
