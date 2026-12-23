@@ -183,7 +183,11 @@ export function SwatchFilter({ categorySlug, currentProductId }: Props) {
                   <p className="sw-card-title">{product.title}</p>
                   <p className="sw-card-meta">
                     <span>Réf : {product.ref ?? "-"}</span>
-                    <span className={cn(out && "is-out")}>{out || isOnOrderStatus(product.stockStatus) ? (stockStatusLabel(product.stockStatus) ?? "Rupture") : stock == null ? "Disponible" : `Stock : ${stock}`}</span>
+                    <span className={out ? "is-out" : "is-in"}>
+                      {out
+                        ? isUnavailableStatus(product.stockStatus) ? stockStatusLabel(product.stockStatus) : "Rupture de stock"
+                        : isOnOrderStatus(product.stockStatus) ? stockStatusLabel(product.stockStatus) : stock == null ? "En stock" : `Quantité en stock : ${stock}`}
+                    </span>
                   </p>
                   <div className="sw-qty" role="group" aria-label={`Quantité ${product.title}`}>
                     <span>Quantité :</span>

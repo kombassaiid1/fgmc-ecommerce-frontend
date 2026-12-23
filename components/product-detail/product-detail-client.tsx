@@ -39,6 +39,7 @@ import { RichTextDisplay } from "@/components/ui/rich-text-display";
 import { ProductCard, type ProductCardProduct } from "@/components/product-card";
 import { SwatchFilter } from "@/components/product-detail/swatch-filter";
 import { FollowButton } from "./follow-button";
+import { FavoriteButton } from "@/components/favorite-button";
 import { QuoteRequest } from "@/components/product-detail/quote-request";
 import { getProductById, getProducts } from "@/lib/api/products";
 import { toast } from "sonner";
@@ -672,6 +673,8 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
                     </span>
                   </>
                 ) : null}
+                {/* After the zoom zone, so that it stays clickable above it. */}
+                <FavoriteButton productId={product.id} productTitle={product.title} className="absolute right-3 top-3 z-10" />
                 {images.length > 1 ? (
                   <>
                     <button type="button" className="pd-arrow is-prev" onClick={() => setSelectedImageIndex((prev) => (prev === 0 ? images.length - 1 : prev - 1))} aria-label="Image précédente">

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Minus, Package, Plus } from "lucide-react";
 import { toast } from "sonner";
 
+import { FavoriteButton } from "@/components/favorite-button";
 import { OptimizedImage } from "@/components/shared/optimized-image";
 import { getImageUrl } from "@/lib/api";
 import { isOnOrderStatus, isUnavailableStatus, stockStatusLabel } from "@/lib/stock-status";
@@ -268,7 +269,7 @@ export function ProductCard({
   return (
     <article
       className={cn(
-        "group w-full overflow-hidden border bg-white transition-colors duration-200 hover:border-[var(--card-hover)] motion-reduce:transition-none",
+        "group relative w-full overflow-hidden border bg-white transition-colors duration-200 hover:border-[var(--card-hover)] motion-reduce:transition-none",
         isList ? "flex flex-row" : "flex h-full flex-col",
       )}
       style={{ borderRadius: cardRadius, borderColor: LINE, color: INK, ["--card-hover" as string]: buttonColor }}>
@@ -309,6 +310,14 @@ export function ProductCard({
           </span>
         ) : null}
       </Link>
+
+      {/* Over the top right corner of the image; outside the link so that a click does not open the product. */}
+      <FavoriteButton
+        productId={product.id}
+        productTitle={product.title}
+        disabled={isEditing}
+        className={cn("absolute top-2", isList ? "left-[4.75rem] sm:left-[7.75rem]" : "right-2")}
+      />
 
       <div className="flex min-w-0 flex-1 flex-col px-3 pb-3 pt-3 sm:px-4 sm:pb-4 sm:pt-4">
         <p className="mb-1 line-clamp-1 min-h-5 text-xs sm:text-sm" style={{ color: MUTED }}>

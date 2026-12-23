@@ -45,6 +45,7 @@
 .sw-card-img { position: relative; aspect-ratio: 1 / 1; width: 100%; }
 .sw-card-title { margin: 8px 0 0; font-size: 0.8125rem; font-weight: 700; text-transform: uppercase; overflow-wrap: anywhere; }
 .sw-card-meta { display: flex; justify-content: space-between; gap: 8px; margin: 6px 0 0; font-size: 0.75rem; font-weight: 600; }
+.sw-card-meta .is-in { color: var(--pd-ok); }
 .sw-card-meta .is-out { color: var(--pd-red-deep); }
 .sw-qty { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 8px; font-size: 0.75rem; font-weight: 600; }
 .sw-qty button { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--pd-ink); background: #fff; border-radius: 2px; cursor: pointer; }
@@ -70,6 +71,6 @@
 @media (min-width: 1024px) { .sw-grid { grid-template-columns: repeat(4, 1fr); } }
 @media (min-width: 1280px) { .sw-grid { grid-template-columns: repeat(6, 1fr); gap: 20px 10px; } }
 /* Narrow cards: details and quantity wrap instead of overflowing. */
-.sw-card-meta { flex-wrap: wrap; }
+.sw-card-meta { flex-direction: column; align-items: center; gap: 4px; }
 .sw-qty { flex-wrap: wrap; }
 .sw-qty input { width: 40px; }

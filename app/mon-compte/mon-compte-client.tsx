@@ -9,6 +9,7 @@ import {
   PiBellRingingDuotone,
   PiBuildingsDuotone,
   PiHeadsetDuotone,
+  PiHeartDuotone,
   PiMapPinAreaDuotone,
   PiPackageDuotone,
   PiReceiptDuotone,
@@ -42,6 +43,7 @@ const PURCHASES: AccountRoom[] = [
   { id: "commandes", title: "Mes commandes", description: "Suivi, factures et achats passés.", href: "/mon-compte/commandes", icon: PiPackageDuotone, tone: "blue", badge: "orders", cta: "Voir mes commandes" },
   { id: "avoirs", title: "Avoirs", description: "Les crédits disponibles sur votre compte.", href: null, icon: PiReceiptDuotone, tone: "green", cta: "" },
   { id: "reductions", title: "Bons de réduction", description: "Vos codes actifs et avantages client.", href: "/mon-compte/reductions", icon: PiTicketDuotone, tone: "red", cta: "Voir mes codes" },
+  { id: "favoris", title: "Mes favoris", description: "Les produits que vous avez mis de côté.", href: "/favoris", icon: PiHeartDuotone, tone: "red", cta: "Voir mes favoris" },
   { id: "alertes", title: "Mes alertes", description: "Disponibilités et baisses de prix des produits suivis.", href: "/mon-compte/alertes", icon: PiBellRingingDuotone, tone: "amber", cta: "Voir mes alertes" },
 ];
 

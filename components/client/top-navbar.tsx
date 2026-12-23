@@ -24,6 +24,7 @@ import {
   PiMagnifyingGlassBold as SearchIcon,
   PiPackageDuotone as Package,
   PiPhoneDuotone as Phone,
+  PiHeartDuotone as Heart,
   PiShoppingCartSimpleDuotone as ShoppingCart,
   PiSignOutDuotone as LogOut,
   PiSpinnerGapBold as Loader2,
@@ -35,6 +36,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useFavorites } from "@/hooks/use-favorites";
 import { getImageUrl } from "@/lib/api";
 import { getPublicHeaderSettings } from "@/lib/api/header";
 import { getCategories, type Category } from "@/lib/api/categories";
@@ -404,6 +406,7 @@ function HeaderActions({
   return (
     <div className="flex shrink-0 items-center gap-3">
       <div className="flex items-center gap-2">
+        <FavoritesActionButton />
         {config.showCart ? <CartActionButton /> : null}
 
         {config.showAccount ? <DesktopClientAuth session={session} /> : null}
@@ -846,6 +849,19 @@ function NavLink({ href, children }: { href: string; children: ReactNode }) {
       )}>
       <span aria-hidden="true" className="hd-patch" />
       <span className="relative">{children}</span>
+    </Link>
+  );
+}
+
+function FavoritesActionButton() {
+  const count = useFavorites().ids.length;
+
+  return (
+    <Link href="/favoris" aria-label={`Mes favoris${count > 0 ? `, ${count} produit${count > 1 ? "s" : ""}` : ""}`} title="Mes favoris" className="relative grid size-11 shrink-0 place-items-center rounded-xl border-2 border-[#153675]/20 text-[#153675] transition-colors hover:border-[#153675]/50 hover:bg-[#153675]/5">
+      <Heart className="size-6" aria-hidden="true" />
+      {count > 0 ? (
+        <span className="absolute -top-2 -right-2 grid min-w-[18px] place-items-center rounded-full bg-[#d3202b] px-1 text-[10px] leading-[18px] font-bold text-white ring-2 ring-white">{count}</span>
+      ) : null}
     </Link>
   );
 }
