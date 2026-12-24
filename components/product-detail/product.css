@@ -102,11 +102,14 @@ a.pd-brand:hover { text-decoration: underline; }
 .pd-rating svg { color: #e59a0b; }
 .pd-rating:hover span { text-decoration: underline; text-underline-offset: 3px; }
 
-/* the short description arrives from the back office with its own headings, colours and sizes: one voice here */
+/* the short description keeps the colours, highlights and bold chosen in the back office; font and size stay the shop's */
 .pd-short { margin-top: 14px; max-width: 60ch; font-size: 0.9375rem; line-height: 1.55; color: var(--pd-muted); }
-.pd-short :where(*) { margin: 0 !important; color: inherit !important; font-family: inherit !important; font-size: inherit !important; font-weight: inherit !important; line-height: inherit !important; background: none !important; text-transform: none; }
-.pd-short :where(h1, h2, h3, h4, p) + :where(h1, h2, h3, h4, p) { margin-top: 4px !important; }
-.pd-short :where(h1, h2, h3, h4):first-child { color: var(--pd-ink) !important; font-weight: 700 !important; }
+.pd-short :where(*) { margin: 0 !important; font-family: inherit !important; font-size: inherit !important; line-height: inherit !important; text-transform: none; }
+.pd-short :where(*:not([style*="color"], font[color])) { color: inherit !important; }
+.pd-short :where(*:not([style*="background"])) { background: none !important; }
+.pd-short :where(h1, h2, h3, h4) + :where(h1, h2, h3, h4, p), .pd-short :where(p) + :where(h1, h2, h3, h4, p) { margin-top: 4px !important; }
+.pd-short :where(h1, h2, h3, h4, strong, b) { font-weight: 700 !important; }
+.pd-short :where(h1, h2, h3, h4):first-child:not([style*="color"]) { color: var(--pd-ink) !important; }
 .pd-short a { text-decoration: none; }
 .pd-short :where(img) { display: block; max-width: 100% !important; height: auto !important; margin-top: 10px !important; }
 
@@ -277,15 +280,19 @@ a.pd-brand:hover { text-decoration: underline; }
 .pd-quiet { margin: 0; font-size: 0.9375rem; color: var(--pd-muted); }
 .pd-row { display: flex; align-items: center; gap: 8px; }
 
-/* the description is written in the back office, often with pasted colours, bold and underlines: keep one voice */
+/* the description is written in the back office, often with pasted colours, bold and underlines: keep one font and size, and the chosen colours and highlights */
 .pd-rich { max-width: 68ch; font-size: 1rem !important; line-height: 1.7 !important; color: #33405e !important; }
-.pd-rich :where(*) { color: inherit !important; font-family: inherit !important; font-size: inherit !important; background: none !important; line-height: inherit !important; }
+.pd-rich :where(*) { font-family: inherit !important; font-size: inherit !important; line-height: inherit !important; }
+.pd-rich :where(*:not([style*="color"], font[color])) { color: inherit !important; }
+.pd-rich :where(*:not([style*="background"])) { background: none !important; }
 .pd-rich :where(p) { margin: 0 0 0.75em !important; }
 /* a paragraph set entirely in bold is body text, not emphasis */
 .pd-rich p > strong:only-child, .pd-rich p > b:only-child, .pd-rich p > span:only-child > strong:only-child { font-weight: 400 !important; }
 /* underlined labels ("Propriétés du produit") read as small headings */
-.pd-rich [style*="underline"], .pd-rich u { text-decoration: none !important; font-weight: 700 !important; color: var(--pd-ink) !important; }
-.pd-rich :where(h1, h2, h3, h4) { margin: 1.4em 0 0.4em !important; font-size: 1.0625rem !important; font-weight: 700 !important; color: var(--pd-ink) !important; }
+.pd-rich [style*="underline"], .pd-rich u { text-decoration: none !important; font-weight: 700 !important; }
+.pd-rich [style*="underline"]:not([style*="color"]), .pd-rich u:not([style*="color"]) { color: var(--pd-ink) !important; }
+.pd-rich :where(h1, h2, h3, h4) { margin: 1.4em 0 0.4em !important; font-size: 1.0625rem !important; font-weight: 700 !important; }
+.pd-rich :where(h1, h2, h3, h4):not([style*="color"]) { color: var(--pd-ink) !important; }
 .pd-rich :where(img) { max-width: min(100%, 420px); height: auto; margin: 12px 0; border-radius: 12px; }
 .pd-rich :where(ul, ol) { padding-left: 1.2em; }
 
