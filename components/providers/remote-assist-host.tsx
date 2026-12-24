@@ -8,6 +8,7 @@ import type { eventWithTime } from "@rrweb/types";
 import { ApiError, apiRequest } from "@/lib/api/http-client";
 import { getClientSession } from "@/lib/client-auth";
 import { applyCommand, createRemoteHover, type AssistCommand, type AssistStatus } from "@/lib/remote-assist";
+import { answerDirect, type DirectLink } from "@/lib/remote-assist-direct";
 
 /** Kept in sessionStorage: it belongs to this tab only, and survives a change of page or a reload. */
 const STORAGE_KEY = "fgmc_remote_assist";
@@ -15,6 +16,8 @@ const ASK_EVERY_MS = 4000;
 /** A tab in the background still says it is there (the admin's "En ligne"), only less often. */
 const ASK_HIDDEN_EVERY_MS = 30_000;
 const SEND_EVERY_MS = 40;
+/** On the direct line there is no request to wait for: about once per picture of the screen. */
+const SEND_DIRECT_EVERY_MS = 16;
 /** With nothing to send, the tab still says it is there. */
 const HEARTBEAT_MS = 3000;
 /** Bodies bigger than this are compressed: a whole page is a couple of megabytes. */
@@ -132,6 +135,12 @@ export function RemoteAssistHost() {
     let lastSent = 0;
     let hover: ReturnType<typeof createRemoteHover> | undefined;
     const queue: eventWithTime[] = [];
+    /** The direct line to the admin's browser, once there is one. Without it everything goes through the server. */
+    let direct: DirectLink | undefined;
+    let announced = false;
+    /** Messages to the admin's browser itself, carried along with the page's events. */
+    const tell = (tag: string, payload: unknown) =>
+      void queue.push({ type: 5, timestamp: Date.now(), data: { tag, payload } } as eventWithTime);
 
     /** The session is over, or this is no longer the customer: stop. */
     const over = (error: unknown) => {
@@ -150,21 +159,68 @@ export function RemoteAssistHost() {
       const { record } = await import("rrweb");
       if (stopped) return;
       hover = createRemoteHover();
+      const connect = async (offer: string) => {
+        direct?.close();
+        const answered = await answerDirect<{ commands: AssistCommand[] }>(offer, {
+          // A complete picture first: what was still on its way through the server no longer matters.
+          onOpen: () => record.takeFullSnapshot(),
+          onMessage: ({ commands }) => {
+            if (!stopped) commands.forEach((command) => perform(command));
+          },
+          // Back through the server, from a complete picture again.
+          onClose: () => {
+            if (!stopped) record.takeFullSnapshot();
+          },
+        });
+        if (stopped) return answered.link.close();
+        direct = answered.link;
+        tell("rtc-answer", { sdp: answered.sdp });
+      };
+
+      const perform = (command: AssistCommand) => {
+        if (command.type === "rtc-offer") {
+          // No direct line on this network or browser: the server keeps carrying the session.
+          void connect(command.sdp).catch(() => {});
+        } else if (command.type === "pointer") {
+          hover?.move(command.x, command.y);
+          if (cursor.current) {
+            cursor.current.style.transform = `translate(${command.x}px, ${command.y}px)`;
+            cursor.current.style.opacity = "1";
+          }
+        } else {
+          try {
+            if (command.type === "click") hover?.move(command.x, command.y);
+            applyCommand(command, (id) => record.mirror.getNode(id));
+          } catch {
+            // one command that cannot be done must not end the help session
+          }
+        }
+      };
+
       stopRecording = record({
-        emit: (event) => void queue.push(event),
+        emit: (event) => {
+          queue.push(event);
+          // Once the first picture is taken: this tab can be offered a direct line (again after a reload).
+          if (event.type === 2 && !announced) {
+            announced = true;
+            tell("rtc-ready", null);
+          }
+        },
         maskInputOptions: { password: true },
         // The admin's browser loads the shop's stylesheets itself (same site): a page is many times lighter to send.
         inlineStylesheet: false,
         slimDOMOptions: "all",
         // Do not wait for every picture of a new page before showing it.
         recordAfter: "DOMContentLoaded",
-        sampling: { mousemove: 40, mousemoveCallback: 80, scroll: 50 },
+        sampling: { mousemove: 30, mousemoveCallback: 40, scroll: 30 },
       });
 
       const send = async () => {
         if (!getClientSession()?.token) return stop(false);
-        if (queue.length || Date.now() - lastSent >= HEARTBEAT_MS) {
-          const events = queue.splice(0);
+        if (direct?.isOpen() && queue.length) direct.send({ events: queue.splice(0) });
+        // The server is still told that this tab is there, and takes the events when there is no direct line.
+        if ((!direct?.isOpen() && queue.length) || Date.now() - lastSent >= HEARTBEAT_MS) {
+          const events = direct?.isOpen() ? [] : queue.splice(0);
           lastSent = Date.now();
           try {
             const answer = await api<{ status: AssistStatus; commands: AssistCommand[] }>(`/${active.id}/events`, { events });
@@ -177,7 +233,7 @@ export function RemoteAssistHost() {
             if (events.length) record.takeFullSnapshot();
           }
         }
-        if (!stopped) timer = setTimeout(send, SEND_EVERY_MS);
+        if (!stopped) timer = setTimeout(send, direct?.isOpen() ? SEND_DIRECT_EVERY_MS : SEND_EVERY_MS);
       };
 
       // The admin's actions arrive on their own line, the moment they are made.
@@ -187,22 +243,7 @@ export function RemoteAssistHost() {
           const answer = await api<{ status: AssistStatus; commands: AssistCommand[] }>(`/${active.id}/inbox`, {});
           if (stopped) return;
           if (answer.status !== "active") return stop(false);
-          for (const command of answer.commands) {
-            if (command.type === "pointer") {
-              hover?.move(command.x, command.y);
-              if (cursor.current) {
-                cursor.current.style.transform = `translate(${command.x}px, ${command.y}px)`;
-                cursor.current.style.opacity = "1";
-              }
-            } else {
-              try {
-                if (command.type === "click") hover?.move(command.x, command.y);
-                applyCommand(command, (id) => record.mirror.getNode(id));
-              } catch {
-                // one command that cannot be done must not end the help session
-              }
-            }
-          }
+          answer.commands.forEach(perform);
         } catch (error) {
           if (over(error)) return;
           wait = 1000;
@@ -230,6 +271,7 @@ export function RemoteAssistHost() {
       clearTimeout(timer);
       clearTimeout(inboxTimer);
       document.removeEventListener("pointerover", ownPointer);
+      direct?.close();
       stopRecording?.();
       hover?.dispose();
       releaseLock?.();

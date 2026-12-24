@@ -7,11 +7,14 @@ import type { Replayer } from "rrweb";
 import "rrweb/dist/style.css";
 
 import type { AssistCommand, AssistStatus } from "@/lib/remote-assist";
+import { offerDirect, type DirectLink } from "@/lib/remote-assist-direct";
 
 /** The server holds each request until there is news, so this is only a breath between two of them. */
 const POLL_MS = 30;
 /** Kept behind the customer by this much, to replay movements at their real pace. */
 const BUFFER_MS = 50;
+/** The direct line delivers steadily: hardly anything to smooth out. */
+const BUFFER_DIRECT_MS = 8;
 const KEYS = ["Backspace", "Delete", "Enter", "Escape", "Tab", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
 
 type Status = AssistStatus | "starting" | "error";
@@ -58,6 +61,7 @@ export function RemoteAssistViewer({ clientId, onClose }: { clientId: string; on
   const [status, setStatus] = useState<Status>("starting");
   const [error, setError] = useState<string | null>(null);
   const [online, setOnline] = useState(true);
+  const [isDirect, setIsDirect] = useState(false);
   const [page, setPage] = useState({ width: 0, height: 0 });
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
   const [choice, setChoice] = useState<Choice | null>(null);
@@ -68,6 +72,7 @@ export function RemoteAssistViewer({ clientId, onClose }: { clientId: string; on
   const keyboard = useRef<HTMLTextAreaElement>(null);
   const replayer = useRef<Replayer | null>(null);
   const sessionId = useRef<string | null>(null);
+  const direct = useRef<DirectLink | null>(null);
   const outbox = useRef<AssistCommand[]>([]);
   const sending = useRef(false);
   const lastPointer = useRef(0);
@@ -80,6 +85,8 @@ export function RemoteAssistViewer({ clientId, onClose }: { clientId: string; on
    */
   const send = useCallback((command: AssistCommand) => {
     if (!sessionId.current) return;
+    // Straight to the customer's tab: no request to wait for, so nothing to group.
+    if (direct.current?.isOpen()) return direct.current.send({ commands: [command] });
     const queue = outbox.current;
     const last = queue[queue.length - 1];
     if (command.type === "pointer" && last?.type === "pointer") queue[queue.length - 1] = command;
@@ -112,7 +119,7 @@ export function RemoteAssistViewer({ clientId, onClose }: { clientId: string; on
     const play = () => {
       const current = replayer.current;
       let played = false;
-      while (current && queue.length && queue[0].timestamp + offset + BUFFER_MS <= Date.now()) {
+      while (current && queue.length && queue[0].timestamp + offset + (direct.current?.isOpen() ? BUFFER_DIRECT_MS : BUFFER_MS) <= Date.now()) {
         const event = queue.shift()!;
         // 4 is the page's size, sent with every new page.
         if (event.type === 4) setPage({ width: event.data.width, height: event.data.height });
@@ -126,8 +133,44 @@ export function RemoteAssistViewer({ clientId, onClose }: { clientId: string; on
       frame = requestAnimationFrame(play);
     };
 
+    /** Given the customer's reply to the last proposal of a direct line. */
+    let accept: ((sdp: string) => void) | undefined;
+    let proposal = 0;
+    /** When the direct line started to carry the page: anything older from the server is out of date. */
+    let directSince = 0;
+
+    const connect = async () => {
+      const mine = ++proposal;
+      direct.current?.close();
+      const offered = await offerDirect<{ events: eventWithTime[] }>({
+        onOpen: () => {
+          if (mine === proposal) setIsDirect(true);
+        },
+        onMessage: ({ events }) => {
+          if (stopped || mine !== proposal) return;
+          directSince ||= events[0]?.timestamp ?? 0;
+          receive(events);
+        },
+        onClose: () => {
+          if (mine !== proposal) return;
+          directSince = 0;
+          setIsDirect(false);
+        },
+      });
+      if (stopped || mine !== proposal) return offered.link.close();
+      direct.current = offered.link;
+      accept = offered.accept;
+      send({ type: "rtc-offer", sdp: offered.sdp });
+    };
+
     const receive = (events: eventWithTime[]) => {
       for (const event of events) {
+        // Messages between the two browsers, not part of the page.
+        if (event.type === 5) {
+          if (event.data.tag === "rtc-ready") void connect().catch(() => {});
+          else if (event.data.tag === "rtc-answer") accept?.((event.data.payload as { sdp: string }).sdp);
+          continue;
+        }
         offset = Math.min(offset, Date.now() - event.timestamp);
         // Pointer positions travel in groups (1: mouse, 6: finger): play each at its own moment.
         if (event.type === 3 && (event.data.source === 1 || event.data.source === 6)) {
@@ -177,7 +220,7 @@ export function RemoteAssistViewer({ clientId, onClose }: { clientId: string; on
             replayer.current.startLive(liveSince);
             frame = requestAnimationFrame(play);
           }
-          receive(answer.events);
+          receive(answer.events.filter((event) => event.timestamp >= directSince));
         } catch (pollError) {
           if (stopped) return;
           setError(pollError instanceof Error ? pollError.message : "Connexion perdue.");
@@ -210,10 +253,13 @@ export function RemoteAssistViewer({ clientId, onClose }: { clientId: string; on
       cancelAnimationFrame(frame);
       window.removeEventListener("pagehide", leave);
       leave();
+      proposal++;
+      direct.current?.close();
+      direct.current = null;
       replayer.current?.destroy();
       replayer.current = null;
     };
-  }, [clientId]);
+  }, [clientId, send]);
 
   useEffect(() => {
     const element = stage.current;
@@ -272,6 +318,7 @@ export function RemoteAssistViewer({ clientId, onClose }: { clientId: string; on
           <InlineStack gap="300" blockAlign="center">
             <Text as="h2" variant="headingMd">{clientName}</Text>
             <span role="status"><Text as="span" tone="subdued">{MESSAGES[status]}</Text></span>
+            {active ? <Text as="span" tone={isDirect ? "success" : "subdued"}>{isDirect ? "Liaison directe" : "Via le serveur"}</Text> : null}
             {active && page.width ? (
               <Text as="span" tone="subdued">{`Fenêtre du client : ${page.width} × ${page.height}`}</Text>
             ) : null}
@@ -315,7 +362,7 @@ export function RemoteAssistViewer({ clientId, onClose }: { clientId: string; on
             style={{ position: "absolute", inset: 0, cursor: "default", outline: "1px solid var(--p-color-border)" }}
             onClick={handleClick}
             onPointerMove={(event) => {
-              if (Date.now() - lastPointer.current < 40) return;
+              if (Date.now() - lastPointer.current < (isDirect ? 16 : 40)) return;
               lastPointer.current = Date.now();
               send({ type: "pointer", ...pointAt(event) });
             }}

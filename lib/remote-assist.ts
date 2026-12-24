@@ -1,6 +1,7 @@
 /** What the admin can ask the customer's tab to do, and how the tab does it. Everything stays inside the page. */
 
 export type AssistCommand =
+  | { type: "rtc-offer"; sdp: string }
   | { type: "pointer"; x: number; y: number }
   | { type: "click"; id: number; x: number; y: number }
   | { type: "text"; text: string }
