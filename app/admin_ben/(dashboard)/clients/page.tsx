@@ -28,6 +28,7 @@ import {
   CartIcon,
   CheckIcon,
   DeleteIcon,
+  DesktopIcon,
   EditIcon,
   ExternalIcon,
   EmailIcon,
@@ -295,6 +296,10 @@ export default function AdminClientsPage() {
         <Tooltip content="Se connecter en tant que ce client">
           <Button icon={ExternalIcon} accessibilityLabel="Se connecter en tant que ce client"
             disabled={!client.isActive} onClick={() => void loginAsClient(client)} />
+        </Tooltip>
+        <Tooltip content="Demander à voir et contrôler son onglet">
+          <Button icon={DesktopIcon} accessibilityLabel="Assistance à distance"
+            disabled={!client.isActive} onClick={() => window.open(`/admin_ben/remote/${client.id}`, `assist-${client.id}`)} />
         </Tooltip>
         <Button icon={EditIcon} accessibilityLabel="Modifier" onClick={() => setEditing(client)} />
         <Button icon={DeleteIcon} tone="critical" accessibilityLabel="Supprimer" onClick={() => setToDelete([client])} />

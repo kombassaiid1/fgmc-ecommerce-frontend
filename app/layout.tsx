@@ -14,6 +14,7 @@ import { ReactQueryProvider } from "@/components/providers/react-query-provider"
 import { ClientVisitTracker } from "@/components/providers/client-visit-tracker";
 import { RecoTracker } from "@/components/providers/reco-tracker";
 import { CartTracker } from "@/components/providers/cart-tracker";
+import { RemoteAssistHost } from "@/components/providers/remote-assist-host";
 import { SiteFooter } from "@/components/footer/site-footer";
 import { SplashScreen } from "@/components/splash/splash-screen";
 import { SnowEffect } from "@/components/snow/snow-effect";
@@ -118,6 +119,7 @@ export default async function RootLayout({
             <RecoTracker />
             <CartTracker />
             <ClientVisitTracker />
+            <RemoteAssistHost />
           </AgentThemeProvider>
         </ReactQueryProvider>
       </body>
