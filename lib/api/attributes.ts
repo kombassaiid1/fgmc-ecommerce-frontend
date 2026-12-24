@@ -18,6 +18,8 @@ export type Attribute = {
   name: string;
   slug: string;
   description: string;
+  /** Display order chosen in the admin; null when never ordered. */
+  position?: number | null;
   terms?: AttributeTerm[];
   _count?: {
     terms?: number;
@@ -109,6 +111,15 @@ export async function updateAttribute(
     path: `/attributes/${id}`,
     method: "PATCH",
     body: JSON.stringify(payload),
+  });
+}
+
+/** Saves the display order: `ids` lists every attribute, first one first. */
+export async function reorderAttributes(ids: string[]): Promise<void> {
+  await apiRequest<void>({
+    path: "/attributes/reorder",
+    method: "PATCH",
+    body: JSON.stringify({ ids }),
   });
 }
 

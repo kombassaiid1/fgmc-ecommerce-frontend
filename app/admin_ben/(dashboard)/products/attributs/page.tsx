@@ -1,30 +1,29 @@
-﻿"use client";
+"use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import {
-  Badge,
   Banner,
   BlockStack,
-  Box,
   Button,
   Card,
-  Autocomplete,
-  Divider,
   Icon,
-  IndexTable,
-  InlineGrid,
   InlineStack,
   Modal,
   Select,
+  SkeletonBodyText,
   Text,
   TextField,
-  useIndexResourceState,
 } from "@shopify/polaris";
 import {
+  ArrowUpIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
   DeleteIcon,
+  DragHandleIcon,
   EditIcon,
-  PlusCircleIcon,
+  PlusIcon,
   SearchIcon,
+  SortAscendingIcon,
 } from "@shopify/polaris-icons";
 
 import {
@@ -34,12 +33,14 @@ import {
   deleteTerm,
   getAttributes,
   getTerms,
+  reorderAttributes,
   updateAttribute,
   updateTerm,
   type Attribute,
   type AttributeTerm,
 } from "@/lib/api/attributes";
 import { MediaPickerDialog } from "@/components/admin/media-picker-dialog";
+import styles from "./attributs.module.css";
 
 type AttributeFormState = {
   id?: string;
@@ -84,12 +85,16 @@ function normalizeColorCode(value: string): string | null {
 
 function slugify(value: string) {
   return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9\s-]/g, "")
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-");
 }
+
+const messageOf = (error: unknown, fallback: string) => (error instanceof Error && error.message ? error.message : fallback);
 
 export default function AdminProductAttributesPage() {
   const [attributes, setAttributes] = useState<Attribute[]>([]);
@@ -102,15 +107,20 @@ export default function AdminProductAttributesPage() {
 
   const [search, setSearch] = useState("");
   const [selectedAttributeId, setSelectedAttributeId] = useState<string>("");
-  const [activeAttributeSearch, setActiveAttributeSearch] = useState("");
+  const [orderStatus, setOrderStatus] = useState<"idle" | "saving" | "saved">("idle");
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [newTermName, setNewTermName] = useState("");
+  const [addingTerm, setAddingTerm] = useState(false);
+  /** Order saves run one after the other, so the last move always wins. */
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const latestSave = useRef(0);
 
   const [isAttributeModalOpen, setIsAttributeModalOpen] = useState(false);
   const [isTermModalOpen, setIsTermModalOpen] = useState(false);
   const [attributeModalTitle, setAttributeModalTitle] = useState("Nouvel attribut");
-  const [termModalTitle, setTermModalTitle] = useState("Nouveau terme");
+  const [termModalTitle, setTermModalTitle] = useState("Nouvelle valeur");
 
-  const [attributeFormState, setAttributeFormState] =
-    useState<AttributeFormState>(EMPTY_ATTRIBUTE_FORM);
+  const [attributeFormState, setAttributeFormState] = useState<AttributeFormState>(EMPTY_ATTRIBUTE_FORM);
   const [attributeSlugWasEdited, setAttributeSlugWasEdited] = useState(false);
 
   const [termFormState, setTermFormState] = useState<TermFormState>(EMPTY_TERM_FORM);
@@ -118,30 +128,15 @@ export default function AdminProductAttributesPage() {
   const [termSlugWasEdited, setTermSlugWasEdited] = useState(false);
 
   const loadData = async () => {
-    setLoading(true);
-    setError(null);
     try {
       const [attributesResponse, termsData] = await Promise.all([
-        getAttributes({ includeTerms: false, limit: 200 }),
+        getAttributes({ includeTerms: false, limit: 500 }),
         getTerms(),
       ]);
-
       setAttributes(attributesResponse.data);
       setTerms(termsData);
-
-      const nextSelectedAttribute =
-        attributesResponse.data.find((item) => item.id === selectedAttributeId) ??
-        attributesResponse.data[0] ??
-        null;
-
-      setSelectedAttributeId(nextSelectedAttribute?.id ?? "");
-      setActiveAttributeSearch(nextSelectedAttribute?.name ?? "");
     } catch (loadError) {
-      setError(
-        loadError instanceof Error
-          ? loadError.message
-          : "Impossible de charger les attributs et termes."
-      );
+      setError(messageOf(loadError, "Impossible de charger les attributs et leurs valeurs."));
     } finally {
       setLoading(false);
     }
@@ -151,102 +146,92 @@ export default function AdminProductAttributesPage() {
     void loadData();
   }, []);
 
-  const attributesSorted = useMemo(
-    () => [...attributes].sort((a, b) => a.name.localeCompare(b.name)),
-    [attributes]
-  );
+  const selectedAttribute = attributes.find((item) => item.id === selectedAttributeId) ?? attributes[0] ?? null;
 
-  const filteredAttributes = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    if (!query) {
-      return attributesSorted;
+  const termsByAttribute = useMemo(() => {
+    const map = new Map<string, AttributeTerm[]>();
+    for (const term of [...terms].sort((a, b) => a.name.localeCompare(b.name, "fr", { numeric: true }))) {
+      map.set(term.attributeId, [...(map.get(term.attributeId) ?? []), term]);
     }
-    return attributesSorted.filter(
-      (item) =>
-        item.name.toLowerCase().includes(query) ||
-        item.slug.toLowerCase().includes(query) ||
-        item.description.toLowerCase().includes(query)
-    );
-  }, [attributesSorted, search]);
+    return map;
+  }, [terms]);
+  const selectedTerms = selectedAttribute ? (termsByAttribute.get(selectedAttribute.id) ?? []) : [];
 
-  const selectedAttribute = useMemo(
-    () => attributes.find((item) => item.id === selectedAttributeId) ?? null,
-    [attributes, selectedAttributeId]
-  );
+  const query = search.trim().toLowerCase();
+  const listed = query
+    ? attributes.filter((item) => item.name.toLowerCase().includes(query) || item.slug.toLowerCase().includes(query))
+    : attributes;
+  // Moving rows of a filtered list would be ambiguous.
+  const canMove = !query;
 
-  const termsForSelectedAttribute = useMemo(() => {
-    if (!selectedAttributeId) {
-      return [];
-    }
-    return terms
-      .filter((term) => term.attributeId === selectedAttributeId)
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [selectedAttributeId, terms]);
+  const attributeOptions = attributes.map((item) => ({ label: item.name, value: item.id }));
 
-  const attributeOptions = useMemo(
-    () => attributesSorted.map((item) => ({ label: item.name, value: item.id })),
-    [attributesSorted]
-  );
-
-  const activeAttributeOptions = useMemo(() => {
-    const query = activeAttributeSearch.trim().toLowerCase();
-    const selectedName = selectedAttribute?.name.toLowerCase() ?? "";
-    const shouldShowAll = !query || query === selectedName;
-
-    const visibleAttributes = shouldShowAll
-      ? attributesSorted
-      : attributesSorted.filter(
-          (item) =>
-            item.name.toLowerCase().includes(query) ||
-            item.slug.toLowerCase().includes(query)
-        );
-
-    return visibleAttributes.map((item) => ({
-      label: item.name,
-      value: item.id,
-    }));
-  }, [activeAttributeSearch, attributesSorted, selectedAttribute]);
-
-  const selectActiveAttributeById = (nextAttributeId: string) => {
-    const nextAttribute = attributes.find((item) => item.id === nextAttributeId);
-
-    setSelectedAttributeId(nextAttributeId);
-    setActiveAttributeSearch(nextAttribute?.name ?? "");
+  const saveOrder = (next: Attribute[]) => {
+    setAttributes(next);
+    setOrderStatus("saving");
+    setError(null);
+    const save = ++latestSave.current;
+    saveQueue.current = saveQueue.current.then(async () => {
+      try {
+        await reorderAttributes(next.map((item) => item.id));
+        if (save === latestSave.current) setOrderStatus("saved");
+      } catch (saveError) {
+        setOrderStatus("idle");
+        setError(messageOf(saveError, "L'ordre n'a pas pu être enregistré."));
+        await loadData();
+      }
+    });
   };
 
-  const onActiveAttributeSelect = (selected: string[]) => {
-    selectActiveAttributeById(selected[0] ?? "");
+  const moveAttribute = (id: string, to: number) => {
+    const from = attributes.findIndex((item) => item.id === id);
+    if (from < 0 || to < 0 || to >= attributes.length || from === to) return;
+    const next = [...attributes];
+    next.splice(to, 0, ...next.splice(from, 1));
+    saveOrder(next);
   };
 
-  const activeAttributeTextField = (
-    <Autocomplete.TextField
-      label="Attribut actif"
-      prefix={<Icon source={SearchIcon} tone="subdued" />}
-      value={activeAttributeSearch}
-      onChange={setActiveAttributeSearch}
-      placeholder="Rechercher un attribut"
-      autoComplete="off"
-      clearButton
-      onClearButtonClick={() => setActiveAttributeSearch("")}
-      disabled={attributeOptions.length === 0}
-    />
-  );
+  const sortAlphabetically = () => {
+    if (!window.confirm("Trier tous les attributs de A à Z ? L'ordre actuel sera remplacé.")) return;
+    saveOrder([...attributes].sort((a, b) => a.name.localeCompare(b.name, "fr", { numeric: true })));
+  };
 
-  const {
-    selectedResources: selectedAttributeResources,
-    allResourcesSelected: allAttributesSelected,
-    handleSelectionChange: handleAttributeSelection,
-  } = useIndexResourceState(filteredAttributes, {
-    resourceIDResolver: (item) => item.id,
-  });
+  const onDrop = (event: DragEvent, targetId: string) => {
+    event.preventDefault();
+    if (draggedId) moveAttribute(draggedId, attributes.findIndex((item) => item.id === targetId));
+    setDraggedId(null);
+  };
 
-  const {
-    selectedResources: selectedTermResources,
-    allResourcesSelected: allTermsSelected,
-    handleSelectionChange: handleTermSelection,
-  } = useIndexResourceState(termsForSelectedAttribute, {
-    resourceIDResolver: (item) => item.id,
-  });
+  const addTerm = async () => {
+    const name = newTermName.trim().replace(/\s+/g, " ");
+    if (!name || !selectedAttribute || addingTerm) return;
+    if (selectedTerms.some((term) => term.name.toLowerCase() === name.toLowerCase())) {
+      setError(`La valeur « ${name} » existe déjà dans ${selectedAttribute.name}.`);
+      return;
+    }
+    setAddingTerm(true);
+    setError(null);
+    try {
+      await createTerm({
+        name,
+        slug: slugify(name) || `valeur-${Date.now()}`,
+        description: "-",
+        attributeId: selectedAttribute.id,
+      });
+      setNewTermName("");
+      await loadData();
+    } catch (saveError) {
+      setError(messageOf(saveError, "La valeur n'a pas pu être créée."));
+    } finally {
+      setAddingTerm(false);
+    }
+  };
+
+  const onNewTermKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Enter" || event.target instanceof HTMLButtonElement) return;
+    event.preventDefault();
+    void addTerm();
+  };
 
   const resetAttributeForm = () => {
     setAttributeFormState(EMPTY_ATTRIBUTE_FORM);
@@ -276,16 +261,6 @@ export default function AdminProductAttributesPage() {
     setIsAttributeModalOpen(true);
   };
 
-  const openCreateTermModal = () => {
-    resetTermForm();
-    setTermFormState((prev) => ({
-      ...prev,
-      attributeId: selectedAttributeId || attributesSorted[0]?.id || "",
-    }));
-    setTermModalTitle("Nouveau terme");
-    setIsTermModalOpen(true);
-  };
-
   const openEditTermModal = (item: AttributeTerm) => {
     setTermFormState({
       id: item.id,
@@ -297,7 +272,7 @@ export default function AdminProductAttributesPage() {
       swatchImage: item.swatchImage ?? "",
     });
     setTermSlugWasEdited(true);
-    setTermModalTitle("Modifier le terme");
+    setTermModalTitle("Modifier la valeur");
     setIsTermModalOpen(true);
   };
 
@@ -333,7 +308,7 @@ export default function AdminProductAttributesPage() {
 
   const onSaveAttribute = async () => {
     if (!attributeFormState.name.trim() || !attributeFormState.slug.trim()) {
-      setError("Le nom et le slug de l'attribut sont obligatoires.");
+      setError("Le nom et l'identifiant de l'attribut sont obligatoires.");
       return;
     }
 
@@ -350,7 +325,9 @@ export default function AdminProductAttributesPage() {
       if (attributeFormState.id) {
         await updateAttribute(attributeFormState.id, payload);
       } else {
-        await createAttribute(payload);
+        const created = await createAttribute(payload);
+        setSelectedAttributeId(created.id);
+        setSearch("");
       }
       closeAttributeModal();
       await loadData();
@@ -367,12 +344,12 @@ export default function AdminProductAttributesPage() {
 
   const onSaveTerm = async () => {
     if (!termFormState.attributeId) {
-      setError("Veuillez choisir un attribut pour ce terme.");
+      setError("Choisissez un attribut pour cette valeur.");
       return;
     }
 
     if (!termFormState.name.trim() || !termFormState.slug.trim()) {
-      setError("Le nom et le slug du terme sont obligatoires.");
+      setError("Le nom et l'identifiant de la valeur sont obligatoires.");
       return;
     }
 
@@ -400,7 +377,7 @@ export default function AdminProductAttributesPage() {
       setError(
         saveError instanceof Error
           ? saveError.message
-          : "Impossible d'enregistrer le terme."
+          : "Impossible d'enregistrer la valeur."
       );
     } finally {
       setSavingTerm(false);
@@ -409,7 +386,7 @@ export default function AdminProductAttributesPage() {
 
   const onDeleteAttribute = async (item: Attribute) => {
     const confirmed = window.confirm(
-      `Supprimer l'attribut "${item.name}" ? Les termes associes seront aussi supprimes.`
+      `Supprimer l'attribut "${item.name}" ? Ses valeurs seront aussi supprimées.`
     );
     if (!confirmed) {
       return;
@@ -430,7 +407,7 @@ export default function AdminProductAttributesPage() {
 
   const onDeleteTerm = async (item: AttributeTerm) => {
     const confirmed = window.confirm(
-      `Supprimer le terme "${item.name}" ? Cette action est irreversible.`
+      `Supprimer la valeur "${item.name}" ? Cette action est irréversible.`
     );
     if (!confirmed) {
       return;
@@ -444,212 +421,234 @@ export default function AdminProductAttributesPage() {
       setError(
         deleteError instanceof Error
           ? deleteError.message
-          : "Impossible de supprimer le terme."
+          : "Impossible de supprimer la valeur."
       );
     }
   };
 
   return (
-    <BlockStack gap="500">
-      <Card>
-        <BlockStack gap="300">
-          <InlineStack align="space-between" blockAlign="start" gap="300">
-            <BlockStack gap="100">
-              <Text as="h2" variant="headingLg">
-                Gestion des attributs et termes
+    <BlockStack gap="400">
+      <InlineStack align="space-between" blockAlign="start" gap="300">
+        <BlockStack gap="100">
+          <Text as="h2" variant="headingLg">
+            Attributs
+          </Text>
+          <Text as="p" tone="subdued">
+            Glissez les attributs pour choisir leur ordre : il est repris sur la fiche produit, les filtres et le
+            formulaire produit.
+          </Text>
+        </BlockStack>
+        <Button variant="primary" icon={PlusIcon} onClick={openCreateAttributeModal}>
+          Nouvel attribut
+        </Button>
+      </InlineStack>
+
+      {error ? <Banner tone="critical" title={error} onDismiss={() => setError(null)} /> : null}
+
+      <Card padding="0">
+        {loading ? (
+          <div className={styles.padded}>
+            <SkeletonBodyText lines={8} />
+          </div>
+        ) : !selectedAttribute ? (
+          <div className={styles.empty}>
+            <BlockStack gap="200" inlineAlign="center">
+              <Text as="p" fontWeight="semibold">
+                Aucun attribut pour l&apos;instant
               </Text>
               <Text as="p" tone="subdued">
-                Créez vos attributs produit puis gérez leurs termes de variation.
+                Un attribut regroupe des valeurs, par exemple Couleur : Rouge, Noir.
               </Text>
+              <Button onClick={openCreateAttributeModal}>Créer le premier attribut</Button>
             </BlockStack>
-            <InlineStack gap="200">
-              <Button variant="primary" onClick={openCreateAttributeModal}>
-                Ajouter attribut
-              </Button>
-              <Button onClick={openCreateTermModal} disabled={!attributes.length}>
-                Ajouter terme
-              </Button>
-            </InlineStack>
-          </InlineStack>
-
-          <InlineStack gap="200">
-            <Badge tone="info">{`Attributs: ${String(attributes.length)}`}</Badge>
-            <Badge tone="success">{`Termes: ${String(terms.length)}`}</Badge>
-            {selectedAttribute ? (
-              <Badge tone="attention">{`Selection: ${selectedAttribute.name}`}</Badge>
-            ) : null}
-          </InlineStack>
-        </BlockStack>
-      </Card>
-
-      {error ? <Banner tone="critical" title={error} /> : null}
-
-      <InlineGrid columns={{ xs: 1, md: 2 }} gap="400">
-        <Card>
-          <BlockStack gap="300">
-            <Text as="h3" variant="headingMd">
-              Attributs
-            </Text>
-            <TextField
-              label="Recherche"
-              placeholder="Nom, slug, description..."
-              value={search}
-              onChange={setSearch}
-              autoComplete="off"
-            />
-
-            <Divider />
-
-            <IndexTable
-              selectable
-              loading={loading}
-              resourceName={{ singular: "attribut", plural: "attributs" }}
-              itemCount={filteredAttributes.length}
-              selectedItemsCount={
-                allAttributesSelected ? "All" : selectedAttributeResources.length
-              }
-              onSelectionChange={handleAttributeSelection}
-              headings={[
-                { title: "Nom" },
-                { title: "Slug" },
-                { title: "Termes" },
-                { title: "Actions", alignment: "end" },
-              ]}
-            >
-              {filteredAttributes.map((item, index) => (
-                <IndexTable.Row
-                  id={item.id}
-                  key={item.id}
-                  position={index}
-                  selected={selectedAttributeResources.includes(item.id)}
-                  onClick={() => selectActiveAttributeById(item.id)}
-                >
-                  <IndexTable.Cell>
-                    <Text as="span" fontWeight={selectedAttributeId === item.id ? "semibold" : "regular"}>
-                      {item.name}
+          </div>
+        ) : (
+          <div className={styles.layout}>
+            <div className={styles.column}>
+              <div className={styles.tools}>
+                <TextField
+                  label="Rechercher un attribut"
+                  labelHidden
+                  prefix={<Icon source={SearchIcon} />}
+                  placeholder={`Rechercher parmi ${attributes.length} attributs`}
+                  autoComplete="off"
+                  value={search}
+                  onChange={setSearch}
+                  clearButton
+                  onClearButtonClick={() => setSearch("")}
+                />
+                <InlineStack align="space-between" blockAlign="center" gap="200">
+                  <span role="status">
+                    <Text as="span" variant="bodySm" tone="subdued">
+                      {!canMove
+                        ? "Effacez la recherche pour changer l'ordre."
+                        : orderStatus === "saving"
+                          ? "Enregistrement de l'ordre…"
+                          : orderStatus === "saved"
+                            ? "Ordre enregistré"
+                            : "L'ordre s'enregistre tout seul."}
                     </Text>
-                  </IndexTable.Cell>
-                  <IndexTable.Cell>{item.slug}</IndexTable.Cell>
-                  <IndexTable.Cell>{item._count?.terms ?? terms.filter((t) => t.attributeId === item.id).length}</IndexTable.Cell>
-                  <IndexTable.Cell>
-                    <InlineStack align="end" gap="100">
-                      <Button
-                        icon={PlusCircleIcon}
-                        accessibilityLabel="Ajouter terme"
-                        onClick={() => {
-                          selectActiveAttributeById(item.id);
-                          openCreateTermModal();
-                        }}
-                      />
-                      <Button
-                        icon={EditIcon}
-                        accessibilityLabel="Modifier attribut"
-                        onClick={() => openEditAttributeModal(item)}
-                      />
-                      <Button
-                        icon={DeleteIcon}
-                        tone="critical"
-                        accessibilityLabel="Supprimer attribut"
-                        onClick={() => onDeleteAttribute(item)}
-                      />
-                    </InlineStack>
-                  </IndexTable.Cell>
-                </IndexTable.Row>
-              ))}
-            </IndexTable>
-          </BlockStack>
-        </Card>
+                  </span>
+                  <Button variant="tertiary" icon={SortAscendingIcon} onClick={sortAlphabetically} disabled={!canMove}>
+                    Trier A → Z
+                  </Button>
+                </InlineStack>
+              </div>
 
-        <Card>
-          <BlockStack gap="300">
-            <InlineStack align="space-between">
-              <Text as="h3" variant="headingMd">
-                Termes
-              </Text>
-              <Box minWidth="220px">
-                <Autocomplete
-                  options={activeAttributeOptions}
-                  selected={selectedAttributeId ? [selectedAttributeId] : []}
-                  textField={activeAttributeTextField}
-                  onSelect={onActiveAttributeSelect}
-                  preferredPosition="below"
-                  emptyState={
-                    <Box padding="300">
-                      <Text as="span" tone="subdued">
-                        Aucun attribut trouve
-                      </Text>
-                    </Box>
+              <ol className={styles.list}>
+                {listed.map((item) => {
+                  const index = attributes.indexOf(item);
+                  const count = termsByAttribute.get(item.id)?.length ?? 0;
+                  return (
+                    <li
+                      key={item.id}
+                      className={`${styles.row} ${item.id === selectedAttribute.id ? styles.selected : ""} ${
+                        item.id === draggedId ? styles.dragged : ""
+                      }`}
+                      draggable={canMove}
+                      onDragStart={(event) => {
+                        event.dataTransfer.effectAllowed = "move";
+                        event.dataTransfer.setData("text/plain", item.id); // Firefox needs data to start a drag.
+                        setDraggedId(item.id);
+                      }}
+                      onDragOver={(event) => {
+                        if (draggedId) event.preventDefault();
+                      }}
+                      onDrop={(event) => onDrop(event, item.id)}
+                      onDragEnd={() => setDraggedId(null)}
+                    >
+                      {canMove ? (
+                        <span className={styles.handle} aria-hidden="true">
+                          <Icon source={DragHandleIcon} />
+                        </span>
+                      ) : null}
+                      <span className={styles.rank}>{index + 1}</span>
+                      <button
+                        type="button"
+                        className={styles.name}
+                        aria-current={item.id === selectedAttribute.id}
+                        onClick={() => {
+                          setSelectedAttributeId(item.id);
+                          setNewTermName("");
+                        }}
+                      >
+                        <span className={styles.nameText}>{item.name}</span>
+                        <span className={styles.count}>{`${count} valeur${count > 1 ? "s" : ""}`}</span>
+                      </button>
+                      {canMove ? (
+                        <span className={styles.moves}>
+                          <Button
+                            variant="tertiary"
+                            icon={ArrowUpIcon}
+                            accessibilityLabel={`Placer ${item.name} en premier`}
+                            disabled={index === 0}
+                            onClick={() => moveAttribute(item.id, 0)}
+                          />
+                          <Button
+                            variant="tertiary"
+                            icon={ChevronUpIcon}
+                            accessibilityLabel={`Monter ${item.name}`}
+                            disabled={index === 0}
+                            onClick={() => moveAttribute(item.id, index - 1)}
+                          />
+                          <Button
+                            variant="tertiary"
+                            icon={ChevronDownIcon}
+                            accessibilityLabel={`Descendre ${item.name}`}
+                            disabled={index === attributes.length - 1}
+                            onClick={() => moveAttribute(item.id, index + 1)}
+                          />
+                        </span>
+                      ) : null}
+                    </li>
+                  );
+                })}
+                {listed.length === 0 ? (
+                  <li className={styles.padded}>
+                    <Text as="p" tone="subdued">{`Aucun attribut ne correspond à « ${search.trim()} ».`}</Text>
+                  </li>
+                ) : null}
+              </ol>
+            </div>
+
+            <section className={styles.column} aria-label={`Valeurs de ${selectedAttribute.name}`}>
+              <header className={styles.header}>
+                <BlockStack gap="050">
+                  <Text as="h3" variant="headingMd">
+                    {selectedAttribute.name}
+                  </Text>
+                  <Text as="span" variant="bodySm" tone="subdued">
+                    {`${selectedTerms.length} valeur${selectedTerms.length > 1 ? "s" : ""}`}
+                  </Text>
+                </BlockStack>
+                <InlineStack gap="200">
+                  <Button icon={EditIcon} onClick={() => openEditAttributeModal(selectedAttribute)}>
+                    Modifier
+                  </Button>
+                  <Button icon={DeleteIcon} tone="critical" onClick={() => onDeleteAttribute(selectedAttribute)}>
+                    Supprimer
+                  </Button>
+                </InlineStack>
+              </header>
+
+              <div className={styles.addTerm} onKeyDown={onNewTermKeyDown}>
+                <TextField
+                  label={`Ajouter une valeur à ${selectedAttribute.name}`}
+                  labelHidden
+                  placeholder="Nouvelle valeur, puis Entrée"
+                  autoComplete="off"
+                  value={newTermName}
+                  onChange={setNewTermName}
+                  connectedRight={
+                    <Button onClick={() => void addTerm()} loading={addingTerm} disabled={!newTermName.trim()}>
+                      Ajouter
+                    </Button>
                   }
                 />
-              </Box>
-            </InlineStack>
+              </div>
 
-            <Divider />
-
-            <IndexTable
-              selectable
-              loading={loading}
-              resourceName={{ singular: "terme", plural: "termes" }}
-              itemCount={termsForSelectedAttribute.length}
-              selectedItemsCount={allTermsSelected ? "All" : selectedTermResources.length}
-              onSelectionChange={handleTermSelection}
-              headings={[
-                { title: "Nom" },
-                { title: "Slug" },
-                { title: "Code couleur" },
-                { title: "Description" },
-                { title: "Actions", alignment: "end" },
-              ]}
-            >
-              {termsForSelectedAttribute.map((item, index) => (
-                <IndexTable.Row
-                  id={item.id}
-                  key={item.id}
-                  position={index}
-                  selected={selectedTermResources.includes(item.id)}
-                  onClick={() => {}}
-                >
-                  <IndexTable.Cell>{item.name}</IndexTable.Cell>
-                  <IndexTable.Cell>{item.slug}</IndexTable.Cell>
-                  <IndexTable.Cell>
-                    {item.swatchColor ? (
-                      <InlineStack gap="200" blockAlign="center" wrap={false}>
-                        <span
-                          aria-hidden="true"
-                          style={{ width: 18, height: 18, borderRadius: 999, border: "1px solid #c9cccf", background: item.swatchColor }}
-                        />
-                        <Text as="span">{item.swatchColor}</Text>
-                      </InlineStack>
-                    ) : (
-                      <Text as="span" tone="subdued">-</Text>
-                    )}
-                  </IndexTable.Cell>
-                  <IndexTable.Cell>
-                    <Text as="span" tone="subdued">
-                      {item.description || "-"}
+              <ul className={styles.terms}>
+                {selectedTerms.map((term) => (
+                  <li key={term.id} className={styles.term}>
+                    {/* Only real swatches: an empty circle would look like a radio button. */}
+                    {term.swatchColor || term.swatchImage ? (
+                      <span
+                        className={styles.swatch}
+                        aria-hidden="true"
+                        style={{
+                          backgroundColor: term.swatchColor ?? undefined,
+                          backgroundImage: term.swatchImage ? `url(${JSON.stringify(term.swatchImage)})` : undefined,
+                        }}
+                      />
+                    ) : null}
+                    <span className={styles.termName}>{term.name}</span>
+                    <Button
+                      variant="tertiary"
+                      icon={EditIcon}
+                      accessibilityLabel={`Modifier ${term.name}`}
+                      onClick={() => openEditTermModal(term)}
+                    />
+                    <Button
+                      variant="tertiary"
+                      tone="critical"
+                      icon={DeleteIcon}
+                      accessibilityLabel={`Supprimer ${term.name}`}
+                      onClick={() => onDeleteTerm(term)}
+                    />
+                  </li>
+                ))}
+                {selectedTerms.length === 0 ? (
+                  <li className={styles.padded}>
+                    <Text as="p" tone="subdued">
+                      Aucune valeur pour l&apos;instant. Tapez-en une ci-dessus.
                     </Text>
-                  </IndexTable.Cell>
-                  <IndexTable.Cell>
-                    <InlineStack align="end" gap="100">
-                      <Button
-                        icon={EditIcon}
-                        accessibilityLabel="Modifier terme"
-                        onClick={() => openEditTermModal(item)}
-                      />
-                      <Button
-                        icon={DeleteIcon}
-                        tone="critical"
-                        accessibilityLabel="Supprimer terme"
-                        onClick={() => onDeleteTerm(item)}
-                      />
-                    </InlineStack>
-                  </IndexTable.Cell>
-                </IndexTable.Row>
-              ))}
-            </IndexTable>
-          </BlockStack>
-        </Card>
-      </InlineGrid>
+                  </li>
+                ) : null}
+              </ul>
+            </section>
+          </div>
+        )}
+      </Card>
 
       <Modal
         open={isAttributeModalOpen}
@@ -676,7 +675,7 @@ export default function AdminProductAttributesPage() {
               autoComplete="off"
             />
             <TextField
-              label="Slug"
+              label="Identifiant (URL)"
               value={attributeFormState.slug}
               onChange={(value) => {
                 setAttributeSlugWasEdited(true);
@@ -730,7 +729,7 @@ export default function AdminProductAttributesPage() {
               autoComplete="off"
             />
             <TextField
-              label="Slug"
+              label="Identifiant (URL)"
               value={termFormState.slug}
               onChange={(value) => {
                 setTermSlugWasEdited(true);

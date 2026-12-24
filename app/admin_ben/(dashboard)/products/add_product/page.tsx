@@ -554,6 +554,10 @@ export default function AdminProductsPage() {
     };
 
     return [...attributes].sort((a, b) => {
+      // The order chosen in Produits > Attributs wins.
+      if (a.position != null || b.position != null) {
+        return (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER);
+      }
       const an = parseOptionLabel(a.name);
       const bn = parseOptionLabel(b.name);
       if (an !== null || bn !== null) {
