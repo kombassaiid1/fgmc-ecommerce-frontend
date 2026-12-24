@@ -603,7 +603,7 @@ function NavbarSearch({
                           alt={product.title}
                           width={56}
                           height={56}
-                          className="h-14 w-14 rounded object-cover"
+                          className="h-14 w-14 rounded bg-white object-contain"
                         />
                       ) : (
                         <div className="flex h-14 w-14 items-center justify-center rounded bg-muted">

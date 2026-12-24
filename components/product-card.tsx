@@ -47,7 +47,6 @@ export type ProductCardStyle = {
   /** Hover border, stepper border and stepper icons. */
   buttonColor: string;
   cardRadius: number;
-  imageFit: "cover" | "contain";
   imageRatio: keyof typeof RATIO_CLASS;
 };
 
@@ -55,7 +54,6 @@ export const DEFAULT_PRODUCT_CARD_STYLE: ProductCardStyle = {
   accentColor: "#d6202e",
   buttonColor: "#153675",
   cardRadius: 4,
-  imageFit: "cover",
   imageRatio: "1/1",
 };
 
@@ -208,7 +206,7 @@ export function ProductCard({
   onLinkClick,
   showStock = false,
 }: ProductCardProps) {
-  const { accentColor, buttonColor, cardRadius, imageFit, imageRatio } = { ...DEFAULT_PRODUCT_CARD_STYLE, ...style };
+  const { accentColor, buttonColor, cardRadius, imageRatio } = { ...DEFAULT_PRODUCT_CARD_STYLE, ...style };
   const isList = variant === "list";
 
   const key = useMemo(() => cartItemKey(product.id, null), [product.id]);
@@ -281,17 +279,16 @@ export function ProductCard({
           "relative block shrink-0 overflow-hidden focus-visible:outline-offset-[-3px]",
           isList ? "w-32 self-stretch sm:w-44" : RATIO_CLASS[imageRatio],
         )}
-        style={{ background: SURFACE }}>
+        // White behind a photo, so one that is not square blends in instead of showing bands.
+        style={{ background: image ? "#fff" : SURFACE }}>
         {image ? (
           <OptimizedImage
             src={image}
             alt={product.title}
             fill
             sizes={isList ? "176px" : "(min-width: 1280px) 20vw, (min-width: 768px) 33vw, 50vw"}
-            className={cn(
-              "size-full transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100",
-              imageFit === "cover" ? "object-cover" : "object-contain",
-            )}
+            // The whole machine is always shown, never cropped.
+            className="size-full object-contain transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
           />
         ) : (
           <span className="grid size-full min-h-28 place-items-center" style={{ color: PLACEHOLDER }}>

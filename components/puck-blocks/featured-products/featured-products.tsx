@@ -38,7 +38,6 @@ export type FeaturedProductsProps = {
   viewAllLabel: string;
 
   /** "cover" fills the whole area (may crop); "contain" shows the entire photo. */
-  imageFit: "cover" | "contain";
   imageRatio: "1/1" | "5/4" | "4/3";
 
   accentColor: string;
@@ -62,7 +61,6 @@ export const FEATURED_PRODUCTS_DEFAULTS: FeaturedProductsProps = {
   showDots: true,
   showViewAll: true,
   viewAllLabel: "Voir tout",
-  imageFit: "cover",
   imageRatio: "1/1",
   accentColor: "#d6202e",
   buttonColor: "#153675",
@@ -106,7 +104,6 @@ export function FeaturedProducts(props: Partial<FeaturedProductsProps> & { isEdi
     showDots,
     showViewAll,
     viewAllLabel,
-    imageFit,
     imageRatio,
     accentColor,
     buttonColor,
@@ -332,7 +329,7 @@ export function FeaturedProducts(props: Partial<FeaturedProductsProps> & { isEdi
                     onClickCapture={isRecommendations ? (event) => handleRecoClickCapture(event, product.id) : undefined}>
                     <FeaturedProductCard
                       product={product as OfferProduct}
-                      style={{ accentColor, buttonColor, cardRadius, imageFit, imageRatio }}
+                      style={{ accentColor, buttonColor, cardRadius, imageRatio }}
                       isEditing={isEditing}
                       onLinkClick={guardClick}
                     />

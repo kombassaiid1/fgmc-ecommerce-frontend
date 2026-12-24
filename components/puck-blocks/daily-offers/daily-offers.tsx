@@ -45,7 +45,6 @@ export type DailyOffersProps = {
   viewAllHref: string;
 
   /** "cover" fills the whole area (may crop); "contain" shows the entire photo. */
-  imageFit: "cover" | "contain";
   imageRatio: "1/1" | "5/4" | "4/3";
 
   accentColor: string;
@@ -67,7 +66,6 @@ export const DAILY_OFFERS_DEFAULTS: DailyOffersProps = {
   showViewAll: true,
   viewAllLabel: "Voir toutes les offres",
   viewAllHref: "/categorie-produit",
-  imageFit: "cover",
   imageRatio: "1/1",
   accentColor: "#d6202e",
   buttonColor: "#153675",
@@ -120,7 +118,6 @@ export function DailyOffers(props: Partial<DailyOffersProps> & { isEditing?: boo
     showViewAll,
     viewAllLabel,
     viewAllHref,
-    imageFit,
     imageRatio,
     accentColor,
     buttonColor,
@@ -276,7 +273,6 @@ export function DailyOffers(props: Partial<DailyOffersProps> & { isEditing?: boo
                         buttonColor={buttonColor}
                         cardRadius={cardRadius}
                         showCountdown={showCountdown}
-                        imageFit={imageFit}
                         compact={mobileColumns === 2}
                         imageRatio={imageRatio}
                         isEditing={isEditing}
@@ -454,7 +450,6 @@ function OfferCard({
   buttonColor,
   cardRadius,
   showCountdown,
-  imageFit,
   imageRatio,
   compact,
   isEditing,
@@ -466,7 +461,6 @@ function OfferCard({
   buttonColor: string;
   cardRadius: number;
   showCountdown: boolean;
-  imageFit: DailyOffersProps["imageFit"];
   imageRatio: DailyOffersProps["imageRatio"];
   /** Two cards across on a phone: smaller type and spacing under 640px. */
   compact: boolean;
@@ -520,7 +514,7 @@ function OfferCard({
         onClick={onLinkClick}
         aria-label={product.title}
         className={cn(
-          "relative block shrink-0 overflow-hidden bg-[#eef2f9] focus-visible:outline-offset-[-3px]",
+          "relative block shrink-0 overflow-hidden bg-white focus-visible:outline-offset-[-3px]",
           RATIO_CLASS[imageRatio],
         )}
       >
@@ -529,10 +523,7 @@ function OfferCard({
             src={image}
             alt=""
             loading="lazy"
-            className={cn(
-              "size-full transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100",
-              imageFit === "cover" ? "object-cover" : "object-contain",
-            )}
+            className="size-full object-contain transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
           />
         ) : (
           <span className="grid size-full place-items-center" style={{ color: "#9fb0cc" }}>

@@ -47,14 +47,6 @@ export const dailyOffersBlock: ComponentConfig<DailyOffersProps> = {
     viewAllLabel: { type: "text", label: "Texte du lien" },
     viewAllHref: { type: "text", label: "Adresse du lien" },
 
-    imageFit: {
-      type: "radio",
-      label: "Photo du produit",
-      options: [
-        { label: "Remplir", value: "cover" },
-        { label: "Entière", value: "contain" },
-      ],
-    },
     imageRatio: {
       type: "radio",
       label: "Forme de la photo",

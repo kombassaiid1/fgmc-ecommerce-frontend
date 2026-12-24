@@ -266,7 +266,7 @@ export default function CartPage() {
                         className="block size-[88px] shrink-0 overflow-hidden rounded-[3px] bg-[var(--cart-linen)] sm:size-[120px]">
                         {image ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={image} alt="" loading="lazy" className="size-full object-cover" />
+                          <img src={image} alt="" loading="lazy" className="size-full bg-white object-contain" />
                         ) : (
                           <span className="grid size-full place-items-center text-[#9fb0cc]">
                             <Package className="size-8" aria-hidden="true" />

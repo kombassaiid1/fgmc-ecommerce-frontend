@@ -42,7 +42,7 @@ import { AttachmentsEditor } from "@/components/admin/attachments-editor";
 import { SparePartsPicker } from "@/components/admin/spare-parts-picker";
 import { ProductLinkTargets } from "@/components/admin/product-link-targets";
 import { getBrands, type Brand } from "@/lib/api/brands";
-import { createTerm, getAttributes, type Attribute } from "@/lib/api/attributes";
+import { createAttribute, createTerm, getAttributes, type Attribute } from "@/lib/api/attributes";
 import { getTaxes, type Tax } from "@/lib/api/taxes";
 import { getAdminSettings } from "@/lib/api/settings";
 import { TabBar } from "../../tab-bar";
@@ -50,6 +50,9 @@ import { CategoryPicker } from "./category-picker";
 import { shippingAdmin, type ProductShippingInput } from "@/lib/api/shipping-admin";
 import { EMPTY_PRODUCT_SHIPPING, ProductShippingTab } from "./product-shipping-tab";
 import { ProductAttributesTab } from "./product-attributes-tab";
+import { ProductPriceTab } from "./product-price-tab";
+import { ImagePromptHelper } from "./image-prompt";
+import { QrStamp } from "./qr-stamp";
 import { SeoTab } from "./seo-tab";
 import { ensureOwnerFolder, type MediaOwner } from "@/lib/api/media";
 import { createProduct, getProductForAdmin, updateProduct, type ProductAttachment, type SpecificPriceRule } from "@/lib/api/products";
@@ -150,6 +153,9 @@ function buildCategoryChildrenMap(items: Category[]) {
   return map;
 }
 
+/** Product cards are square by default and fit the whole picture inside. */
+const IMAGE_SIZE_HINT = "Taille conseillée : image carrée (1:1), 1500 × 1500 px, au minimum 1000 × 1000 px.";
+
 export default function AdminProductsPage() {
   const searchParams = useSearchParams();
   const productId = searchParams.get("id");
@@ -172,12 +178,6 @@ export default function AdminProductsPage() {
   const [associatedToIds, setAssociatedToIds] = useState<string[]>([]);
   const [attachments, setAttachments] = useState<ProductAttachment[]>([]);
   const [specificPrices, setSpecificPrices] = useState<SpecificPriceRule[]>([]);
-  const [showSpecificPriceEditor, setShowSpecificPriceEditor] = useState(false);
-  const [editingSpecificPriceId, setEditingSpecificPriceId] = useState<string | null>(null);
-  const [specificPriceDraft, setSpecificPriceDraft] = useState<Omit<SpecificPriceRule, "id">>({
-    currency: "all", country: "all", group: "all", customer: "all", fromDate: "", toDate: "",
-    fromQuantity: 1, leaveInitialPrice: true, fixedPrice: "", discount: "0", discountType: "percent", taxIncluded: true,
-  });
   const [selectedTermIdsByAttribute, setSelectedTermIdsByAttribute] = useState<
     Record<string, string[]>
   >({});
@@ -493,7 +493,7 @@ export default function AdminProductsPage() {
 
       base.push(
         { id: "shipping", content: "Livraison" },
-        { id: "pricing", content: "Tarification" },
+        { id: "pricing", content: "Prix" },
         { id: "seo", content: "SEO" },
         { id: "attributes", content: "Attributs" },
         { id: "spareParts", content: "Pièces de rechange" },
@@ -845,12 +845,14 @@ export default function AdminProductsPage() {
 
   // The storefront address of the saved product: /category/slug.html, or /slug.html without a category.
   // It works for drafts too, and shows what is saved, not unsaved changes on this page.
-  const previewHref = (() => {
+  const productPath = (() => {
     const productSlug = formState.slug.trim();
-    if (!productId || !productSlug) return null;
+    if (!productSlug) return null;
     const categorySlug = mainCategoryId ? categoriesById.get(mainCategoryId)?.slug : null;
     return categorySlug ? `/${categorySlug}/${productSlug}.html` : `/${productSlug}.html`;
   })();
+  // Preview needs a saved product.
+  const previewHref = productId ? productPath : null;
 
   const onSave = async () => {
     setError(null);
@@ -1096,11 +1098,19 @@ export default function AdminProductsPage() {
                           <Text as="p" tone="subdued">
                             Format JPG, GIF ou PNG
                           </Text>
+                          <Text as="p" tone="subdued">
+                            {IMAGE_SIZE_HINT}
+                          </Text>
                         </BlockStack>
                       </div>
                     </UnstyledButton>
                   ) : (
                     <Box borderColor="border" borderRadius="200" padding="300">
+                      <Box paddingBlockEnd="200">
+                        <Text as="p" variant="bodySm" tone="subdued">
+                          {IMAGE_SIZE_HINT}
+                        </Text>
+                      </Box>
                       <InlineGrid columns={{ xs: 1, md: "2fr 1fr" }} gap="300">
                         <InlineStack gap="300" wrap>
                           <UnstyledButton onClick={() => setIsMediaPickerOpen(true)}>
@@ -1214,12 +1224,26 @@ export default function AdminProductsPage() {
                                   Supprimer
                                 </Button>
                               </InlineStack>
+                              <QrStamp
+                                key={selectedImageUrl}
+                                imageUrl={selectedImageUrl}
+                                title={formState.title}
+                                slug={formState.slug}
+                                productPath={productPath}
+                                owner={mediaOwner}
+                                // Same place in the list, so a cover stays the cover.
+                                onReplace={(url) => {
+                                  setImages((prev) => prev.map((img) => (img === selectedImageUrl ? url : img)));
+                                  setSelectedImageUrl(url);
+                                }}
+                              />
                             </BlockStack>
                           </Box>
                         ) : null}
                       </InlineGrid>
                     </Box>
                   )}
+                  <ImagePromptHelper />
                 </BlockStack>
 
                 <BlockStack gap="300">
@@ -1436,102 +1460,18 @@ export default function AdminProductsPage() {
           ) : null}
 
           {selectedTabId === "pricing" ? (
-            <BlockStack gap="300">
-              <Text as="h3" variant="headingMd">
-                Price
-              </Text>
-              <InlineGrid columns={2} gap="200">
-                <TextField
-                  label="Tax excluded"
-                  value={formState.price}
-                  onChange={(value) =>
-                    setFormState((prev) => ({ ...prev, price: value }))
-                  }
-                  prefix="€"
-                  autoComplete="off"
-                />
-                <TextField
-                  label="Tax included"
-                  value={priceTaxIncluded.toFixed(3)}
-                  prefix="€"
-                  disabled
-                  autoComplete="off"
-                />
-              </InlineGrid>
-              <Select
-                label="Tax rule"
-                options={
-                  taxOptions.length
-                    ? taxOptions
-                    : [{ label: "Aucune regle de taxe", value: "" }]
-                }
-                value={formState.taxId}
-                onChange={(value) =>
-                  setFormState((prev) => ({ ...prev, taxId: value }))
-                }
-              />
-              <Text as="p" tone="subdued">
-                Advanced settings in Pricing
-              </Text>
-
-              <Divider />
-
-              <div className="space-y-4">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <Text as="h3" variant="headingMd">Prix spécifiques / Remises</Text>
-                    <Text as="p" tone="subdued">Définissez une remise selon la période, la quantité et le client.</Text>
-                  </div>
-                  <Button onClick={() => {
-                    setSpecificPriceDraft({ currency: "all", country: "all", group: "all", customer: "all", fromDate: "", toDate: "", fromQuantity: 1, leaveInitialPrice: true, fixedPrice: "", discount: "0", discountType: "percent", taxIncluded: true });
-                    setEditingSpecificPriceId(null);
-                    setShowSpecificPriceEditor(true);
-                  }}>＋ Ajouter un prix spécifique</Button>
-                </div>
-
-                {showSpecificPriceEditor ? <div className="space-y-4 rounded-lg border border-[#c9d7e0] bg-white p-4">
-                  <Text as="h4" variant="headingSm">Conditions du prix spécifique</Text>
-                  <div className="grid gap-4 md:grid-cols-3">
-                    {([
-                      ["currency", "Devise", [["all", "Toutes les devises"], ["EUR", "Euro (€)"]]],
-                      ["country", "Pays", [["all", "Tous les pays"], ["TN", "Tunisie"], ["FR", "France"]]],
-                      ["group", "Groupe", [["all", "Tous les groupes"], ["customer", "Client"], ["professional", "Professionnel"]]],
-                    ] as const).map(([key, label, options]) => <label key={key} className="block text-sm font-medium text-slate-700">{label}<select className="mt-1 block h-10 w-full rounded border border-slate-300 bg-white px-3 font-normal" value={specificPriceDraft[key]} onChange={(event) => setSpecificPriceDraft((draft) => ({ ...draft, [key]: event.target.value }))}>{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>)}
-                    <label className="block text-sm font-medium text-slate-700">Client<input className="mt-1 block h-10 w-full rounded border border-slate-300 px-3 font-normal" value={specificPriceDraft.customer === "all" ? "Tous les clients" : specificPriceDraft.customer} onChange={(event) => setSpecificPriceDraft((draft) => ({ ...draft, customer: event.target.value || "all" }))} /></label>
-                    <label className="block text-sm font-medium text-slate-700">Disponible à partir du<input type="date" className="mt-1 block h-10 w-full rounded border border-slate-300 px-3 font-normal" value={specificPriceDraft.fromDate} onChange={(event) => setSpecificPriceDraft((draft) => ({ ...draft, fromDate: event.target.value }))} /></label>
-                    <label className="block text-sm font-medium text-slate-700">Jusqu'au<input type="date" className="mt-1 block h-10 w-full rounded border border-slate-300 px-3 font-normal" value={specificPriceDraft.toDate} onChange={(event) => setSpecificPriceDraft((draft) => ({ ...draft, toDate: event.target.value }))} /></label>
-                    <label className="block text-sm font-medium text-slate-700">À partir de cette quantité<input type="number" min="1" className="mt-1 block h-10 w-full rounded border border-slate-300 px-3 font-normal" value={specificPriceDraft.fromQuantity} onChange={(event) => setSpecificPriceDraft((draft) => ({ ...draft, fromQuantity: Math.max(1, Number(event.target.value) || 1) }))} /></label>
-                  </div>
-                  <div className="border-t border-slate-200 pt-4">
-                    <Text as="h4" variant="headingSm">Impact sur le prix</Text>
-                    <div className="mt-3 flex flex-wrap items-end gap-4">
-                      <div className="min-w-[220px] flex-1"><TextField label="Prix fixe (HT)" prefix="€" value={specificPriceDraft.fixedPrice} disabled={specificPriceDraft.leaveInitialPrice} onChange={(value) => setSpecificPriceDraft((draft) => ({ ...draft, fixedPrice: value }))} autoComplete="off" /></div>
-                      <div className="pb-2"><Checkbox label="Garder le prix initial" checked={specificPriceDraft.leaveInitialPrice} onChange={(checked) => setSpecificPriceDraft((draft) => ({ ...draft, leaveInitialPrice: checked }))} /></div>
-                    </div>
-                    <div className="mt-3 grid gap-4 md:grid-cols-3">
-                      <TextField label="Appliquer une remise de" type="number" value={specificPriceDraft.discount} onChange={(value) => setSpecificPriceDraft((draft) => ({ ...draft, discount: value }))} autoComplete="off" />
-                      <Select label="Type de remise" options={[{ label: "€", value: "amount" }, { label: "%", value: "percent" }]} value={specificPriceDraft.discountType} onChange={(value) => setSpecificPriceDraft((draft) => ({ ...draft, discountType: value as "amount" | "percent" }))} />
-                      <Select label="Calcul du prix" options={[{ label: "TTC (taxes incluses)", value: "included" }, { label: "HT (hors taxes)", value: "excluded" }]} value={specificPriceDraft.taxIncluded ? "included" : "excluded"} onChange={(value) => setSpecificPriceDraft((draft) => ({ ...draft, taxIncluded: value === "included" }))} />
-                    </div>
-                  </div>
-                  <div className="flex justify-end gap-2"><Button onClick={() => setShowSpecificPriceEditor(false)}>Annuler</Button><Button variant="primary" onClick={() => {
-                    const rule: SpecificPriceRule = { ...specificPriceDraft, id: editingSpecificPriceId ?? (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}`) };
-                    setSpecificPrices((current) => editingSpecificPriceId ? current.map((item) => item.id === editingSpecificPriceId ? rule : item) : [...current, rule]);
-                    setShowSpecificPriceEditor(false);
-                  }}>Appliquer</Button></div>
-                </div> : null}
-
-                {specificPrices.length ? <div className="overflow-x-auto rounded border border-slate-200"><table className="w-full min-w-[900px] text-left text-sm"><thead className="bg-slate-50 text-slate-800"><tr>{["Règle", "Combinaison", "Devise", "Pays", "Groupe", "Client", "Prix fixe", "Remise", "Période", "À partir de", ""].map((heading) => <th key={heading} className="px-3 py-2 font-semibold">{heading}</th>)}</tr></thead><tbody>{specificPrices.map((rule) => <tr key={rule.id} className="border-t border-slate-200"><td className="px-3 py-3">—</td><td className="px-3 py-3">Toutes les combinaisons</td><td className="px-3 py-3">{rule.currency === "all" ? "Toutes" : rule.currency}</td><td className="px-3 py-3">{rule.country === "all" ? "Tous" : rule.country}</td><td className="px-3 py-3">{rule.group === "all" ? "Tous" : rule.group}</td><td className="px-3 py-3">{rule.customer === "all" ? "Tous" : rule.customer}</td><td className="px-3 py-3">{rule.leaveInitialPrice ? "—" : `${rule.fixedPrice} €`}</td><td className="px-3 py-3">- {rule.discount}{rule.discountType === "percent" ? "%" : " €"}</td><td className="px-3 py-3">{rule.fromDate || "—"}{rule.toDate ? ` au ${rule.toDate}` : ""}</td><td className="px-3 py-3">{rule.fromQuantity}</td><td className="px-3 py-3"><div className="flex gap-2"><button type="button" aria-label="Modifier" onClick={() => { setSpecificPriceDraft(rule); setEditingSpecificPriceId(rule.id); setShowSpecificPriceEditor(true); }}>✎</button><button type="button" aria-label="Supprimer" onClick={() => setSpecificPrices((current) => current.filter((item) => item.id !== rule.id))}>🗑</button></div></td></tr>)}</tbody></table></div> : <Text as="p" tone="subdued">Aucun prix spécifique configuré.</Text>}
-              </div>
-              <TextField
-                label="Tag"
-                value={formState.tag}
-                onChange={(value) =>
-                  setFormState((prev) => ({ ...prev, tag: value }))
-                }
-                autoComplete="off"
-              />
-            </BlockStack>
+            <ProductPriceTab
+              price={formState.price}
+              onPriceChange={(value) => setFormState((prev) => ({ ...prev, price: value }))}
+              taxId={formState.taxId}
+              taxes={taxes}
+              taxRate={selectedTaxRate}
+              onTaxChange={(value) => setFormState((prev) => ({ ...prev, taxId: value }))}
+              rules={specificPrices}
+              onRulesChange={setSpecificPrices}
+              tag={formState.tag}
+              onTagChange={(value) => setFormState((prev) => ({ ...prev, tag: value }))}
+            />
           ) : null}
 
           {selectedTabId === "seo" ? (
@@ -1571,6 +1511,18 @@ export default function AdminProductsPage() {
               attributes={sortedAttributesForCombinations}
               selection={selectedTermIdsByAttribute}
               onChange={setSelectedTermIdsByAttribute}
+              onCreateAttribute={async (name) => {
+                // Saved right away, like in Produits > Attributs.
+                const base = slugify(name.normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
+                const created = await createAttribute({
+                  name,
+                  slug: base || `attribut-${Date.now()}`,
+                  description: "-",
+                });
+                const attribute = { ...created, terms: [] };
+                setAttributes((current) => [...current, attribute]);
+                return attribute;
+              }}
               onCreateValue={async (attributeId, name) => {
                 // Saved right away in the attribute (like in Produits > Attributs), so it can be chosen at once.
                 const base = slugify(name.normalize("NFD").replace(/[̀-ͯ]/g, ""));

@@ -200,7 +200,7 @@ function PaidReceipt({
                         <div className="relative size-16 shrink-0 overflow-hidden rounded-md bg-muted">
                           {image ? (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={image} alt={product.title ?? ""} className="h-full w-full object-cover" loading="lazy" />
+                            <img src={image} alt={product.title ?? ""} className="h-full w-full bg-white object-contain" loading="lazy" />
                           ) : (
                             <div className="grid h-full w-full place-items-center text-muted-foreground">
                               <PackageCheck className="size-5" aria-hidden="true" />

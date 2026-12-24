@@ -128,14 +128,6 @@ const FIELDS = {
   showViewAll: { type: "radio", label: "Lien « Voir tout »", options: yesNoOptions },
   viewAllLabel: { type: "text", label: "Texte du lien" },
 
-  imageFit: {
-    type: "radio",
-    label: "Photo du produit",
-    options: [
-      { label: "Remplir", value: "cover" },
-      { label: "Entière", value: "contain" },
-    ],
-  },
   imageRatio: {
     type: "radio",
     label: "Forme de la photo",

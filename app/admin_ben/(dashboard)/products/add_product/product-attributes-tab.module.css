@@ -96,6 +96,28 @@
   padding: var(--p-space-200);
 }
 
+.footer {
+  padding: var(--p-space-200) var(--p-space-300);
+  border-top: 1px solid var(--p-color-border-secondary);
+}
+
+.footer [data-new-value] > button {
+  justify-content: center;
+  width: 100%;
+}
+
+.stacked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--p-space-200);
+  width: 100%;
+  text-align: left;
+}
+
+.footer [data-new-value] {
+  display: block;
+}
+
 .panel {
   display: flex;
   flex-direction: column;

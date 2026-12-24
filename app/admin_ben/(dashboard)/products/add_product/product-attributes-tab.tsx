@@ -33,6 +33,7 @@ export function ProductAttributesTab({
   selection,
   onChange,
   onCreateValue,
+  onCreateAttribute,
 }: {
   /** Every attribute of the shop, in display order, with its values. */
   attributes: Attribute[];
@@ -40,6 +41,8 @@ export function ProductAttributesTab({
   onChange: (update: (previous: Selection) => Selection) => void;
   /** Creates a new value of an attribute (saved right away) and returns it. */
   onCreateValue: (attributeId: string, name: string) => Promise<AttributeTerm>;
+  /** Creates a new attribute (saved right away) and returns it. */
+  onCreateAttribute: (name: string) => Promise<Attribute>;
 }) {
   const [query, setQuery] = useState("");
   const [onlyChosen, setOnlyChosen] = useState(false);
@@ -81,6 +84,30 @@ export function ProductAttributesTab({
     });
   };
 
+  const attributeNames = attributes.map((attribute) => attribute.name);
+  const createAttribute = async (name: string) => {
+    const attribute = await onCreateAttribute(name);
+    // Show it at once, whatever was searched or filtered.
+    setQuery("");
+    setOnlyChosen(false);
+    setOpenId(attribute.id);
+    window.requestAnimationFrame(() =>
+      document.querySelector(`[aria-controls="${PANEL_ID}"][aria-current="true"]`)?.scrollIntoView({ block: "nearest" }),
+    );
+  };
+  const newAttribute = (
+    <InlineCreate
+      buttonLabel="Nouvel attribut"
+      inputLabel="Nom du nouvel attribut"
+      placeholder="Nom de l'attribut"
+      duplicateMessage="Cet attribut existe déjà : cherchez-le dans la liste."
+      existing={attributeNames}
+      suggestion={query}
+      onCreate={createAttribute}
+      stacked
+    />
+  );
+
   return (
     <BlockStack gap="400">
       <InlineStack align="space-between" blockAlign="start" gap="300" wrap>
@@ -105,11 +132,9 @@ export function ProductAttributesTab({
               Aucun attribut n&apos;existe encore
             </Text>
             <Text as="p" tone="subdued">
-              Créez d&apos;abord des attributs et leurs valeurs (par exemple Couleur : Rouge, Noir), puis revenez ici.
+              Créez un premier attribut (par exemple Couleur), puis ajoutez ses valeurs.
             </Text>
-            <Button url={ATTRIBUTES_ADMIN_URL} target="_blank" icon={ExternalIcon}>
-              Créer des attributs
-            </Button>
+            {newAttribute}
           </BlockStack>
         </div>
       ) : (
@@ -172,6 +197,8 @@ export function ProductAttributesTab({
                 </li>
               ) : null}
             </ul>
+
+            <div className={styles.footer}>{newAttribute}</div>
           </div>
 
           <ValuesPanel
@@ -279,7 +306,14 @@ function ValuesPanel({
               </button>
             );
           })}
-          <NewValue attributeName={attribute.name} terms={terms} onCreate={onCreate} />
+          <InlineCreate
+            buttonLabel="Nouvelle valeur"
+            inputLabel={`Nouvelle valeur de ${attribute.name}`}
+            placeholder="Nom de la valeur"
+            duplicateMessage="Cette valeur existe déjà : cliquez dessus dans la liste."
+            existing={terms.map((term) => term.name)}
+            onCreate={onCreate}
+          />
         </div>
 
         {search && visible.length === 0 ? (
@@ -293,14 +327,27 @@ function ValuesPanel({
   );
 }
 
-/** « Nouvelle valeur » button that turns into a small input, without leaving the product. */
-function NewValue({
-  attributeName,
-  terms,
+/** A « Nouvelle … » button that turns into a small input, without leaving the product. */
+function InlineCreate({
+  buttonLabel,
+  inputLabel,
+  placeholder,
+  duplicateMessage,
+  existing,
+  suggestion = "",
+  stacked = false,
   onCreate,
 }: {
-  attributeName: string;
-  terms: AttributeTerm[];
+  buttonLabel: string;
+  inputLabel: string;
+  placeholder: string;
+  duplicateMessage: string;
+  /** Names already taken. */
+  existing: string[];
+  /** Pre-fills the input, typically with what was just searched. */
+  suggestion?: string;
+  /** Buttons under the input, for narrow columns. */
+  stacked?: boolean;
   onCreate: (name: string) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
@@ -317,8 +364,8 @@ function NewValue({
 
   const create = async () => {
     if (!typed || creating) return;
-    if (terms.some((term) => normalize(term.name) === normalize(typed))) {
-      setError("Cette valeur existe déjà : cliquez dessus dans la liste.");
+    if (existing.some((taken) => normalize(taken) === normalize(typed))) {
+      setError(duplicateMessage);
       return;
     }
     setCreating(true);
@@ -327,7 +374,7 @@ function NewValue({
       await onCreate(typed);
       close();
     } catch (cause) {
-      setError(cause instanceof Error && cause.message ? cause.message : "La valeur n'a pas pu être créée. Réessayez.");
+      setError(cause instanceof Error && cause.message ? cause.message : "La création a échoué. Réessayez.");
     } finally {
       setCreating(false);
     }
@@ -345,22 +392,40 @@ function NewValue({
   if (!open) {
     return (
       <span data-new-value>
-        <button type="button" className={`${styles.chip} ${styles.create}`} onClick={() => setOpen(true)}>
+        <button
+          type="button"
+          className={`${styles.chip} ${styles.create}`}
+          onClick={() => {
+            setName(suggestion.trim());
+            setOpen(true);
+          }}
+        >
           <span className={styles.check} aria-hidden="true">
             <Icon source={PlusIcon} />
           </span>
-          Nouvelle valeur
+          {buttonLabel}
         </button>
       </span>
     );
   }
 
+  const actions = (
+    <InlineStack gap="100" wrap={false}>
+      <Button onClick={() => void create()} loading={creating} disabled={!typed}>
+        Ajouter
+      </Button>
+      <Button variant="tertiary" onClick={close} disabled={creating}>
+        Annuler
+      </Button>
+    </InlineStack>
+  );
+
   return (
-    <div className={styles.newValue} onKeyDown={onKeyDown}>
+    <div className={stacked ? styles.stacked : styles.newValue} onKeyDown={onKeyDown}>
       <TextField
-        label={`Nouvelle valeur de ${attributeName}`}
+        label={inputLabel}
         labelHidden
-        placeholder="Nom de la valeur"
+        placeholder={placeholder}
         autoComplete="off"
         autoFocus
         value={name}
@@ -370,17 +435,9 @@ function NewValue({
         }}
         error={error}
         disabled={creating}
-        connectedRight={
-          <InlineStack gap="100" wrap={false}>
-            <Button onClick={() => void create()} loading={creating} disabled={!typed}>
-              Ajouter
-            </Button>
-            <Button variant="tertiary" onClick={close} disabled={creating}>
-              Annuler
-            </Button>
-          </InlineStack>
-        }
+        connectedRight={stacked ? undefined : actions}
       />
+      {stacked ? actions : null}
     </div>
   );
 }
