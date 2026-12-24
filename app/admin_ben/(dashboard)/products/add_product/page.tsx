@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Banner,
@@ -17,14 +17,12 @@ import {
   Select,
   Text,
   TextField,
-  UnstyledButton,
 } from "@shopify/polaris";
 import {
   DeleteIcon,
   EditIcon,
   QuestionCircleIcon,
   RefreshIcon,
-  SearchIcon,
   XIcon,
 } from "@shopify/polaris-icons";
 
@@ -51,10 +49,9 @@ import { shippingAdmin, type ProductShippingInput } from "@/lib/api/shipping-adm
 import { EMPTY_PRODUCT_SHIPPING, ProductShippingTab } from "./product-shipping-tab";
 import { ProductAttributesTab } from "./product-attributes-tab";
 import { ProductPriceTab } from "./product-price-tab";
-import { ImagePromptHelper } from "./image-prompt";
-import { QrStamp } from "./qr-stamp";
+import { ProductImages } from "./product-images";
 import { SeoTab } from "./seo-tab";
-import { ensureOwnerFolder, type MediaOwner } from "@/lib/api/media";
+import { ensureOwnerFolder, type MediaOwner, deleteUnusedMedia } from "@/lib/api/media";
 import { createProduct, getProductForAdmin, updateProduct, type ProductAttachment, type SpecificPriceRule } from "@/lib/api/products";
 
 type ProductFormState = {
@@ -153,9 +150,6 @@ function buildCategoryChildrenMap(items: Category[]) {
   return map;
 }
 
-/** Product cards are square by default and fit the whole picture inside. */
-const IMAGE_SIZE_HINT = "Taille conseillée : image carrée (1:1), 1500 × 1500 px, au minimum 1000 × 1000 px.";
-
 export default function AdminProductsPage() {
   const searchParams = useSearchParams();
   const productId = searchParams.get("id");
@@ -190,7 +184,11 @@ export default function AdminProductsPage() {
     new Set(),
   );
   const [images, setImages] = useState<string[]>([]);
-  const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
+  /** Photos replaced by their QR version, to delete from storage once the product is saved. */
+  const replacedImagesRef = useRef(new Set<string>());
+  useEffect(() => {
+    replacedImagesRef.current.clear();
+  }, [productId]);
   // The cover is the first image: the order of `images` is what gets saved.
   const coverImageUrl = images[0] ?? null;
   const [zoomImageUrl, setZoomImageUrl] = useState<string | null>(null);
@@ -398,8 +396,7 @@ export default function AdminProductsPage() {
         setSpecificPrices(Array.isArray(product.specificPrices) ? product.specificPrices : []);
         setSelectedTermIdsByAttribute(termMap);
         setImages(product.images ?? []);
-        setSelectedImageUrl(null);
-        setZoomImageUrl(null);
+          setZoomImageUrl(null);
         setIsOnline(product.status === "PUBLIC");
 
         const combinaisons = product.combinaisons ?? [];
@@ -513,14 +510,6 @@ export default function AdminProductsPage() {
     ],
     [],
   );
-
-  useEffect(() => {
-    if (images.length === 0) {
-      setSelectedImageUrl(null);
-      return;
-    }
-    setSelectedImageUrl((prev) => (prev && images.includes(prev) ? prev : null));
-  }, [images]);
 
   useEffect(() => {
     const selectedTabId = tabs[selectedTabIndex]?.id ?? "basic";
@@ -929,10 +918,21 @@ export default function AdminProductsPage() {
           : undefined,
     };
 
+    // Only after the product no longer points to them; a failure here leaves the file, nothing more.
+    const deleteReplacedImages = async () => {
+      const kept = new Set([...payload.images, ...(payload.combinaisons ?? []).map((combo) => combo.image)]);
+      for (const url of [...replacedImagesRef.current]) {
+        if (kept.has(url)) continue;
+        await deleteUnusedMedia(url).catch(() => false);
+        replacedImagesRef.current.delete(url);
+      }
+    };
+
     setSaving(true);
     try {
       if (productId) {
         await updateProduct(productId, payload);
+        await deleteReplacedImages();
         // Keep the media folder named after the product (nothing is created for a product with no files).
         await ensureOwnerFolder(mediaOwner, { createIfMissing: false }).catch(() => undefined);
         const shippingSaved = await saveShipping(productId);
@@ -941,6 +941,7 @@ export default function AdminProductsPage() {
       }
 
       const created = (await createProduct(payload)) as { id?: string } | undefined;
+      await deleteReplacedImages();
       if (created?.id) {
         // The folder made for the files added before saving now belongs to the product.
         await ensureOwnerFolder(
@@ -971,7 +972,6 @@ export default function AdminProductsPage() {
       setAttachments([]);
       setSelectedTermIdsByAttribute({});
       setImages([]);
-      setSelectedImageUrl(null);
       setZoomImageUrl(null);
       setIsOnline(false);
     } catch (saveError) {
@@ -1074,176 +1074,24 @@ export default function AdminProductsPage() {
             <BlockStack gap="300">
               <InlineGrid columns={{ xs: 1, md: "2fr 1fr" }} gap="400">
                 <BlockStack gap="200">
-                  {images.length === 0 ? (
-                    <UnstyledButton onClick={() => setIsMediaPickerOpen(true)}>
-                      <div
-                        style={{
-                          minHeight: "220px",
-                          border: "1px dashed #b8c1cc",
-                          borderRadius: "8px",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          background: "#f6f6f7",
-                          textAlign: "center",
-                          padding: "18px",
-                        }}>
-                        <BlockStack gap="100">
-                          <Text as="p" variant="bodyMd">
-                            Deposez les images ici
-                          </Text>
-                          <Text as="p" variant="bodyMd" fontWeight="semibold">
-                            ou selectionnez des fichiers
-                          </Text>
-                          <Text as="p" tone="subdued">
-                            Format JPG, GIF ou PNG
-                          </Text>
-                          <Text as="p" tone="subdued">
-                            {IMAGE_SIZE_HINT}
-                          </Text>
-                        </BlockStack>
-                      </div>
-                    </UnstyledButton>
-                  ) : (
-                    <Box borderColor="border" borderRadius="200" padding="300">
-                      <Box paddingBlockEnd="200">
-                        <Text as="p" variant="bodySm" tone="subdued">
-                          {IMAGE_SIZE_HINT}
-                        </Text>
-                      </Box>
-                      <InlineGrid columns={{ xs: 1, md: "2fr 1fr" }} gap="300">
-                        <InlineStack gap="300" wrap>
-                          <UnstyledButton onClick={() => setIsMediaPickerOpen(true)}>
-                            <div
-                              style={{
-                                width: 128,
-                                height: 128,
-                                border: "1px solid #b8c1cc",
-                                borderRadius: "2px",
-                                display: "grid",
-                                placeItems: "center",
-                                color: "#b8c1cc",
-                                fontSize: "48px",
-                                lineHeight: 1,
-                                background: "#f6f6f7",
-                              }}>
-                              +
-                            </div>
-                          </UnstyledButton>
-                          {images.map((url) => (
-                            <button
-                              key={url}
-                              type="button"
-                              onClick={() => setSelectedImageUrl(url)}
-                              style={{
-                                width: 128,
-                                height: 128,
-                                border:
-                                  selectedImageUrl === url
-                                    ? "2px solid #00a0d2"
-                                    : "1px solid transparent",
-                                padding: 0,
-                                background: "transparent",
-                                cursor: "pointer",
-                                textAlign: "left",
-                              }}>
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={url}
-                                alt="Produit"
-                                style={{
-                                  width: 128,
-                                  height: 98,
-                                  objectFit: "contain",
-                                  border: "1px solid #b8c1cc",
-                                  borderBottom: "none",
-                                  borderTopLeftRadius: 2,
-                                  borderTopRightRadius: 2,
-                                  display: "block",
-                                }}
-                              />
-                              <div
-                                style={{
-                                  height: 30,
-                                  background:
-                                    coverImageUrl === url ? "#627b86" : "transparent",
-                                  color: "white",
-                                  textAlign: "center",
-                                  fontSize: 14,
-                                  padding: "6px 4px",
-                                  border: "1px solid #b8c1cc",
-                                  borderTop: "none",
-                                  boxSizing: "border-box",
-                                }}>
-                                {coverImageUrl === url ? "Cover" : ""}
-                              </div>
-                            </button>
-                          ))}
-                        </InlineStack>
-
-                        {selectedImageUrl ? (
-                          <Box borderColor="border" borderRadius="200" padding="200">
-                            <BlockStack gap="200">
-                              <InlineStack align="space-between" blockAlign="center">
-                                <Checkbox
-                                  label="Image de couverture"
-                                  checked={coverImageUrl === selectedImageUrl}
-                                  // There is always a cover: to change it, tick another image.
-                                  disabled={coverImageUrl === selectedImageUrl}
-                                  onChange={() =>
-                                    setImages((prev) => [
-                                      selectedImageUrl,
-                                      ...prev.filter((img) => img !== selectedImageUrl),
-                                    ])
-                                  }
-                                />
-                                <InlineStack gap="200">
-                                  <Button
-                                    variant="plain"
-                                    icon={SearchIcon}
-                                    onClick={() => setZoomImageUrl(selectedImageUrl)}>
-                                    Zoomer
-                                  </Button>
-                                  <Button
-                                    variant="plain"
-                                    icon={XIcon}
-                                    onClick={() => setSelectedImageUrl(null)}
-                                    accessibilityLabel="Fermer"
-                                  />
-                                </InlineStack>
-                              </InlineStack>
-                              <InlineStack gap="200">
-                                <Button
-                                  tone="critical"
-                                  onClick={() => {
-                                    setImages((prev) =>
-                                      prev.filter((img) => img !== selectedImageUrl),
-                                    );
-                                    setSelectedImageUrl(null);
-                                  }}>
-                                  Supprimer
-                                </Button>
-                              </InlineStack>
-                              <QrStamp
-                                key={selectedImageUrl}
-                                imageUrl={selectedImageUrl}
-                                title={formState.title}
-                                slug={formState.slug}
-                                productPath={productPath}
-                                owner={mediaOwner}
-                                // Same place in the list, so a cover stays the cover.
-                                onReplace={(url) => {
-                                  setImages((prev) => prev.map((img) => (img === selectedImageUrl ? url : img)));
-                                  setSelectedImageUrl(url);
-                                }}
-                              />
-                            </BlockStack>
-                          </Box>
-                        ) : null}
-                      </InlineGrid>
-                    </Box>
-                  )}
-                  <ImagePromptHelper />
+                  <ProductImages
+                    images={images}
+                    onChange={setImages}
+                    onReplaced={(replacements) => {
+                      Object.keys(replacements).forEach((url) => replacedImagesRef.current.add(url));
+                      setVariants((prev) =>
+                        prev.map((variant) =>
+                          replacements[variant.image] ? { ...variant, image: replacements[variant.image] } : variant,
+                        ),
+                      );
+                    }}
+                    onBrowse={() => setIsMediaPickerOpen(true)}
+                    onZoom={setZoomImageUrl}
+                    title={formState.title}
+                    slug={formState.slug}
+                    productPath={productPath}
+                    owner={mediaOwner}
+                  />
                 </BlockStack>
 
                 <BlockStack gap="300">

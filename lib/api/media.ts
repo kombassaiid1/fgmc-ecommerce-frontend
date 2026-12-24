@@ -280,6 +280,13 @@ export async function deleteMedia(path: string): Promise<void> {
   });
 }
 
+/** Deletes a file only if nothing on the site uses it any more; says whether it did. */
+export async function deleteUnusedMedia(url: string): Promise<boolean> {
+  const query = new URLSearchParams({ url });
+  const result = await mediaRequest<{ deleted: boolean }>({ pathSuffix: `/unused?${query.toString()}`, method: "DELETE" });
+  return result.deleted;
+}
+
 /** With a search, lists the matching folders of the whole library instead of the content of `parentId`. */
 export async function listMediaFolders(parentId?: string | null, page = 1, search = ""): Promise<MediaFolderListing> {
   const query = new URLSearchParams({ page: String(page) });

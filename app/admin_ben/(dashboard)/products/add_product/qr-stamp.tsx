@@ -18,6 +18,9 @@ const BAND = 130;
 const QR_SIZE = 270;
 const MARGIN = 30;
 
+/** Pictures made here are uploaded as « …-qr.jpg », and the backend keeps that ending in their address. */
+const isStamped = (url: string) => /-qr\.(jpe?g|png|webp)(\?.*)?$/i.test(url);
+
 /** A square copy of the photo: QR code to the product in the top left corner, shop address centred below. */
 async function stamp(imageUrl: string, productUrl: string): Promise<Blob> {
   // Read as a file first: drawing a picture straight from another address would forbid saving the canvas.
@@ -55,36 +58,43 @@ async function stamp(imageUrl: string, productUrl: string): Promise<Blob> {
   );
 }
 
-/** « Ajouter QR code + adresse » : the selected photo is replaced by its version with them (the original stays in the media library). */
+type Result = { source: string; blob: Blob; preview: string; fileName: string };
+
+/**
+ * « Ajouter QR code + adresse » : each selected photo is replaced by its version with them
+ * (the originals are deleted once the product is saved). Photos that already have them are left alone.
+ */
 export function QrStamp({
-  imageUrl,
+  imageUrls,
   title,
   slug,
   productPath,
   owner,
   onReplace,
 }: {
-  imageUrl: string;
+  imageUrls: string[];
   title: string;
   slug: string;
   /** Shop path of the product; null without a slug. */
   productPath: string | null;
   owner: MediaOwner;
-  /** Puts the uploaded picture where the selected photo was. */
-  onReplace: (url: string) => void;
+  /** Puts each uploaded picture where its original was (old address -> new address). */
+  onReplace: (replacements: Record<string, string>) => void;
 }) {
-  const [result, setResult] = useState<{ blob: Blob; preview: string } | null>(null);
+  const [results, setResults] = useState<Result[]>([]);
   const [busy, setBusy] = useState<"creating" | "saving" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const ready = Boolean(title.trim() && slug.trim() && productPath);
+  const todo = imageUrls.filter((url) => !isStamped(url));
+  const hasName = Boolean(title.trim() && slug.trim() && productPath);
+  const ready = hasName && todo.length > 0;
   const productUrl = `${QR_ORIGIN}${productPath ?? ""}`;
-  const fileName = `${slug.trim()}-qr.jpg`;
-  const fail = (cause: unknown, fallback: string) => setError(cause instanceof Error && cause.message ? cause.message : fallback);
+  const several = imageUrls.length > 1;
+  const message = (cause: unknown, fallback: string) => (cause instanceof Error && cause.message ? cause.message : fallback);
 
   const close = () => {
-    if (result) URL.revokeObjectURL(result.preview);
-    setResult(null);
+    results.forEach((result) => URL.revokeObjectURL(result.preview));
+    setResults([]);
     setError(null);
   };
 
@@ -92,75 +102,118 @@ export function QrStamp({
     if (!ready) return;
     setBusy("creating");
     setError(null);
+    const made: Result[] = [];
     try {
-      const blob = await stamp(imageUrl, productUrl);
-      setResult({ blob, preview: URL.createObjectURL(blob) });
+      // One after the other: decoding several large photos at once can freeze the page.
+      for (const [index, source] of todo.entries()) {
+        const blob = await stamp(source, productUrl);
+        const number = todo.length > 1 ? `-${index + 1}` : "";
+        made.push({ source, blob, preview: URL.createObjectURL(blob), fileName: `${slug.trim()}${number}-qr.jpg` });
+      }
+      setResults(made);
     } catch (cause) {
-      fail(cause, "L'image n'a pas pu être créée.");
+      made.forEach((result) => URL.revokeObjectURL(result.preview));
+      setError(message(cause, "L'image n'a pas pu être créée."));
     } finally {
       setBusy(null);
     }
   };
 
-  const add = async () => {
-    if (!result) return;
+  const replace = async () => {
     setBusy("saving");
     setError(null);
-    try {
-      const media = await uploadMedia({
-        file: new File([result.blob], fileName, { type: "image/jpeg" }),
-        altText: title.trim(),
-        owner,
-      });
-      onReplace(media.url);
+    const replacements: Record<string, string> = {};
+    let failure: string | null = null;
+    for (const result of results) {
+      try {
+        const media = await uploadMedia({
+          file: new File([result.blob], result.fileName, { type: "image/jpeg" }),
+          altText: title.trim(),
+          owner,
+        });
+        replacements[result.source] = media.url;
+      } catch (cause) {
+        failure = message(cause, "L'image n'a pas pu être enregistrée.");
+        break;
+      }
+    }
+    setBusy(null);
+    // What was uploaded is kept, so trying again only sends the rest.
+    if (Object.keys(replacements).length) onReplace(replacements);
+    if (failure) {
+      results.filter((result) => replacements[result.source]).forEach((result) => URL.revokeObjectURL(result.preview));
+      setResults(results.filter((result) => !replacements[result.source]));
+      setError(failure);
+    } else {
       close();
-    } catch (cause) {
-      fail(cause, "L'image n'a pas pu être enregistrée.");
-    } finally {
-      setBusy(null);
     }
   };
 
   const download = () => {
-    if (!result) return;
-    const link = document.createElement("a");
-    link.href = result.preview;
-    link.download = fileName;
-    link.click();
+    for (const result of results) {
+      const link = document.createElement("a");
+      link.href = result.preview;
+      link.download = result.fileName;
+      link.click();
+    }
   };
 
   return (
     <BlockStack gap="100">
       <InlineStack>
         <Button onClick={() => void create()} loading={busy === "creating"} disabled={!ready}>
-          Ajouter QR code + adresse
+          {several && todo.length > 0 ? `Ajouter QR code + adresse (${todo.length})` : "Ajouter QR code + adresse"}
         </Button>
       </InlineStack>
-      {!ready ? (
+      {!hasName ? (
         <Text as="p" variant="bodySm" tone="subdued">
           Saisissez d&apos;abord le titre et le slug du produit.
         </Text>
+      ) : todo.length < imageUrls.length ? (
+        <Text as="p" variant="bodySm" tone="subdued">
+          {!several
+            ? "Cette photo a déjà le QR code et l'adresse."
+            : todo.length === 0
+              ? "Ces photos ont déjà le QR code et l'adresse."
+              : `${imageUrls.length - todo.length} photo(s) ont déjà le QR code : elles ne changent pas.`}
+        </Text>
       ) : null}
-      {error && !result ? (
+      {error && results.length === 0 ? (
         <Text as="p" variant="bodySm" tone="critical">
           {error}
         </Text>
       ) : null}
 
-      {result ? (
+      {results.length > 0 ? (
         <Modal
           open
           onClose={close}
-          title="Photo avec QR code"
-          primaryAction={{ content: "Remplacer la photo", onAction: () => void add(), loading: busy === "saving" }}
+          title={results.length > 1 ? `${results.length} photos avec QR code` : "Photo avec QR code"}
+          primaryAction={{
+            content: results.length > 1 ? `Remplacer les ${results.length} photos` : "Remplacer la photo",
+            onAction: () => void replace(),
+            loading: busy === "saving",
+          }}
           secondaryActions={[{ content: "Télécharger", onAction: download }, { content: "Annuler", onAction: close }]}
         >
           <Modal.Section>
             <BlockStack gap="200">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={result.preview} alt="Aperçu avec QR code" style={{ width: "100%", maxWidth: 420, margin: "0 auto", border: "1px solid var(--p-color-border)" }} />
+              <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8 }}>
+                {results.map((result) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={result.source}
+                    src={result.preview}
+                    alt="Aperçu avec QR code"
+                    style={{ width: results.length > 1 ? 180 : "100%", maxWidth: 420, border: "1px solid var(--p-color-border)" }}
+                  />
+                ))}
+              </div>
               <Text as="p" variant="bodySm" tone="subdued">
                 {`Le QR code ouvre : ${productUrl}`}
+              </Text>
+              <Text as="p" variant="bodySm" tone="caution">
+                Quand vous enregistrez le produit, la photo sans QR code est supprimée définitivement du stockage, sauf si elle sert ailleurs sur le site.
               </Text>
               {error ? (
                 <Text as="p" tone="critical">
