@@ -120,6 +120,13 @@ export const updateAdminClient = (id: string, payload: AdminClientUpdate) =>
 export const deleteAdminClient = (id: string) =>
   request<{ deleted: true }>(`/${id}`, { method: "DELETE" });
 
+/** Ids of the customers who have the shop open right now. */
+export async function listOnlineClientIds(): Promise<string[]> {
+  const response = await fetch("/api/admin/remote-assist/online", { cache: "no-store" });
+  if (!response.ok) throw new Error(`Erreur ${response.status}`);
+  return ((await response.json()) as { ids: string[] }).ids;
+}
+
 /** One-time code (60 s) opening the customer's storefront session. */
 export const createClientImpersonationCode = (id: string) =>
   request<{ code: string }>(`/${id}/impersonate`, { method: "POST" });

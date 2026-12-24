@@ -7,23 +7,35 @@ import type { eventWithTime } from "@rrweb/types";
 
 import { ApiError, apiRequest } from "@/lib/api/http-client";
 import { getClientSession } from "@/lib/client-auth";
-import { applyCommand, type AssistCommand, type AssistStatus } from "@/lib/remote-assist";
+import { applyCommand, createRemoteHover, type AssistCommand, type AssistStatus } from "@/lib/remote-assist";
 
 /** Kept in sessionStorage: it belongs to this tab only, and survives a change of page or a reload. */
 const STORAGE_KEY = "fgmc_remote_assist";
 const ASK_EVERY_MS = 4000;
-const SEND_EVERY_MS = 100;
+/** A tab in the background still says it is there (the admin's "En ligne"), only less often. */
+const ASK_HIDDEN_EVERY_MS = 30_000;
+const SEND_EVERY_MS = 40;
+/** With nothing to send, the tab still says it is there. */
+const HEARTBEAT_MS = 3000;
+/** Bodies bigger than this are compressed: a whole page is a couple of megabytes. */
+const COMPRESS_OVER = 8000;
 
 type Assist = { id: string; adminName: string };
 
-function api<T>(path: string, body?: unknown): Promise<T> {
+async function api<T>(path: string, body?: unknown): Promise<T> {
   const token = getClientSession()?.token;
-  if (!token) return Promise.reject(new ApiError("Non connecté.", 401));
+  if (!token) throw new ApiError("Non connecté.", 401);
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+  let payload: BodyInit | undefined = body === undefined ? undefined : JSON.stringify(body);
+  if (typeof payload === "string" && payload.length > COMPRESS_OVER && typeof CompressionStream !== "undefined") {
+    payload = await new Response(new Blob([payload]).stream().pipeThrough(new CompressionStream("gzip"))).blob();
+    headers["Content-Encoding"] = "gzip";
+  }
   return apiRequest<T>({
     path: `/remote-assist${path}`,
     method: body === undefined ? "GET" : "POST",
-    body: body === undefined ? undefined : JSON.stringify(body),
-    headers: { Authorization: `Bearer ${token}` },
+    body: payload,
+    headers,
     timeoutMs: 30_000,
   });
 }
@@ -71,7 +83,7 @@ export function RemoteAssistHost() {
     const ask = async () => {
       const token = getClientSession()?.token;
       if (!token) setRequest(null);
-      else if (token !== refusedToken && document.visibilityState === "visible") {
+      else if (token !== refusedToken) {
         try {
           const answer = await api<{ request: Assist | null }>("/pending");
           if (!stopped) setRequest(answer.request);
@@ -80,12 +92,20 @@ export function RemoteAssistHost() {
           if (error instanceof ApiError && error.status === 403) refusedToken = token;
         }
       }
-      if (!stopped) timer = setTimeout(ask, ASK_EVERY_MS);
+      if (!stopped) timer = setTimeout(ask, document.visibilityState === "visible" ? ASK_EVERY_MS : ASK_HIDDEN_EVERY_MS);
     };
     void ask();
+    // Coming back to the tab: do not wait for the slow timer to show a request.
+    const comeBack = () => {
+      if (document.visibilityState !== "visible") return;
+      clearTimeout(timer);
+      void ask();
+    };
+    document.addEventListener("visibilitychange", comeBack);
     return () => {
       stopped = true;
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", comeBack);
     };
   }, [inShop, active]);
 
@@ -108,34 +128,64 @@ export function RemoteAssistHost() {
     let stopRecording: (() => void) | undefined;
     let releaseLock: (() => void) | undefined;
     let timer: ReturnType<typeof setTimeout>;
+    let inboxTimer: ReturnType<typeof setTimeout>;
+    let lastSent = 0;
+    let hover: ReturnType<typeof createRemoteHover> | undefined;
     const queue: eventWithTime[] = [];
+
+    /** The session is over, or this is no longer the customer: stop. */
+    const over = (error: unknown) => {
+      if (!(error instanceof ApiError) || ![401, 403, 404].includes(error.status)) return false;
+      stop(false);
+      return true;
+    };
 
     const share = async () => {
       const { record } = await import("rrweb");
       if (stopped) return;
+      hover = createRemoteHover();
       stopRecording = record({
         emit: (event) => void queue.push(event),
         maskInputOptions: { password: true },
-        checkoutEveryNms: 120_000,
-        sampling: { mousemove: 40, mousemoveCallback: 100, scroll: 50 },
+        sampling: { mousemove: 40, mousemoveCallback: 80, scroll: 50 },
       });
 
       const send = async () => {
         if (!getClientSession()?.token) return stop(false);
-        const events = queue.splice(0);
+        if (queue.length || Date.now() - lastSent >= HEARTBEAT_MS) {
+          const events = queue.splice(0);
+          lastSent = Date.now();
+          try {
+            const answer = await api<{ status: AssistStatus; commands: AssistCommand[] }>(`/${active.id}/events`, { events });
+            if (stopped) return;
+            if (answer.status !== "active") return stop(false);
+            if (answer.commands.some((command) => command.type === "snapshot")) record.takeFullSnapshot();
+          } catch (error) {
+            if (over(error)) return;
+            // What was not delivered is lost: send a complete picture again.
+            if (events.length) record.takeFullSnapshot();
+          }
+        }
+        if (!stopped) timer = setTimeout(send, SEND_EVERY_MS);
+      };
+
+      // The admin's actions arrive on their own line, the moment they are made.
+      const receive = async () => {
+        let wait = 0;
         try {
-          const answer = await api<{ status: AssistStatus; commands: AssistCommand[] }>(`/${active.id}/events`, { events });
+          const answer = await api<{ status: AssistStatus; commands: AssistCommand[] }>(`/${active.id}/inbox`, {});
           if (stopped) return;
           if (answer.status !== "active") return stop(false);
           for (const command of answer.commands) {
-            if (command.type === "snapshot") record.takeFullSnapshot();
-            else if (command.type === "pointer") {
+            if (command.type === "pointer") {
+              hover?.move(command.x, command.y);
               if (cursor.current) {
                 cursor.current.style.transform = `translate(${command.x}px, ${command.y}px)`;
                 cursor.current.style.opacity = "1";
               }
             } else {
               try {
+                if (command.type === "click") hover?.move(command.x, command.y);
                 applyCommand(command, (id) => record.mirror.getNode(id));
               } catch {
                 // one command that cannot be done must not end the help session
@@ -143,13 +193,14 @@ export function RemoteAssistHost() {
             }
           }
         } catch (error) {
-          if (error instanceof ApiError && [401, 403, 404].includes(error.status)) return stop(false);
-          // What was not delivered is lost: send a complete picture again.
-          if (events.length) record.takeFullSnapshot();
+          if (over(error)) return;
+          wait = 1000;
         }
-        if (!stopped) timer = setTimeout(send, SEND_EVERY_MS);
+        if (!stopped) inboxTimer = setTimeout(receive, wait);
       };
+
       void send();
+      void receive();
     };
 
     // A duplicated tab copies sessionStorage: only one tab at a time may be the shared one.
@@ -166,7 +217,9 @@ export function RemoteAssistHost() {
     return () => {
       stopped = true;
       clearTimeout(timer);
+      clearTimeout(inboxTimer);
       stopRecording?.();
+      hover?.dispose();
       releaseLock?.();
     };
   }, [active, inShop, stop]);
@@ -232,7 +285,7 @@ export function RemoteAssistHost() {
           </div>
           {/* Zero size, so that the admin's copy of the page shows nothing here. */}
           <div aria-hidden className="rr-block pointer-events-none fixed left-0 top-0 z-[2147483001] size-0">
-            <div ref={cursor} className="absolute opacity-0 transition-transform duration-150 motion-reduce:transition-none">
+            <div ref={cursor} className="absolute opacity-0 transition-transform duration-75 motion-reduce:transition-none">
               <MousePointer2 className="size-6 fill-red-600 text-white drop-shadow" />
             </div>
           </div>

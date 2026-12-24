@@ -104,11 +104,12 @@ function scroll(node: Element | null, dx: number, dy: number) {
     const vertical = dy !== 0 && /(auto|scroll)/.test(style.overflowY) && element.scrollHeight > element.clientHeight;
     const horizontal = dx !== 0 && /(auto|scroll)/.test(style.overflowX) && element.scrollWidth > element.clientWidth;
     if (vertical || horizontal) {
-      element.scrollBy(dx, dy);
+      element.scrollBy({ left: dx, top: dy, behavior: "instant" });
       return;
     }
   }
-  window.scrollBy(dx, dy);
+  // Instant: the page's smooth scrolling would add its own delay to every step.
+  window.scrollBy({ left: dx, top: dy, behavior: "instant" });
 }
 
 /** `nodeOf` turns the number the admin's copy of the page uses back into the real element. */
@@ -141,4 +142,80 @@ export function applyCommand(command: AssistCommand, nodeOf: (id: number) => Nod
       scroll(element(command.id), command.dx, command.dy);
       break;
   }
+}
+
+const HOVER = "data-remote-hover";
+/** `:hover` in a selector, not the `\:hover` that is part of a class name. */
+const HOVER_PSEUDO = /(?<!\\):hover/g;
+
+/** The page's hover rules, rewritten to apply to what carries our attribute. */
+function hoverRules(rules: CSSRuleList): string {
+  let css = "";
+  for (const rule of Array.from(rules)) {
+    const text = rule.cssText;
+    HOVER_PSEUDO.lastIndex = 0;
+    if (!HOVER_PSEUDO.test(text)) continue;
+    if (rule instanceof CSSStyleRule) css += text.replace(HOVER_PSEUDO, `[${HOVER}]`);
+    else if ("cssRules" in rule) {
+      // @media, @layer…: keep the condition around the rules inside.
+      css += `${text.slice(0, text.indexOf("{"))}{${hoverRules((rule as CSSGroupingRule).cssRules)}}`;
+    }
+  }
+  return css;
+}
+
+/**
+ * A script cannot make the browser think the mouse is somewhere, so CSS `:hover` (the category menus) would never
+ * show for the admin. This copies the hover styles onto an attribute, and puts that attribute under their pointer.
+ */
+export function createRemoteHover() {
+  const style = document.createElement("style");
+  let sheetCount = -1;
+  let hovered: Element[] = [];
+
+  /** Again when a new page brings new stylesheets. */
+  const refresh = () => {
+    const sheets = Array.from(document.styleSheets).filter((sheet) => sheet.ownerNode !== style);
+    if (sheets.length === sheetCount) return;
+    sheetCount = sheets.length;
+    style.textContent = sheets
+      .map((sheet) => {
+        try {
+          return hoverRules(sheet.cssRules);
+        } catch {
+          return ""; // a stylesheet from another site cannot be read
+        }
+      })
+      .join("\n");
+    document.head.appendChild(style);
+  };
+
+  const move = (x: number, y: number) => {
+    refresh();
+    const target = document.elementFromPoint(x, y);
+    const previous = hovered[0] ?? null;
+    if (target === previous) return;
+
+    const chain: Element[] = [];
+    for (let element = target; element; element = element.parentElement) chain.push(element);
+    for (const element of hovered) if (!chain.includes(element)) element.removeAttribute(HOVER);
+    for (const element of chain) element.setAttribute(HOVER, "");
+    hovered = chain;
+
+    // For the menus driven by script: React works out "enter" and "leave" from these two.
+    const options = { bubbles: true, cancelable: true, composed: true, view: window, clientX: x, clientY: y };
+    previous?.dispatchEvent(new PointerEvent("pointerout", { ...options, pointerType: "mouse", relatedTarget: target }));
+    previous?.dispatchEvent(new MouseEvent("mouseout", { ...options, relatedTarget: target }));
+    target?.dispatchEvent(new PointerEvent("pointerover", { ...options, pointerType: "mouse", relatedTarget: previous }));
+    target?.dispatchEvent(new MouseEvent("mouseover", { ...options, relatedTarget: previous }));
+  };
+
+  const dispose = () => {
+    for (const element of hovered) element.removeAttribute(HOVER);
+    hovered = [];
+    style.remove();
+  };
+
+  refresh();
+  return { move, dispose };
 }

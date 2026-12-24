@@ -45,6 +45,7 @@ import {
   EMPTY_CLIENT_FILTERS,
   getAdminClientStats,
   listAdminClients,
+  listOnlineClientIds,
   openClientAccount,
   updateAdminClient,
   type AdminClient,
@@ -64,7 +65,7 @@ const YES_NO = [
 /** Table column index -> backend sort key (columns without a key are not sortable). */
 const HEADINGS = [
   "", "Titre", "Prénom", "Nom", "E-mail", "Téléphone", "Société", "Ventes",
-  "Activé", "Newsletter", "Offres partenaires", "Inscription", "Dernière visite", "Actions",
+  "Activé", "Newsletter", "Offres partenaires", "Inscription", "Présence", "Actions",
 ];
 const SORT_KEYS: Array<string | null> = [
   null, null, "firstName", "lastName", "email", null, "company", null, null, null, null, "createdAt", "lastVisitAt", null,
@@ -158,6 +159,9 @@ export default function AdminClientsPage() {
     placeholderData: keepPreviousData,
   });
   const statsQuery = useQuery({ queryKey: ["admin-clients-stats"], queryFn: getAdminClientStats });
+
+  const onlineQuery = useQuery({ queryKey: ["admin-clients-online"], queryFn: listOnlineClientIds, refetchInterval: 10_000 });
+  const onlineIds = useMemo(() => new Set(onlineQuery.data), [onlineQuery.data]);
 
   const clients = useMemo(() => listQuery.data?.data ?? [], [listQuery.data]);
   const total = listQuery.data?.meta.total ?? statsQuery.data?.total ?? 0;
@@ -286,7 +290,14 @@ export default function AdminClientsPage() {
     <FlagToggle key="n" value={client.newsletter} label="Newsletter" disabled={!canEdit} onToggle={() => toggle(client, "newsletter")} />,
     <FlagToggle key="p" value={client.partnerOffers} label="Offres partenaires" disabled={!canEdit} onToggle={() => toggle(client, "partnerOffers")} />,
     formatDate(client.createdAt),
-    formatDate(client.lastVisitAt),
+    onlineIds.has(client.id) ? (
+      <Badge key="presence" tone="success" progress="complete">En ligne</Badge>
+    ) : (
+      <BlockStack key="presence" gap="050">
+        <Badge progress="incomplete">Hors ligne</Badge>
+        {client.lastVisitAt ? <Text as="span" variant="bodySm" tone="subdued">{formatDate(client.lastVisitAt)}</Text> : null}
+      </BlockStack>
+    ),
     <ButtonGroup key="act" variant="segmented">
       <Tooltip content="Voir la fiche client">
         <Button icon={ViewIcon} accessibilityLabel="Voir la fiche client" url={`/admin_ben/clients/${client.id}`} />

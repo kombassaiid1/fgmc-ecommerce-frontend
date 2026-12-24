@@ -11,7 +11,7 @@ import type { AssistCommand, AssistStatus } from "@/lib/remote-assist";
 /** The server holds each request until there is news, so this is only a breath between two of them. */
 const POLL_MS = 30;
 /** Kept behind the customer by this much, to replay movements at their real pace. */
-const BUFFER_MS = 120;
+const BUFFER_MS = 50;
 const KEYS = ["Backspace", "Delete", "Enter", "Escape", "Tab", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
 
 type Status = AssistStatus | "starting" | "error";
@@ -56,16 +56,34 @@ export function RemoteAssistViewer({ clientId, onClose }: { clientId: string; on
   const keyboard = useRef<HTMLTextAreaElement>(null);
   const replayer = useRef<Replayer | null>(null);
   const sessionId = useRef<string | null>(null);
-  const sending = useRef<Promise<unknown>>(Promise.resolve());
+  const outbox = useRef<AssistCommand[]>([]);
+  const sending = useRef(false);
   const lastPointer = useRef(0);
 
   const scale = page.width ? Math.min(stageSize.width / page.width, stageSize.height / page.height) : 1;
 
-  /** One at a time, so that typing arrives in order. */
+  /**
+   * One request at a time, so that actions arrive in order. What happens while it travels leaves together in the
+   * next one, with pointer moves, scrolling and typing merged: nothing piles up on a slow line.
+   */
   const send = useCallback((command: AssistCommand) => {
-    const id = sessionId.current;
-    if (!id) return;
-    sending.current = sending.current.then(() => api(`/${id}/commands`, { commands: [command] }).catch(() => {}));
+    if (!sessionId.current) return;
+    const queue = outbox.current;
+    const last = queue[queue.length - 1];
+    if (command.type === "pointer" && last?.type === "pointer") queue[queue.length - 1] = command;
+    else if (command.type === "scroll" && last?.type === "scroll" && last.id === command.id) {
+      queue[queue.length - 1] = { ...command, dx: last.dx + command.dx, dy: last.dy + command.dy };
+    } else if (command.type === "text" && last?.type === "text") queue[queue.length - 1] = { type: "text", text: last.text + command.text };
+    else queue.push(command);
+
+    if (sending.current) return;
+    sending.current = true;
+    void (async () => {
+      while (outbox.current.length && sessionId.current) {
+        await api(`/${sessionId.current}/commands`, { commands: outbox.current.splice(0, 50) }).catch(() => {});
+      }
+      sending.current = false;
+    })();
   }, []);
 
   useEffect(() => {
@@ -139,7 +157,14 @@ export function RemoteAssistViewer({ clientId, onClose }: { clientId: string; on
           setOnline(answer.online);
 
           if (answer.events.length && !replayer.current && screen.current) {
-            replayer.current = new Replayer([], { root: screen.current, liveMode: true, mouseTail: false, showWarning: false });
+            replayer.current = new Replayer([], {
+              root: screen.current,
+              liveMode: true,
+              mouseTail: false,
+              showWarning: false,
+              // The customer's banner is left out of the copy: do not draw the empty box standing for it.
+              insertStyleRules: [".rr-block { visibility: hidden !important; }"],
+            });
             replayer.current.on("resize", (size) => setPage(size as { width: number; height: number }));
             liveSince = Date.now();
             replayer.current.startLive(liveSince);
@@ -240,6 +265,9 @@ export function RemoteAssistViewer({ clientId, onClose }: { clientId: string; on
           <InlineStack gap="300" blockAlign="center">
             <Text as="h2" variant="headingMd">{clientName}</Text>
             <span role="status"><Text as="span" tone="subdued">{MESSAGES[status]}</Text></span>
+            {active && page.width ? (
+              <Text as="span" tone="subdued">{`Fenêtre du client : ${page.width} × ${page.height}`}</Text>
+            ) : null}
           </InlineStack>
           {choice && active ? (
             <Select label="Choisir dans la liste" labelInline options={choice.options} value={choice.value}
@@ -264,13 +292,15 @@ export function RemoteAssistViewer({ clientId, onClose }: { clientId: string; on
         <Banner tone="warning">Ce client ne semble pas avoir le site ouvert et connecté à son compte en ce moment.</Banner>
       ) : null}
 
-      <div ref={stage} style={{ flex: 1, minHeight: 0, margin: "var(--p-space-100)", position: "relative", overflow: "hidden" }}>
+      <div ref={stage} style={{ flex: 1, minHeight: 0, margin: "var(--p-space-100)", position: "relative", overflow: "hidden", background: active ? "#1f2023" : undefined }}>
         {status === "starting" || status === "pending" ? (
           <InlineStack align="center"><Spinner accessibilityLabel={MESSAGES[status]} /></InlineStack>
         ) : null}
 
         <div style={{
-          position: "absolute", left: Math.max(0, (stageSize.width - page.width * scale) / 2), top: 0,
+          position: "absolute",
+          // In the middle: the customer's window rarely has the same shape as the admin's.
+          left: Math.max(0, (stageSize.width - page.width * scale) / 2), top: Math.max(0, (stageSize.height - page.height * scale) / 2),
           width: page.width * scale, height: page.height * scale, visibility: active && page.width ? "visible" : "hidden",
         }}>
           <div ref={screen} style={{ width: page.width, height: page.height, transform: `scale(${scale})`, transformOrigin: "top left", background: "white" }} />
@@ -278,7 +308,7 @@ export function RemoteAssistViewer({ clientId, onClose }: { clientId: string; on
             style={{ position: "absolute", inset: 0, cursor: "default", outline: "1px solid var(--p-color-border)" }}
             onClick={handleClick}
             onPointerMove={(event) => {
-              if (Date.now() - lastPointer.current < 120) return;
+              if (Date.now() - lastPointer.current < 40) return;
               lastPointer.current = Date.now();
               send({ type: "pointer", ...pointAt(event) });
             }}
