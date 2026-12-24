@@ -190,17 +190,24 @@ export function createRemoteHover() {
     document.head.appendChild(style);
   };
 
-  const move = (x: number, y: number) => {
+  /** Marks what is under a pointer, and everything around it. */
+  const follow = (target: Element | null) => {
     refresh();
-    const target = document.elementFromPoint(x, y);
-    const previous = hovered[0] ?? null;
-    if (target === previous) return;
+    if (target === (hovered[0] ?? null)) return false;
 
     const chain: Element[] = [];
     for (let element = target; element; element = element.parentElement) chain.push(element);
     for (const element of hovered) if (!chain.includes(element)) element.removeAttribute(HOVER);
     for (const element of chain) element.setAttribute(HOVER, "");
     hovered = chain;
+    return true;
+  };
+
+  /** The admin's pointer: the page must also believe the mouse is there. */
+  const move = (x: number, y: number) => {
+    const previous = hovered[0] ?? null;
+    const target = document.elementFromPoint(x, y);
+    if (!follow(target)) return;
 
     // For the menus driven by script: React works out "enter" and "leave" from these two.
     const options = { bubbles: true, cancelable: true, composed: true, view: window, clientX: x, clientY: y };
@@ -217,5 +224,5 @@ export function createRemoteHover() {
   };
 
   refresh();
-  return { move, dispose };
+  return { move, follow, dispose };
 }

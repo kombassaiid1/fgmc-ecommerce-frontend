@@ -140,6 +140,12 @@ export function RemoteAssistHost() {
       return true;
     };
 
+    // The customer's own pointer is marked too, so that the admin sees the menus it opens.
+    const ownPointer = (event: PointerEvent) => {
+      if (event.isTrusted && event.target instanceof Element) hover?.follow(event.target);
+    };
+    document.addEventListener("pointerover", ownPointer, { passive: true });
+
     const share = async () => {
       const { record } = await import("rrweb");
       if (stopped) return;
@@ -147,6 +153,11 @@ export function RemoteAssistHost() {
       stopRecording = record({
         emit: (event) => void queue.push(event),
         maskInputOptions: { password: true },
+        // The admin's browser loads the shop's stylesheets itself (same site): a page is many times lighter to send.
+        inlineStylesheet: false,
+        slimDOMOptions: "all",
+        // Do not wait for every picture of a new page before showing it.
+        recordAfter: "DOMContentLoaded",
         sampling: { mousemove: 40, mousemoveCallback: 80, scroll: 50 },
       });
 
@@ -218,6 +229,7 @@ export function RemoteAssistHost() {
       stopped = true;
       clearTimeout(timer);
       clearTimeout(inboxTimer);
+      document.removeEventListener("pointerover", ownPointer);
       stopRecording?.();
       hover?.dispose();
       releaseLock?.();

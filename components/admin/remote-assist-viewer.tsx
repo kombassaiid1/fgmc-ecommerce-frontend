@@ -40,6 +40,18 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
   return data as T;
 }
 
+/**
+ * The customer's banner is left out of the copy: do not draw the empty box standing for it. Added here because
+ * rrweb's own style rules are lost once the copy loads the shop's stylesheets; so is the one hiding <noscript>.
+ */
+function hideLeftovers(page: Document | null) {
+  if (!page?.head || page.getElementById("remote-assist-hide")) return;
+  const style = page.createElement("style");
+  style.id = "remote-assist-hide";
+  style.textContent = ".rr-block { visibility: hidden !important; } noscript { display: none !important; }";
+  page.head.appendChild(style);
+}
+
 /** The admin's side of remote help: a live copy of the customer's tab that can be clicked, typed in and scrolled. */
 export function RemoteAssistViewer({ clientId, onClose }: { clientId: string; onClose: () => void }) {
   const [clientName, setClientName] = useState("Client");
@@ -108,6 +120,8 @@ export function RemoteAssistViewer({ clientId, onClose }: { clientId: string; on
         played = true;
       }
       // rrweb only draws the pointer of past events when told to.
+      // On every frame: the copy is rebuilt for each new page, later than the events that ask for it.
+      if (current) hideLeftovers(current.iframe.contentDocument);
       if (played) (current as unknown as { emitter: { emit: (name: string) => void } }).emitter.emit("flush");
       frame = requestAnimationFrame(play);
     };
@@ -157,14 +171,7 @@ export function RemoteAssistViewer({ clientId, onClose }: { clientId: string; on
           setOnline(answer.online);
 
           if (answer.events.length && !replayer.current && screen.current) {
-            replayer.current = new Replayer([], {
-              root: screen.current,
-              liveMode: true,
-              mouseTail: false,
-              showWarning: false,
-              // The customer's banner is left out of the copy: do not draw the empty box standing for it.
-              insertStyleRules: [".rr-block { visibility: hidden !important; }"],
-            });
+            replayer.current = new Replayer([], { root: screen.current, liveMode: true, mouseTail: false, showWarning: false });
             replayer.current.on("resize", (size) => setPage(size as { width: number; height: number }));
             liveSince = Date.now();
             replayer.current.startLive(liveSince);
