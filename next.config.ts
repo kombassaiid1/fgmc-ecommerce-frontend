@@ -10,7 +10,7 @@ const projectRoot = path.dirname(fileURLToPath(import.meta.url));
  */
 function imageRemotePatterns(): NonNullable<NonNullable<NextConfig["images"]>["remotePatterns"]> {
   const urls = [
-    "https://supabase.cliniquemachineacoudre.fr",
+    "https://supabase.francegeneralemachinesacoudre.fr",
     process.env.NEXT_PUBLIC_BACKEND_API_URL,
     process.env.NEXT_PUBLIC_API_URL,
     ...(process.env.NEXT_PUBLIC_IMAGE_HOSTS ?? "").split(","),

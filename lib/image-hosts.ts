@@ -8,7 +8,7 @@
  *
  * An image from any other host (or from localhost in development) is still shown, just as it is, without optimization.
  */
-const DEFAULT_HOSTS = ["supabase.cliniquemachineacoudre.fr"];
+const DEFAULT_HOSTS = ["supabase.francegeneralemachinesacoudre.fr"];
 
 function hostOf(value: string | undefined): string | null {
   if (!value?.trim()) return null;

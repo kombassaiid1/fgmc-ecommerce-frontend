@@ -1,62 +1,596 @@
-.panel {
-  border: 1px dashed #c7c7c7;
+/*
+ * A desktop window in the manner of macOS. Its palette is declared once, as tokens,
+ * on .desktop; spacing and text colours come from the Polaris tokens of the admin.
+ */
+.desktop {
+  display: flex;
+  flex-direction: column;
+  /* The screen, less the top bar and the space around the page. */
+  min-height: calc(100dvh - var(--pg-top-bar-height, 3.5rem) - 1.5rem);
+  --mac-wall-a: #5b8fd6;
+  --mac-wall-b: #9a86d3;
+  --mac-wall-c: #e7a7a0;
+  --mac-chrome: #ececee;
+  --mac-sidebar: #e4e5e9;
+  --mac-surface: #ffffff;
+  --mac-line: #d2d2d7;
+  --mac-accent: #0a64d8;
+  --mac-on-accent: #ffffff;
+  --mac-tint: #dcdde1;
+  --mac-folder-back: #3d9bd8;
+  --mac-folder-front: #6fc2f2;
+  --mac-close: #ff5f57;
+  --mac-minimize: #febc2e;
+  --mac-zoom: #28c840;
+  position: relative;
+  min-width: 0;
+  padding: var(--p-space-600);
+  border-radius: var(--p-border-radius-300);
+  background: linear-gradient(150deg, var(--mac-wall-a), var(--mac-wall-b) 55%, var(--mac-wall-c));
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+
+.desktop ul,
+.desktop ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.window {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--mac-line);
   border-radius: 12px;
-  padding: 12px;
-  background: linear-gradient(180deg, #fafafa 0%, #f4f4f4 100%);
+  background: var(--mac-surface);
+  box-shadow: 0 24px 48px -16px rgb(0 0 0 / 35%);
 }
 
-.dropZone {
-  min-height: 140px;
+.titleBar,
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--p-space-200);
+  padding: var(--p-space-200) var(--p-space-300);
+  background: var(--mac-chrome);
 }
 
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 14px;
+.titleBar {
+  border-radius: 11px 11px 0 0;
 }
 
-.mediaCard {
-  border: 1px solid #e3e3e3;
-  border-radius: 12px;
-  background: #ffffff;
+.toolbar {
+  border-bottom: 1px solid var(--mac-line);
+}
+
+.lights {
+  display: flex;
+  gap: var(--p-space-200);
+  margin-right: var(--p-space-200);
+}
+
+.lights i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--mac-close);
+}
+
+.lights i:nth-child(2) {
+  background: var(--mac-minimize);
+}
+
+.lights i:nth-child(3) {
+  background: var(--mac-zoom);
+}
+
+.windowTitle {
+  flex: 1 1 8rem;
+  min-width: 0;
+  margin: 0;
   overflow: hidden;
+  font-size: var(--p-font-size-350);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.mediaPreview {
-  height: 150px;
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 24rem;
+}
+
+.sidebar {
+  flex: 0 0 12rem;
+  padding: var(--p-space-300) var(--p-space-200);
+  border-right: 1px solid var(--mac-line);
+  background: var(--mac-sidebar);
+}
+
+.sidebarTitle {
+  padding: 0 var(--p-space-200) var(--p-space-100);
+  color: var(--p-color-text-secondary);
+  font-size: var(--p-font-size-275);
+  font-weight: 700;
+}
+
+.sidebarEntry,
+.crumb,
+.itemButton {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sidebarEntry {
+  display: flex;
+  align-items: center;
+  gap: var(--p-space-200);
+  width: 100%;
+  min-height: 2rem;
+  padding: var(--p-space-100) var(--p-space-200);
+  border-radius: 6px;
+  text-align: left;
+}
+
+.sidebarEntry:hover,
+.sidebarEntry[aria-current="page"] {
+  background: var(--mac-tint);
+}
+
+.sidebarEntry[aria-current="page"] {
+  font-weight: 600;
+}
+
+.sidebarIcon {
+  display: flex;
+  flex: none;
+  width: 1.1rem;
+}
+
+.sidebarEntry:focus-visible,
+.crumb:focus-visible,
+.itemButton:focus-visible {
+  outline: 2px solid var(--mac-accent);
+  outline-offset: -2px;
+}
+
+.sidebarEntry[data-drop-over],
+.crumb[data-drop-over] {
+  background: var(--mac-accent);
+  color: var(--mac-on-accent);
+}
+
+.content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--p-space-300);
+  min-width: 0;
+  padding: var(--p-space-300);
+}
+
+/* The whole empty area deselects. */
+.content > section {
+  flex: 1;
+}
+
+.note {
+  margin-bottom: var(--p-space-200);
+  color: var(--p-color-text-secondary);
+}
+
+.uploadPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--p-space-200);
+  padding: var(--p-space-300) var(--p-space-400);
+  border: 1px solid var(--p-color-border);
+  border-radius: var(--p-border-radius-300);
+  background: var(--p-color-bg-surface-secondary);
+}
+
+.truncate {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+ul.problemList,
+ul.deleteList {
+  list-style: disc;
+  padding-left: var(--p-space-500);
+  overflow-wrap: anywhere;
+}
+
+ul.deleteList {
+  max-height: 10rem;
+  overflow-y: auto;
+}
+
+.search {
+  display: flex;
+  flex: 1 1 16rem;
+  align-items: center;
+  gap: var(--p-space-200);
+  min-width: 0;
+}
+
+.searchField {
+  flex: 1;
+  min-width: 0;
+}
+
+.filters {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 2px;
+}
+
+.filters > div {
+  flex-wrap: nowrap;
+}
+
+ul.icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(45%, 8.5rem), 1fr));
+  align-items: start;
+  gap: var(--p-space-200);
+}
+
+.item {
+  position: relative;
+  min-width: 0;
+  border-radius: 8px;
+  user-select: none;
+}
+
+.itemButton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--p-space-100);
+  width: 100%;
+  padding: var(--p-space-200);
+  border-radius: 8px;
+  text-align: center;
+}
+
+.art {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f6f6f7;
-  border-bottom: 1px solid #ececec;
+  width: 100%;
+  height: 5.5rem;
+  padding: var(--p-space-100);
+  border-radius: 8px;
+  pointer-events: none;
+}
+
+.folderShape {
+  width: 100%;
+  max-width: 5.5rem;
+  max-height: 100%;
+}
+
+.folderBack {
+  fill: var(--mac-folder-back);
+}
+
+.folderFront {
+  fill: var(--mac-folder-front);
 }
 
 .thumb {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  max-width: 100%;
+  max-height: 100%;
+  border: 1px solid var(--mac-line);
+  border-radius: 3px;
+  object-fit: contain;
 }
 
-.meta {
-  padding: 10px;
-}
-
-.filename {
-  display: -webkit-box;
-  -webkit-line-clamp: 1;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  word-break: break-word;
-}
-
-.subline {
-  color: #6d7175;
-  font-size: 12px;
-}
-
-.actions {
+.document {
   display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 8px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--p-space-100);
+  width: 4rem;
+  height: 100%;
+  border: 1px solid var(--mac-line);
+  border-radius: 4px;
+  background: var(--mac-surface);
+  font-size: var(--p-font-size-275);
+  font-weight: 700;
+}
+
+.name {
+  display: -webkit-box;
+  max-width: 100%;
+  padding: 0 var(--p-space-100);
+  overflow: hidden;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.info {
+  color: var(--p-color-text-secondary);
+  font-size: var(--p-font-size-275);
+}
+
+.item:hover .art,
+.itemSelected .art {
+  background: var(--mac-chrome);
+}
+
+.itemSelected .art {
+  background: var(--mac-tint);
+}
+
+.itemSelected .name {
+  background: var(--mac-accent);
+  color: var(--mac-on-accent);
+}
+
+.itemDragged {
+  opacity: 0.45;
+}
+
+.item[data-drop-over] {
+  background: var(--mac-tint);
+  box-shadow: inset 0 0 0 2px var(--mac-accent);
+}
+
+/* The tick box and the menu appear when they are of use; the keyboard reaches them too. */
+.check,
+.menu {
+  position: absolute;
+  top: var(--p-space-100);
+  display: flex;
+  border-radius: 6px;
+  background: var(--mac-surface);
+  opacity: 0;
+}
+
+.check {
+  left: var(--p-space-100);
+  padding: var(--p-space-100);
+}
+
+.menu {
+  right: var(--p-space-100);
+}
+
+.item:hover .check,
+.item:hover .menu,
+.item:focus-within .check,
+.item:focus-within .menu,
+.itemSelected .check,
+.itemSelected .menu {
+  opacity: 1;
+}
+
+.check :global(.Polaris-Choice) {
+  padding: 0;
+}
+
+.skeleton {
+  height: 9rem;
+  border-radius: 8px;
+  background: var(--mac-chrome);
+  animation: pulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes pulse {
+  to {
+    opacity: 0.5;
+  }
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--p-space-200);
+  padding: var(--p-space-1000) var(--p-space-400);
+  text-align: center;
+}
+
+.emptyIcon {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: var(--mac-chrome);
+}
+
+.pager {
+  display: flex;
+  justify-content: center;
+  padding-top: var(--p-space-300);
+}
+
+.pathBar,
+.statusBar {
+  padding: var(--p-space-100) var(--p-space-300);
+  border-top: 1px solid var(--mac-line);
+}
+
+ol.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.crumbs li {
+  display: flex;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.crumbs li + li::before {
+  content: "\203A";
+  color: var(--p-color-text-secondary);
+}
+
+.crumb {
+  min-height: 1.75rem;
+  padding: 0 var(--p-space-200);
+  border-radius: 6px;
+}
+
+.crumb[aria-current="page"] {
+  font-weight: 600;
+}
+
+/* Selection actions stay in reach on a long folder. */
+.statusBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--p-space-200);
+  min-height: 2.75rem;
+  border-radius: 0 0 11px 11px;
+  background: var(--mac-chrome);
+}
+
+.hint {
+  color: var(--p-color-text-secondary);
+}
+
+/* Lets the folders underneath receive the drop. */
+.dropOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border: 3px dashed var(--mac-accent);
+  border-radius: var(--p-border-radius-300);
+  pointer-events: none;
+}
+
+.dropOverlay p {
+  position: fixed;
+  bottom: var(--p-space-800);
+  left: 50%;
+  width: max-content;
+  max-width: 90vw;
+  padding: var(--p-space-300) var(--p-space-500);
+  border-radius: 999px;
+  background: var(--mac-accent);
+  color: var(--mac-on-accent);
+  font-weight: 600;
+  transform: translateX(-50%);
+}
+
+.details {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--p-space-500);
+}
+
+.detailsPreview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 14rem;
+  border-radius: var(--p-border-radius-300);
+  background: var(--p-color-bg-surface-secondary);
+}
+
+.detailsPreview img,
+.detailsPreview video {
+  max-width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--p-space-200);
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--p-color-text-secondary);
+  font-size: var(--p-font-size-300);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 48em) {
+  .details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 48em) {
+  .desktop {
+    padding: 0;
+    background: none;
+  }
+
+  .lights,
+  .sidebar,
+  .hint {
+    display: none;
+  }
+}
+
+/* Fingers need 44px targets, and cannot hover. */
+@media (pointer: coarse) {
+  .desktop :global(.Polaris-Button),
+  .sidebarEntry,
+  .crumb {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .check,
+  .menu {
+    opacity: 1;
+  }
+
+  .check {
+    padding: var(--p-space-300);
+  }
+
+  /* Room for both controls above the picture. */
+  .itemButton {
+    padding-top: 3.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
 }

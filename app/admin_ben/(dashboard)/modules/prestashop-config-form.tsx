@@ -1,44 +1,46 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   Badge,
+  Banner,
   BlockStack,
   Button,
+  ButtonGroup,
   Card,
+  InlineStack,
   Modal,
+  Pagination,
   Text,
   TextField,
   useFrame,
+  type IconSource,
 } from '@shopify/polaris';
+import {
+  ArrowDownIcon,
+  CashDollarIcon,
+  CollectionIcon,
+  ConnectIcon,
+  ImportIcon,
+  ProductIcon,
+  RefreshIcon,
+  StoreIcon,
+} from '@shopify/polaris-icons';
+
+import { ProductPreview, formatPrice } from './prestashop/product-preview';
+import { ActionBar, EmptyState, ProductImage, Progress, SearchField, SectionHeader, Steps, Stock, type Step } from './prestashop/ui';
+import styles from './prestashop/prestashop.module.css';
+
+type StepId = 'connection' | 'taxes' | 'categories' | 'brands' | 'products' | 'positions';
 
 type Config = { configured: boolean; shopUrl: string; apiKeySet: boolean };
-type RemoteProduct = { id: string; title: string; reference: string; priceHT: string; quantity: string; manufacturerId: string; categoryId: string; taxRulesGroupId: string };
-type Preview = { id: string; title: string; shortDescription: string; description: string; reference: string; priceHT: string; slug: string; brand: string; categories: string[]; taxRulesGroupId: string; images: number; features: number; combinations: number; quantity: string; active: boolean };
+type RemoteProduct = { id: string; title: string; reference: string; priceHT: string; quantity: string; manufacturerId: string; categoryId: string; taxRulesGroupId: string; stockKnown: boolean; imageId: string };
+type Preview = { id: string; title: string; shortDescription: string; description: string; reference: string; priceHT: string; slug: string; brand: string; categories: string[]; taxRulesGroupId: string; images: number; features: number; combinations: number; quantity: string; active: boolean; stockKnown: boolean; imageId: string; imageIds: string[]; taxRate: number | null; storeTitle: string | null };
 type RemoteTax = { id: string; name: string; rate: number; active: boolean; imported: boolean };
 type RemoteCategory = { id: string; name: string; parentName: string; depth: number; position: number | null; active: boolean; imported: boolean; storePosition: number | null };
 type RemoteBrand = { id: string; name: string; active: boolean; imported: boolean };
-type ImportCandidate = { id: string; title: string; reference: string; priceHT: string; quantity: string; active: boolean; duplicate: boolean; duplicateTitle: string | null };
+type ImportCandidate = { id: string; title: string; reference: string; priceHT: string; quantity: string; active: boolean; duplicate: boolean; duplicateTitle: string | null; imageId: string };
 const emptyConfig: Config = { configured: false, shopUrl: '', apiKeySet: false };
-
-function PolarisActionButton({
-  type = 'button',
-  className,
-  children,
-  ...props
-}: ButtonHTMLAttributes<HTMLButtonElement>) {
-  const variant = className?.includes('bg-[#1457a6]') ? 'primary' : 'secondary';
-  return (
-    <Button
-      variant={variant}
-      submit={type === 'submit'}
-      disabled={props.disabled}
-      onClick={props.onClick}
-    >
-      {children as string}
-    </Button>
-  );
-}
 
 const PRODUCT_IMPORT_CONCURRENCY = 3;
 
@@ -81,9 +83,17 @@ export default function PrestashopConfigForm() {
   const [scanningCatalog, setScanningCatalog] = useState(false);
   const [importingCatalog, setImportingCatalog] = useState(false);
   const [pendingImportIds, setPendingImportIds] = useState<string[]>([]);
+  const [pendingExisting, setPendingExisting] = useState(0);
   const [showImportStatusDialog, setShowImportStatusDialog] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [step, setStep] = useState<StepId>('connection');
+  const [productMode, setProductMode] = useState<'one' | 'catalog'>('catalog');
+  const [taxSearch, setTaxSearch] = useState('');
+  const [categorySearch, setCategorySearch] = useState('');
+  const [brandSearch, setBrandSearch] = useState('');
+  const stopRequested = useRef(false);
+  const [stopping, setStopping] = useState(false);
 
   const notify = useCallback((content: string, isError = false) => {
     const id = `prestashop-${Date.now()}-${++toastCounter.current}`;
@@ -299,26 +309,33 @@ export default function PrestashopConfigForm() {
     } finally { setScanningCatalog(false); }
   }
 
-  function requestProductImport(ids: string[]) {
+  function requestProductImport(ids: string[], existing?: number) {
     if (!ids.length) return;
+    const wanted = new Set(ids);
+    setPendingExisting(existing ?? catalogCandidates.filter((product) => product.duplicate && wanted.has(product.id)).length);
     setPendingImportIds([...ids]);
     setShowImportStatusDialog(true);
   }
 
-  async function importSelectedProducts(status: 'PUBLIC' | 'DRAFT', productIds = selectedProductIds) {
+  async function importSelectedProducts(status: 'PUBLIC' | 'DRAFT' | 'KEEP', productIds = selectedProductIds) {
     const ids = [...productIds];
     if (!ids.length) return;
     setShowImportStatusDialog(false);
     setImportingCatalog(true); setError(''); setMessage(''); setCatalogImportProgress({ done: 0, total: ids.length });
     const results = { ...catalogImportResults };
+    // Importing again starts from a clean line.
+    for (const id of ids) delete results[id];
+    setCatalogImportResults({ ...results });
     let imported = 0;
     let failed = 0;
     let finished = 0;
     let nextIndex = 0;
+    stopRequested.current = false;
+    setStopping(false);
     // Three products at a time: each one waits mostly on PrestaShop, so they overlap well. The server creates the
     // shared brands, categories and attributes one product at a time, so parallel imports cannot duplicate them.
     const worker = async () => {
-      while (nextIndex < ids.length) {
+      while (nextIndex < ids.length && !stopRequested.current) {
         const id = ids[nextIndex++];
         try {
           const response = await fetch(`/frontend-api/admin/prestashop-integration/products/${encodeURIComponent(id)}/import`, {
@@ -341,8 +358,21 @@ export default function PrestashopConfigForm() {
     };
     try {
       await Promise.all(Array.from({ length: Math.min(PRODUCT_IMPORT_CONCURRENCY, ids.length) }, worker));
-      setMessage(`Import terminé : ${imported} produit(s) ${status === 'PUBLIC' ? 'publié(s)' : 'en brouillon'}, ${failed} échec(s).`);
+      setCatalogImportResults({ ...results });
+      // What is done leaves the selection; what failed or was not reached stays, ready to retry.
+      setSelectedProductIds((current) => current.filter((id) => results[id] !== 'Importé'));
+      // What was just imported is now in the store: a second run must treat it as an update.
+      setCatalogCandidates((current) => current.map((product) => results[product.id] === 'Importé' && !product.duplicate ? { ...product, duplicate: true, duplicateTitle: product.title } : product));
+      const left = ids.length - finished;
+      setMessage(`Import ${left ? 'arrêté' : 'terminé'} : ${imported} produit(s) ${status === 'PUBLIC' ? 'publié(s)' : status === 'DRAFT' ? 'en brouillon' : 'importé(s)'}, ${failed} échec(s)${left ? `, ${left} non traité(s)` : ''}.`);
+      // A single product has no line in the catalogue table to show why it failed.
+      if (ids.length === 1 && failed) setError(results[ids[0]]);
     } finally { setImportingCatalog(false); }
+  }
+
+  function stopImport() {
+    stopRequested.current = true;
+    setStopping(true);
   }
 
   async function loadPreview(product: RemoteProduct) {
@@ -370,238 +400,378 @@ export default function PrestashopConfigForm() {
   const selectedProductIdSet = new Set(selectedProductIds);
   const hasSelectedInactiveProducts = catalogCandidates.some((product) => !product.active && selectedProductIdSet.has(product.id));
 
+  const busyImporting = importingCatalog || importingCategories || importingBrands || importingTaxes || syncingProductPositions;
+  useEffect(() => {
+    if (!busyImporting) return;
+    // The imports are driven by this page: leaving it stops them.
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [busyImporting]);
+
+  const newTaxes = taxes.filter((tax) => !tax.imported);
+  const newBrands = brands.filter((brand) => !brand.imported);
+  const newCategories = categories.filter((category) => !category.imported);
+  const matches = (value: string, query: string) => value.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
+  const visibleTaxes = taxes.filter((tax) => matches(`${tax.name} ${tax.id}`, taxSearch));
+  const visibleCategories = categories.filter((category) => matches(`${category.name} ${category.parentName} ${category.id}`, categorySearch));
+  const visibleBrands = brands.filter((brand) => matches(`${brand.name} ${brand.id}`, brandSearch));
+  const duplicateCount = catalogCandidates.filter((product) => product.duplicate).length;
+  const offlineCount = catalogCandidates.filter((product) => !product.active).length;
+
+  const loadedStatus = (total: number, fresh: number) => (!total ? 'À charger' : fresh ? `${fresh} à importer` : 'À jour');
+  const steps: Step<StepId>[] = [
+    { id: 'connection', label: 'Connexion', status: config.configured ? 'Configurée' : 'À configurer', done: config.configured, busy: testing || saving },
+    { id: 'taxes', label: 'Taxes', status: loadedStatus(taxes.length, newTaxes.length), done: taxes.length > 0 && !newTaxes.length, busy: loadingTaxes || importingTaxes },
+    { id: 'categories', label: 'Catégories', status: loadedStatus(categories.length, newCategories.length), done: categories.length > 0 && !newCategories.length, busy: loadingCategories || importingCategories },
+    { id: 'brands', label: 'Marques', status: loadedStatus(brands.length, newBrands.length), done: brands.length > 0 && !newBrands.length, busy: loadingBrands || importingBrands },
+    { id: 'products', label: 'Produits', status: catalogCandidates.length ? `${selectedProductIds.length.toLocaleString('fr-FR')} sélectionnés` : 'À importer', done: false, busy: scanningCatalog || importingCatalog },
+    { id: 'positions', label: 'Positions', status: 'Ordre d’affichage', done: false, busy: syncingProductPositions },
+  ];
+  const stepIndex = steps.findIndex((item) => item.id === step);
+  const next = steps[stepIndex + 1];
+
+  const toggle = (set: (update: (current: string[]) => string[]) => void, id: string, checked: boolean) =>
+    set((current) => (checked ? [...current, id] : current.filter((value) => value !== id)));
+
+  const loadButton = (label: string, count: number, loadingList: boolean, disabled: boolean, onClick: () => void) =>
+    config.configured && count > 0 ? (
+      <Button icon={RefreshIcon} loading={loadingList} disabled={disabled} onClick={onClick}>{`Actualiser ${label}`}</Button>
+    ) : undefined;
+
+  const emptyList = (icon: IconSource, label: string, loadingList: boolean, onClick: () => void) =>
+    config.configured ? (
+      <EmptyState
+        icon={icon}
+        title={`Aucune liste de ${label} chargée`}
+        text="Chargez la liste depuis PrestaShop pour la vérifier avant d’importer. Rien n’est modifié à cette étape."
+        action={<Button variant="primary" loading={loadingList} onClick={onClick}>{`Charger les ${label}`}</Button>}
+      />
+    ) : (
+      <EmptyState
+        icon={ConnectIcon}
+        title="Connectez d’abord votre boutique"
+        text="Enregistrez l’adresse et la clé Webservice de PrestaShop."
+        action={<Button variant="primary" onClick={() => setStep('connection')}>Aller à la connexion</Button>}
+      />
+    );
+
   return (
-    <BlockStack gap="500">
-      <Card>
-        <form onSubmit={save} className="space-y-5">
-          <div className="flex items-start justify-between gap-4">
-            <div><h2 className="text-base font-semibold text-[#24364b]">Connexion à la boutique</h2><p className="mt-1 text-sm text-[#667085]">Le Webservice PrestaShop doit être activé avec les droits de lecture sur les produits, catégories, fabricants, caractéristiques, déclinaisons, taxes, images, ainsi que zones, pays et états (import des zones géographiques).</p></div>
-            {config.configured && <Badge tone="success">Configuré</Badge>}
-          </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            <TextField label="URL de la boutique PrestaShop" type="url" autoComplete="url" required value={config.shopUrl} onChange={(shopUrl) => setConfig({ ...config, shopUrl })} placeholder="https://boutique.example.com" helpText="Adresse du magasin, sans identifiant ni clé API." />
-            <TextField label="Clé Webservice" type="password" autoComplete="new-password" value={apiKey} onChange={setApiKey} placeholder={config.apiKeySet ? "Laisser vide pour garder la clé actuelle" : "Clé créée dans Paramètres avancés > Webservice"} helpText={config.apiKeySet ? "Clé déjà enregistrée et chiffrée sur le serveur." : "La clé sera chiffrée et ne sera pas renvoyée à cette page."} />
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <PolarisActionButton type="submit" disabled={saving || loading} className="rounded-lg bg-[#1457a6] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{saving ? 'Enregistrement…' : 'Enregistrer'}</PolarisActionButton>
-            <PolarisActionButton type="button" onClick={testConnection} disabled={!config.configured || saving || testing} className="rounded-lg border border-[#cbd5df] px-4 py-2.5 text-sm font-semibold text-[#344054] disabled:opacity-50">{testing ? 'Test en cours…' : 'Tester la connexion'}</PolarisActionButton>
-          </div>
-        </form>
-      </Card>
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <BlockStack gap="100">
+          <InlineStack gap="300" blockAlign="center">
+            <Text as="h1" variant="headingXl">PrestaShop</Text>
+            {loading ? null : <Badge tone={config.configured ? 'success' : 'attention'}>{config.configured ? 'Boutique connectée' : 'Non connectée'}</Badge>}
+          </InlineStack>
+          <p className={styles.description}>Importez votre boutique PrestaShop dans FGMC, une étape après l’autre.</p>
+        </BlockStack>
+        <Button icon={ArrowDownIcon} url="/frontend-api/admin/prestashop-integration/module-package" download="fgmcshipping.zip">Module PrestaShop 1.2.0</Button>
+      </header>
 
-<div className="grid items-start gap-5 xl:grid-cols-2">
+      <Steps steps={steps} current={step} onChange={setStep} />
+
+      {error ? <Banner tone="critical" title={error} onDismiss={() => setError('')} /> : null}
+
       <Card>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h2 className="text-base font-semibold text-[#24364b]">Taxes PrestaShop</h2>
-            <p className="mt-1 text-sm text-[#667085]">Chargez les taux de taxe de votre boutique, puis importez tout ou seulement ceux que vous choisissez.</p>
-          </div>
-          <PolarisActionButton type="button" onClick={loadTaxes} disabled={!config.configured || loadingTaxes || importingTaxes} className="rounded-lg border border-[#cbd5df] px-4 py-2.5 text-sm font-semibold text-[#344054] disabled:opacity-50">
-            {loadingTaxes ? 'Chargement…' : taxes.length ? 'Actualiser les taxes' : 'Charger les taxes'}
-          </PolarisActionButton>
+        <div className={styles.panel}>
+          {step === 'connection' && (
+            <>
+              <SectionHeader title="Connexion à la boutique" description="Activez le Webservice dans PrestaShop, créez une clé, puis enregistrez-la ici." />
+              <form onSubmit={save} className={styles.form}>
+                <div className={styles.fields}>
+                  <TextField label="URL de la boutique PrestaShop" type="url" autoComplete="url" requiredIndicator value={config.shopUrl} onChange={(shopUrl) => setConfig({ ...config, shopUrl })} placeholder="https://boutique.example.com" helpText="Adresse du magasin, sans identifiant ni clé API." />
+                  <TextField label="Clé Webservice" type="password" autoComplete="new-password" value={apiKey} onChange={setApiKey} placeholder={config.apiKeySet ? 'Laisser vide pour garder la clé actuelle' : 'Paramètres avancés > Webservice'} helpText={config.apiKeySet ? 'Clé déjà enregistrée et chiffrée sur le serveur.' : 'La clé sera chiffrée et ne sera pas renvoyée à cette page.'} />
+                </div>
+                <div className={styles.actions}>
+                  <Button variant="primary" submit loading={saving} disabled={loading || !config.shopUrl.trim()}>Enregistrer</Button>
+                  <Button onClick={() => void testConnection()} loading={testing} disabled={!config.configured || saving}>Tester la connexion</Button>
+                </div>
+              </form>
+              <div className={styles.box}>
+                <Text as="h3" variant="headingSm">Droits de lecture à donner à la clé</Text>
+                <ul>
+                  <li>Produits, catégories, fabricants</li>
+                  <li>Caractéristiques, déclinaisons, taxes, images</li>
+                  <li>Zones, pays et états (pour les zones géographiques)</li>
+                </ul>
+              </div>
+            </>
+          )}
+
+          {step === 'taxes' && (
+            <>
+              <SectionHeader title="Taxes" description="Importez les taux de taxe en premier : les produits s’en servent." action={loadButton('les taxes', taxes.length, loadingTaxes, importingTaxes, () => void loadTaxes())} />
+              {!taxes.length ? emptyList(CashDollarIcon, 'taxes', loadingTaxes, () => void loadTaxes()) : (
+                <>
+                  <div className={styles.toolbar}>
+                    <SearchField label="Rechercher une taxe" value={taxSearch} onChange={setTaxSearch} />
+                    <Button onClick={() => setSelectedTaxIds(newTaxes.map((tax) => tax.id))} disabled={importingTaxes}>Les nouvelles</Button>
+                    <Button onClick={() => setSelectedTaxIds([])} disabled={importingTaxes}>Aucune</Button>
+                  </div>
+                  <div className={styles.tableWrap}>
+                    <table className={styles.table}>
+                      <thead><tr><th className={styles.check}><span className="sr-only">Choix</span></th><th>Taxe</th><th>Taux</th><th>État</th></tr></thead>
+                      <tbody>{visibleTaxes.map((tax) => (
+                        <tr key={tax.id}>
+                          <td className={styles.check}><input type="checkbox" aria-label={`Sélectionner ${tax.name}`} checked={selectedTaxIds.includes(tax.id)} disabled={tax.imported || importingTaxes} onChange={(event) => toggle(setSelectedTaxIds, tax.id, event.target.checked)} /></td>
+                          <td className={styles.name}>{tax.name}<span className={styles.sub}>ID {tax.id}</span></td>
+                          <td>{tax.rate} %</td>
+                          <td>{tax.imported ? <Badge tone="success">Déjà importée</Badge> : tax.active ? <Badge tone="info">Disponible</Badge> : <Badge tone="warning">Inactive</Badge>}</td>
+                        </tr>
+                      ))}</tbody>
+                    </table>
+                  </div>
+                  <ActionBar summary={`${taxes.length} taxes, ${taxes.length - newTaxes.length} déjà dans la boutique`}>
+                    <Button variant="primary" loading={importingTaxes} disabled={!selectedTaxIds.length || loadingTaxes} onClick={() => void importSelectedTaxes()}>{`Importer ${selectedTaxIds.length} taxe(s)`}</Button>
+                  </ActionBar>
+                </>
+              )}
+            </>
+          )}
+
+          {step === 'categories' && (
+            <>
+              <SectionHeader title="Catégories" description="Les nouvelles catégories sont créées ; les existantes mettent à jour leur URL, leur parent et leur position." action={loadButton('les catégories', categories.length, loadingCategories, importingCategories, () => void loadCategories())} />
+              {!categories.length ? emptyList(CollectionIcon, 'catégories', loadingCategories, () => void loadCategories()) : (
+                <>
+                  <div className={styles.toolbar}>
+                    <SearchField label="Rechercher une catégorie" value={categorySearch} onChange={setCategorySearch} />
+                    <Button onClick={() => setSelectedCategoryIds(categories.map((category) => category.id))} disabled={importingCategories}>Toutes</Button>
+                    <Button onClick={() => setSelectedCategoryIds(newCategories.map((category) => category.id))} disabled={importingCategories}>Les nouvelles</Button>
+                    <Button onClick={() => setSelectedCategoryIds([])} disabled={importingCategories}>Aucune</Button>
+                  </div>
+                  {importingCategories && <Progress label="Import des catégories…" done={categoryProgress.done} total={categoryProgress.total} />}
+                  <div className={styles.tableWrap}>
+                    <table className={styles.table}>
+                      <thead><tr><th className={styles.check}><span className="sr-only">Choix</span></th><th>Catégorie</th><th>Parent</th><th>Position</th><th>État</th></tr></thead>
+                      <tbody>{visibleCategories.map((category) => (
+                        <tr key={category.id}>
+                          <td className={styles.check}><input type="checkbox" aria-label={`Sélectionner ${category.name}`} checked={selectedCategoryIds.includes(category.id)} disabled={importingCategories} onChange={(event) => toggle(setSelectedCategoryIds, category.id, event.target.checked)} /></td>
+                          <td className={styles.name} style={{ paddingInlineStart: `calc(var(--p-space-300) + ${categorySearch ? 0 : category.depth * 20}px)` }}>{category.name}<span className={styles.sub}>ID {category.id}</span></td>
+                          <td>{category.parentName || '—'}</td>
+                          <td>{category.position ?? '—'}{category.imported && category.storePosition !== category.position ? <span className={styles.sub}>boutique : {category.storePosition ?? '—'}</span> : null}</td>
+                          <td>{category.imported ? <Badge tone="success">Déjà dans la boutique</Badge> : category.active ? <Badge tone="info">Nouvelle</Badge> : <Badge tone="warning">Inactive</Badge>}</td>
+                        </tr>
+                      ))}</tbody>
+                    </table>
+                  </div>
+                  <ActionBar summary={`${categories.length} catégories, ${newCategories.length} nouvelle(s)`}>
+                    <Button variant="primary" loading={importingCategories} disabled={!selectedCategoryIds.length || loadingCategories} onClick={() => void importSelectedCategories()}>{`Importer ${selectedCategoryIds.length} catégorie(s)`}</Button>
+                  </ActionBar>
+                </>
+              )}
+            </>
+          )}
+
+          {step === 'brands' && (
+            <>
+              <SectionHeader title="Marques" description="Leur image est reprise de PrestaShop quand elle existe." action={loadButton('les marques', brands.length, loadingBrands, importingBrands, () => void loadBrands())} />
+              {!brands.length ? emptyList(StoreIcon, 'marques', loadingBrands, () => void loadBrands()) : (
+                <>
+                  <div className={styles.toolbar}>
+                    <SearchField label="Rechercher une marque" value={brandSearch} onChange={setBrandSearch} />
+                    <Button onClick={() => setSelectedBrandIds(newBrands.map((brand) => brand.id))} disabled={importingBrands}>Les nouvelles</Button>
+                    <Button onClick={() => setSelectedBrandIds([])} disabled={importingBrands}>Aucune</Button>
+                  </div>
+                  <div className={styles.tableWrap}>
+                    <table className={styles.table}>
+                      <thead><tr><th className={styles.check}><span className="sr-only">Choix</span></th><th>Marque</th><th>État</th></tr></thead>
+                      <tbody>{visibleBrands.map((brand) => (
+                        <tr key={brand.id}>
+                          <td className={styles.check}><input type="checkbox" aria-label={`Sélectionner ${brand.name}`} checked={selectedBrandIds.includes(brand.id)} disabled={brand.imported || importingBrands} onChange={(event) => toggle(setSelectedBrandIds, brand.id, event.target.checked)} /></td>
+                          <td className={styles.name}>{brand.name}<span className={styles.sub}>ID {brand.id}</span></td>
+                          <td>{brand.imported ? <Badge tone="success">Déjà importée</Badge> : brand.active ? <Badge tone="info">Disponible</Badge> : <Badge tone="warning">Inactive</Badge>}</td>
+                        </tr>
+                      ))}</tbody>
+                    </table>
+                  </div>
+                  <ActionBar summary={`${brands.length} marques, ${brands.length - newBrands.length} déjà dans la boutique`}>
+                    <Button variant="primary" loading={importingBrands} disabled={!selectedBrandIds.length || loadingBrands} onClick={() => void importSelectedBrands()}>{`Importer ${selectedBrandIds.length} marque(s)`}</Button>
+                  </ActionBar>
+                </>
+              )}
+            </>
+          )}
+
+          {step === 'products' && (
+            <>
+              <SectionHeader title="Produits" description="Un produit déjà associé à son identifiant PrestaShop, ou à sa référence, est mis à jour au lieu d’être créé en double." />
+              <ButtonGroup variant="segmented">
+                <Button pressed={productMode === 'one'} onClick={() => setProductMode('one')}>Un seul produit</Button>
+                <Button pressed={productMode === 'catalog'} onClick={() => setProductMode('catalog')}>Tout le catalogue</Button>
+              </ButtonGroup>
+
+              {importingCatalog && (
+                <Progress
+                  label={stopping ? 'Arrêt après les produits en cours…' : 'Import des produits… Gardez cette page ouverte.'}
+                  done={catalogImportProgress.done}
+                  total={catalogImportProgress.total}
+                  onStop={stopping ? undefined : stopImport}
+                />
+              )}
+
+              {!config.configured ? emptyList(ProductIcon, 'produits', false, () => {}) : productMode === 'one' ? (
+                <>
+                  <form onSubmit={searchProducts} className={styles.toolbar}>
+                    <SearchField label="Nom ou référence PrestaShop" value={search} onChange={setSearch} />
+                    <Button variant="primary" submit loading={searching}>Rechercher</Button>
+                  </form>
+                  {products.length > 0 && (
+                    <div className={styles.tableWrap}>
+                      <table className={styles.table}>
+                        <thead><tr><th>Produit</th><th>Référence</th><th>Prix HT</th><th>Stock</th><th><span className="sr-only">Action</span></th></tr></thead>
+                        <tbody>{products.map((product) => (
+                          <tr key={product.id}>
+                            <td className={styles.name}>
+                              <div className={styles.product}>
+                                <ProductImage productId={product.id} imageId={product.imageId} />
+                                <span>{product.title || `Produit ${product.id}`}<span className={styles.sub}>ID {product.id}</span></span>
+                              </div>
+                            </td>
+                            <td>{product.reference || '—'}</td>
+                            <td>{formatPrice(product.priceHT)}</td>
+                            <td><Stock quantity={product.quantity} known={product.stockKnown} /></td>
+                            <td><Button loading={previewing === product.id} disabled={Boolean(previewing) || importingCatalog} onClick={() => void loadPreview(product)}>Aperçu</Button></td>
+                          </tr>
+                        ))}</tbody>
+                      </table>
+                    </div>
+                  )}
+                </>
+              ) : !catalogCandidates.length ? (
+                <EmptyState
+                  icon={ProductIcon}
+                  title={scanningCatalog ? `Analyse en cours : ${catalogScanned.toLocaleString('fr-FR')} produits` : 'Analysez le catalogue PrestaShop'}
+                  text="L’analyse repère les produits déjà présents dans la boutique. Elle n’importe rien et peut prendre un moment sur un grand catalogue."
+                  action={<Button variant="primary" loading={scanningCatalog} disabled={importingCatalog} onClick={() => void scanProductCatalog()}>Analyser tout le catalogue</Button>}
+                />
+              ) : (
+                <>
+                  {scanningCatalog && <p role="status">{`${catalogScanned.toLocaleString('fr-FR')} produits vérifiés…`}</p>}
+                  <div className={styles.stats} role="group" aria-label="Filtrer les produits">
+                    {([
+                      ['all', 'Tous', catalogCandidates.length],
+                      ['new', 'Nouveaux', catalogCandidates.length - duplicateCount],
+                      ['duplicate', 'Doublons', duplicateCount],
+                      ['offline', 'Inactifs', offlineCount],
+                    ] as const).map(([value, label, count]) => (
+                      <button key={value} type="button" className={styles.stat} aria-pressed={catalogFilter === value} onClick={() => { setCatalogFilter(value); setCatalogPage(0); }}>
+                        {label}
+                        <strong>{count.toLocaleString('fr-FR')}</strong>
+                      </button>
+                    ))}
+                  </div>
+                  <div className={styles.toolbar}>
+                    <SearchField label="Nom, référence ou ID PrestaShop" value={catalogSearch} onChange={(value) => { setCatalogSearch(value); setCatalogPage(0); }} />
+                    <Button onClick={() => setSelectedProductIds(catalogCandidates.filter((product) => !product.duplicate && catalogImportResults[product.id] !== 'Importé').map((product) => product.id))} disabled={importingCatalog}>Les nouveaux</Button>
+                    <Button onClick={() => { const activeIds = new Set(catalogCandidates.filter((product) => product.active).map((product) => product.id)); setSelectedProductIds((current) => current.filter((id) => activeIds.has(id))); }} disabled={importingCatalog || !hasSelectedInactiveProducts}>Retirer les inactifs</Button>
+                    <Button onClick={() => setSelectedProductIds([])} disabled={importingCatalog}>Aucun</Button>
+                    <Button
+                      icon={ImportIcon}
+                      disabled={importingCatalog || scanningCatalog}
+                      onClick={() => { const all = catalogCandidates.map((product) => product.id); setSelectedProductIds(all); requestProductImport(all); }}
+                    >Tout réimporter</Button>
+                    <Button icon={RefreshIcon} loading={scanningCatalog} disabled={importingCatalog} onClick={() => void scanProductCatalog()}>Réanalyser</Button>
+                  </div>
+                  <div className={styles.tableWrap}>
+                    <table className={styles.table}>
+                      <thead><tr><th className={styles.check}><span className="sr-only">Choix</span></th><th>Produit</th><th>Référence</th><th>Prix HT</th><th>Stock</th><th>État</th></tr></thead>
+                      <tbody>{visibleCatalogCandidates.map((product) => (
+                        <tr key={product.id}>
+                          <td className={styles.check}><input type="checkbox" aria-label={`Sélectionner ${product.title}`} checked={selectedProductIdSet.has(product.id)} disabled={importingCatalog} onChange={(event) => toggle(setSelectedProductIds, product.id, event.target.checked)} /></td>
+                          <td className={styles.name}><div className={styles.product}><ProductImage productId={product.id} imageId={product.imageId} /><span>{product.title || `Produit ${product.id}`}<span className={styles.sub}>ID {product.id}</span>{product.duplicate && <span className={styles.sub}>Correspond à : {product.duplicateTitle}</span>}{catalogImportResults[product.id] && catalogImportResults[product.id] !== 'Importé' && <Text as="span" variant="bodySm" tone="critical">{catalogImportResults[product.id]}</Text>}</span></div></td>
+                          <td>{product.reference || '—'}</td>
+                          <td>{formatPrice(product.priceHT)}</td>
+                          <td>{product.quantity}</td>
+                          <td>
+                            <InlineStack gap="100">
+                              {catalogImportResults[product.id] === 'Importé' ? <Badge tone="success">Importé</Badge> : catalogImportResults[product.id] ? <Badge tone="critical">Échec</Badge> : null}
+                              {product.duplicate ? <Badge tone="attention">Mise à jour</Badge> : <Badge tone="info">Nouveau</Badge>}
+                              {!product.active && <Badge tone="warning">Inactif</Badge>}
+                            </InlineStack>
+                          </td>
+                        </tr>
+                      ))}</tbody>
+                    </table>
+                  </div>
+                  <div className={styles.pager}>
+                    <Pagination
+                      label={filteredCatalogCandidates.length ? `${catalogPage * catalogPageSize + 1}–${Math.min((catalogPage + 1) * catalogPageSize, filteredCatalogCandidates.length)} sur ${filteredCatalogCandidates.length}` : 'Aucun produit à afficher'}
+                      hasPrevious={catalogPage > 0}
+                      hasNext={catalogPage + 1 < catalogPageCount}
+                      onPrevious={() => setCatalogPage((current) => Math.max(0, current - 1))}
+                      onNext={() => setCatalogPage((current) => Math.min(catalogPageCount - 1, current + 1))}
+                    />
+                  </div>
+                  <ActionBar summary={`${selectedProductIds.length.toLocaleString('fr-FR')} produit(s) sélectionné(s)`}>
+                    <Button variant="primary" loading={importingCatalog} disabled={!selectedProductIds.length || scanningCatalog} onClick={() => requestProductImport(selectedProductIds)}>{`Importer ${selectedProductIds.length.toLocaleString('fr-FR')} produit(s)`}</Button>
+                  </ActionBar>
+                </>
+              )}
+            </>
+          )}
+
+          {step === 'positions' && (
+            <>
+              <SectionHeader title="Positions des produits" description="Copie l’ordre des produits de chaque catégorie PrestaShop (module « Classer les produits ») vers les produits déjà importés." />
+              <div className={styles.box}>
+                <Text as="p">Nécessite le module FGMC pour PrestaShop en version 1.2.0 ou plus (bouton en haut de la page).</Text>
+              </div>
+              {syncingProductPositions && <Progress label="Synchronisation des positions…" done={productPositionProgress.done} total={productPositionProgress.total} />}
+              <div className={styles.actions}>
+                <Button variant="primary" loading={syncingProductPositions} disabled={!config.configured} onClick={() => void syncProductPositions()}>Synchroniser les positions</Button>
+              </div>
+            </>
+          )}
+
+          {next ? (
+            <InlineStack align="end">
+              <Button variant="plain" onClick={() => setStep(next.id)}>{`Étape suivante : ${next.label}`}</Button>
+            </InlineStack>
+          ) : null}
         </div>
-        {taxes.length > 0 && <>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-y border-[#edf0f3] py-3">
-            <p className="text-sm text-[#667085]">{taxes.length} taxe(s) trouvée(s) · {taxes.filter((tax) => tax.imported).length} déjà dans la boutique</p>
-            <div className="flex flex-wrap gap-2">
-              <PolarisActionButton type="button" onClick={() => setSelectedTaxIds(taxes.filter((tax) => !tax.imported).map((tax) => tax.id))} className="rounded-md border border-[#cbd5df] px-3 py-2 text-xs font-semibold text-[#344054]">Sélectionner les nouvelles</PolarisActionButton>
-              <PolarisActionButton type="button" onClick={() => setSelectedTaxIds([])} className="rounded-md border border-[#cbd5df] px-3 py-2 text-xs font-semibold text-[#344054]">Tout désélectionner</PolarisActionButton>
-              <PolarisActionButton type="button" onClick={importSelectedTaxes} disabled={!selectedTaxIds.length || importingTaxes || loadingTaxes} className="rounded-md bg-[#1457a6] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
-                {importingTaxes ? 'Import…' : `Importer ${selectedTaxIds.length} sélectionnée(s)`}
-              </PolarisActionButton>
-            </div>
-          </div>
-          <div className="mt-2 max-h-80 overflow-auto">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead className="sticky top-0 bg-white text-xs uppercase text-[#667085]"><tr className="border-b border-[#dce4ea]"><th className="w-12 py-3 pl-2">Choix</th><th className="py-3">Taxe</th><th className="py-3">Taux</th><th className="py-3 text-right">État</th></tr></thead>
-              <tbody>{taxes.map((tax) => <tr key={tax.id} className="border-b border-[#edf0f3]">
-                <td className="py-3 pl-2"><input type="checkbox" aria-label={`Sélectionner ${tax.name}`} checked={selectedTaxIds.includes(tax.id)} disabled={tax.imported || importingTaxes} onChange={(event) => setSelectedTaxIds((current) => event.target.checked ? [...current, tax.id] : current.filter((id) => id !== tax.id))} /></td>
-                <td className="py-3 font-medium text-[#24364b]">{tax.name}<span className="ml-2 text-xs text-[#98a2b3]">ID {tax.id}</span></td>
-                <td className="py-3">{tax.rate}%</td>
-                <td className="py-3 text-right">{tax.imported ? <Badge tone="success">Déjà importée</Badge> : tax.active ? <Badge tone="info">Disponible</Badge> : <Badge tone="warning">Inactive</Badge>}</td>
-              </tr>)}</tbody>
-            </table>
-          </div>
-        </>}
       </Card>
 
-      <Card>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h2 className="text-base font-semibold text-[#24364b]">Catégories PrestaShop</h2>
-            <p className="mt-1 max-w-3xl text-sm text-[#667085]">Chargez la liste des catégories et sous-catégories de PrestaShop, vérifiez-la, puis importez la sélection : les nouvelles sont créées, les existantes mettent à jour leur URL, leur parent et leur position.</p>
-          </div>
-          <PolarisActionButton type="button" onClick={loadCategories} disabled={!config.configured || loadingCategories || importingCategories} className="rounded-lg border border-[#cbd5df] px-4 py-2.5 text-sm font-semibold text-[#344054] disabled:opacity-50">
-            {loadingCategories ? 'Chargement…' : categories.length ? 'Actualiser les catégories' : 'Charger les catégories'}
-          </PolarisActionButton>
-        </div>
-        {categories.length > 0 && <>
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-[#667085]">{categories.length} catégorie(s) dans PrestaShop · {categories.filter((category) => !category.imported).length} nouvelle(s)</p>
-            <div className="flex flex-wrap gap-2">
-              <PolarisActionButton type="button" onClick={() => setSelectedCategoryIds(categories.map((category) => category.id))} disabled={importingCategories} className="rounded-md border border-[#cbd5df] px-3 py-2 text-xs font-semibold text-[#344054] disabled:opacity-50">Tout sélectionner</PolarisActionButton>
-              <PolarisActionButton type="button" onClick={() => setSelectedCategoryIds(categories.filter((category) => !category.imported).map((category) => category.id))} disabled={importingCategories} className="rounded-md border border-[#cbd5df] px-3 py-2 text-xs font-semibold text-[#344054] disabled:opacity-50">Seulement les nouvelles</PolarisActionButton>
-              <PolarisActionButton type="button" onClick={() => setSelectedCategoryIds([])} disabled={importingCategories} className="rounded-md border border-[#cbd5df] px-3 py-2 text-xs font-semibold text-[#344054] disabled:opacity-50">Tout désélectionner</PolarisActionButton>
-              <PolarisActionButton type="button" onClick={importSelectedCategories} disabled={!selectedCategoryIds.length || importingCategories || loadingCategories} className="rounded-md bg-[#1457a6] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
-                {importingCategories ? `Import… ${categoryProgress.done}/${categoryProgress.total}` : `Importer ${selectedCategoryIds.length} sélectionnée(s)`}
-              </PolarisActionButton>
-            </div>
-          </div>
-          {importingCategories && <div className="mt-3" role="progressbar" aria-valuemin={0} aria-valuemax={categoryProgress.total} aria-valuenow={categoryProgress.done} aria-label="Progression de l'import des catégories">
-            <div className="mb-1 flex justify-between text-xs text-[#667085]"><span>Import en cours…</span><span>{categoryProgress.done} / {categoryProgress.total} ({categoryProgress.total ? Math.round(categoryProgress.done / categoryProgress.total * 100) : 0} %)</span></div>
-            <div className="h-2 overflow-hidden rounded-full bg-[#e8edf3]"><div className="h-full rounded-full bg-[#1457a6] transition-all" style={{ width: `${categoryProgress.total ? Math.round(categoryProgress.done / categoryProgress.total * 100) : 0}%` }} /></div>
-          </div>}
-          <div className="mt-3 max-h-96 overflow-auto rounded-lg border border-[#dce4ea]">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead className="sticky top-0 bg-white text-xs uppercase text-[#667085]"><tr className="border-b border-[#dce4ea]"><th className="w-12 py-3 pl-2">Choix</th><th className="py-3">Catégorie</th><th className="py-3">Parent</th><th className="py-3">Position PrestaShop</th><th className="py-3 text-right">État</th></tr></thead>
-              <tbody>{categories.map((category) => <tr key={category.id} className="border-b border-[#edf0f3]">
-                <td className="py-3 pl-2"><input type="checkbox" aria-label={`Sélectionner ${category.name}`} checked={selectedCategoryIds.includes(category.id)} disabled={importingCategories} onChange={(event) => setSelectedCategoryIds((current) => event.target.checked ? [...current, category.id] : current.filter((id) => id !== category.id))} /></td>
-                <td className="py-3 font-medium text-[#24364b]" style={{ paddingInlineStart: `${category.depth * 20}px` }}>{category.depth > 0 ? '↳ ' : ''}{category.name}<span className="ml-2 text-xs text-[#98a2b3]">ID {category.id}</span></td>
-                <td className="py-3 text-[#667085]">{category.parentName || '—'}</td>
-                <td className="py-3">{category.position ?? '—'}{category.imported && category.storePosition !== category.position ? <span className="ml-2 text-xs text-[#98a2b3]">(boutique : {category.storePosition ?? '—'})</span> : null}</td>
-                <td className="py-3 text-right">{category.imported ? <Badge tone="success">Déjà dans la boutique</Badge> : category.active ? <Badge tone="info">Nouvelle</Badge> : <Badge tone="warning">Inactive</Badge>}</td>
-              </tr>)}</tbody>
-            </table>
-          </div>
-        </>}
-      </Card>
+      <Modal
+        open={preview !== null && !showImportStatusDialog}
+        onClose={() => setPreview(null)}
+        title={preview?.title ?? 'Aperçu'}
+        size="large"
+        primaryAction={{ content: 'Importer ce produit', disabled: importingCatalog, onAction: () => { if (preview) { requestProductImport([preview.id], preview.storeTitle ? 1 : 0); setPreview(null); } } }}
+        secondaryActions={[{ content: 'Fermer', onAction: () => setPreview(null) }]}
+      >
+        {preview && (
+          <Modal.Section>
+            <ProductPreview key={preview.id} preview={preview} />
+          </Modal.Section>
+        )}
+      </Modal>
 
-      <Card>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h2 className="text-base font-semibold text-[#24364b]">Positions des produits</h2>
-            <p className="mt-1 max-w-3xl text-sm text-[#667085]">Copie l'ordre des produits dans chaque catégorie PrestaShop (module « Classer les produits ») vers les produits déjà importés. Nécessite le module FGMC pour PrestaShop en version 1.2.0 ou plus.</p>
-          </div>
-          <PolarisActionButton type="button" onClick={syncProductPositions} disabled={!config.configured || syncingProductPositions} className="rounded-lg border border-[#cbd5df] px-4 py-2.5 text-sm font-semibold text-[#344054] disabled:opacity-50">
-            {syncingProductPositions ? `Synchronisation… ${productPositionProgress.done}/${productPositionProgress.total}` : 'Synchroniser les positions'}
-          </PolarisActionButton>
-        </div>
-        {syncingProductPositions && productPositionProgress.total > 0 && <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#e8edf3]" role="progressbar" aria-valuemin={0} aria-valuemax={productPositionProgress.total} aria-valuenow={productPositionProgress.done} aria-label="Progression de la synchronisation des positions"><div className="h-full rounded-full bg-[#1457a6] transition-all" style={{ width: `${Math.round(productPositionProgress.done / productPositionProgress.total * 100)}%` }} /></div>}
-      </Card>
-
-      <Card>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h2 className="text-base font-semibold text-[#24364b]">Marques PrestaShop</h2>
-            <p className="mt-1 text-sm text-[#667085]">Chargez les marques, sélectionnez celles à importer et récupérez leur image depuis PrestaShop si elle existe.</p>
-          </div>
-          <PolarisActionButton type="button" onClick={loadBrands} disabled={!config.configured || loadingBrands || importingBrands} className="rounded-lg border border-[#cbd5df] px-4 py-2.5 text-sm font-semibold text-[#344054] disabled:opacity-50">
-            {loadingBrands ? 'Chargement…' : brands.length ? 'Actualiser les marques' : 'Charger les marques'}
-          </PolarisActionButton>
-        </div>
-        {brands.length > 0 && <>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-y border-[#edf0f3] py-3">
-            <p className="text-sm text-[#667085]">{brands.length} marque(s) trouvée(s) · {brands.filter((brand) => brand.imported).length} déjà dans la boutique</p>
-            <div className="flex flex-wrap gap-2">
-              <PolarisActionButton type="button" onClick={() => setSelectedBrandIds(brands.filter((brand) => !brand.imported).map((brand) => brand.id))} className="rounded-md border border-[#cbd5df] px-3 py-2 text-xs font-semibold text-[#344054]">Sélectionner les nouvelles</PolarisActionButton>
-              <PolarisActionButton type="button" onClick={() => setSelectedBrandIds([])} className="rounded-md border border-[#cbd5df] px-3 py-2 text-xs font-semibold text-[#344054]">Tout désélectionner</PolarisActionButton>
-              <PolarisActionButton type="button" onClick={importSelectedBrands} disabled={!selectedBrandIds.length || importingBrands || loadingBrands} className="rounded-md bg-[#1457a6] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
-                {importingBrands ? 'Import…' : `Importer ${selectedBrandIds.length} sélectionnée(s)`}
-              </PolarisActionButton>
-            </div>
-          </div>
-          <div className="mt-2 max-h-80 overflow-auto">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead className="sticky top-0 bg-white text-xs uppercase text-[#667085]"><tr className="border-b border-[#dce4ea]"><th className="w-12 py-3 pl-2">Choix</th><th className="py-3">Marque</th><th className="py-3 text-right">État</th></tr></thead>
-              <tbody>{brands.map((brand) => <tr key={brand.id} className="border-b border-[#edf0f3]">
-                <td className="py-3 pl-2"><input type="checkbox" aria-label={`Sélectionner ${brand.name}`} checked={selectedBrandIds.includes(brand.id)} disabled={brand.imported || importingBrands} onChange={(event) => setSelectedBrandIds((current) => event.target.checked ? [...current, brand.id] : current.filter((id) => id !== brand.id))} /></td>
-                <td className="py-3 font-medium text-[#24364b]">{brand.name}<span className="ml-2 text-xs text-[#98a2b3]">ID {brand.id}</span></td>
-                <td className="py-3 text-right">{brand.imported ? <Badge tone="success">Déjà importée</Badge> : brand.active ? <Badge tone="info">Disponible</Badge> : <Badge tone="warning">Inactive</Badge>}</td>
-              </tr>)}</tbody>
-            </table>
-          </div>
-        </>}
-      </Card>
-
-      </div>
-
-      <Card>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h2 className="text-base font-semibold text-[#24364b]">Import du catalogue produits</h2>
-            <p className="mt-1 max-w-3xl text-sm text-[#667085]">Analyse les produits PrestaShop par pages de 100 pour détecter les produits déjà liés ou ayant la même référence. Le scan complet peut prendre un moment pour un catalogue de 21&nbsp;548 produits.</p>
-    
-          </div>
-          <PolarisActionButton type="button" onClick={scanProductCatalog} disabled={!config.configured || scanningCatalog || importingCatalog} className="rounded-lg bg-[#1457a6] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
-            {scanningCatalog ? `Analyse… ${catalogScanned} produits` : catalogCandidates.length ? 'Réanalyser tout le catalogue' : 'Analyser tout le catalogue'}
-          </PolarisActionButton>
-        </div>
-        {catalogCandidates.length > 0 && <>
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            <div className="rounded-lg border border-[#dce4ea] bg-[#f8fafc] p-3"><p className="text-xs text-[#667085]">Produits analysés</p><p className="mt-1 text-lg font-semibold text-[#24364b]">{catalogCandidates.length}</p></div>
-            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3"><p className="text-xs text-amber-800">Doublons / produits déjà liés</p><p className="mt-1 text-lg font-semibold text-amber-900">{catalogCandidates.filter((product) => product.duplicate).length}</p></div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3"><p className="text-xs text-slate-600">Inactifs / non publiés dans PrestaShop</p><p className="mt-1 text-lg font-semibold text-slate-800">{catalogCandidates.filter((product) => !product.active).length}</p></div>
-          </div>
-          <div className="mt-4 flex flex-wrap items-end gap-3">
-            <div className="min-w-56 flex-1"><TextField label="Rechercher dans le catalogue" value={catalogSearch} onChange={(value) => { setCatalogSearch(value); setCatalogPage(0); }} placeholder="Nom, référence ou ID PrestaShop" autoComplete="off" /></div>
-
-
-            <label className="text-xs font-semibold text-[#667085]">Afficher
-              <select value={catalogFilter} onChange={(event) => { setCatalogFilter(event.target.value as typeof catalogFilter); setCatalogPage(0); }} className="mt-1 block rounded-lg border border-[#cbd5df] bg-white px-3 py-2 text-sm font-normal text-[#344054]">
-                <option value="all">Tous les produits</option><option value="new">Nouveaux</option><option value="duplicate">Doublons</option><option value="offline">Inactifs / non publiés</option>
-              </select>
-            </label>
-            <PolarisActionButton type="button" onClick={() => setSelectedProductIds(catalogCandidates.filter((product) => !product.duplicate).map((product) => product.id))} disabled={importingCatalog} className="rounded-md border border-[#cbd5df] px-3 py-2 text-xs font-semibold text-[#344054] disabled:opacity-50">Sélectionner les nouveaux</PolarisActionButton>
-            <PolarisActionButton type="button" onClick={() => { const activeIds = new Set(catalogCandidates.filter((product) => product.active).map((product) => product.id)); setSelectedProductIds((current) => current.filter((id) => activeIds.has(id))); }} disabled={importingCatalog || !hasSelectedInactiveProducts} className="rounded-md border border-[#cbd5df] px-3 py-2 text-xs font-semibold text-[#344054] disabled:opacity-50">Désélectionner les inactifs</PolarisActionButton>
-            <PolarisActionButton type="button" onClick={() => setSelectedProductIds([])} disabled={importingCatalog} className="rounded-md border border-[#cbd5df] px-3 py-2 text-xs font-semibold text-[#344054] disabled:opacity-50">Tout désélectionner</PolarisActionButton>
-            <PolarisActionButton type="button" onClick={() => requestProductImport(selectedProductIds)} disabled={!selectedProductIds.length || importingCatalog || scanningCatalog} className="rounded-md bg-[#1457a6] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
-              {importingCatalog ? `Import… ${catalogImportProgress.done}/${catalogImportProgress.total}` : `Importer ${selectedProductIds.length} sélectionné(s)`}
-            </PolarisActionButton>
-          </div>
-          {scanningCatalog && <p role="status" className="mt-3 text-sm text-[#1457a6]">Pages de 100 produits analysées · {catalogScanned} produits vérifiés…</p>}
-          {importingCatalog && <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#e8edf3]"><div className="h-full rounded-full bg-[#1457a6] transition-all" style={{ width: `${catalogImportProgress.total ? Math.round(catalogImportProgress.done / catalogImportProgress.total * 100) : 0}%` }} /></div>}
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[780px] border-collapse text-left text-sm">
-              <thead className="text-xs uppercase text-[#667085]"><tr className="border-b border-[#dce4ea]"><th className="w-12 py-3 pl-2">Choix</th><th className="py-3 pr-3">Produit</th><th className="py-3 pr-3">Référence</th><th className="py-3 pr-3">Prix HT</th><th className="py-3 pr-3">Stock</th><th className="py-3">État PrestaShop / boutique</th></tr></thead>
-              <tbody>{visibleCatalogCandidates.map((product) => <tr key={product.id} className="border-b border-[#edf0f3]">
-                <td className="py-3 pl-2"><input type="checkbox" aria-label={`Sélectionner ${product.title}`} checked={selectedProductIds.includes(product.id)} disabled={importingCatalog || catalogImportResults[product.id] === 'Importé'} onChange={(event) => setSelectedProductIds((current) => event.target.checked ? [...current, product.id] : current.filter((id) => id !== product.id))} /></td>
-                <td className="py-3 pr-3 font-medium text-[#24364b]">{product.title || `Produit ${product.id}`}<span className="ml-2 text-xs text-[#98a2b3]">ID {product.id}</span>{product.duplicate && <span className="mt-1 block text-xs text-amber-700">Correspond au produit boutique : {product.duplicateTitle}</span>}</td>
-                <td className="py-3 pr-3">{product.reference || '—'}</td><td className="py-3 pr-3">{product.priceHT}</td><td className="py-3 pr-3">{product.quantity}</td>
-                <td className="py-3"><div className="flex flex-wrap gap-1.5">{product.active ? <Badge tone="success">Publié</Badge> : <Badge tone="warning">Inactif / non publié</Badge>}{product.duplicate && <Badge tone="attention">Doublon · mise à jour</Badge>}{catalogImportResults[product.id] && <Badge tone={catalogImportResults[product.id] === 'Importé' ? 'success' : 'critical'}>{catalogImportResults[product.id]}</Badge>}</div></td>
-              </tr>)}</tbody>
-            </table>
-          </div>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-[#667085]">
-            <span>{filteredCatalogCandidates.length ? `${catalogPage * catalogPageSize + 1}–${Math.min((catalogPage + 1) * catalogPageSize, filteredCatalogCandidates.length)} sur ${filteredCatalogCandidates.length}` : 'Aucun produit à afficher'} · {selectedProductIds.length} sélectionné(s)</span>
-            <div className="flex gap-2"><PolarisActionButton type="button" onClick={() => setCatalogPage((page) => Math.max(0, page - 1))} disabled={catalogPage === 0} className="rounded-md border border-[#cbd5df] px-3 py-1.5 disabled:opacity-40">Précédent</PolarisActionButton><span className="px-2 py-1.5">Page {catalogPage + 1} / {catalogPageCount}</span><PolarisActionButton type="button" onClick={() => setCatalogPage((page) => Math.min(catalogPageCount - 1, page + 1))} disabled={catalogPage + 1 >= catalogPageCount} className="rounded-md border border-[#cbd5df] px-3 py-1.5 disabled:opacity-40">Suivant</PolarisActionButton></div>
-          </div>
-        </>}
-      </Card>
-
-      <Card>
-        <form onSubmit={searchProducts} className="flex flex-wrap items-end gap-3">
-          <div className="min-w-64 flex-1"><TextField label="Choisir un produit à importer" value={search} onChange={setSearch} placeholder="Nom ou référence PrestaShop" autoComplete="off" /></div>
-          <PolarisActionButton type="submit" disabled={!config.configured || searching} className="rounded-lg bg-[#1457a6] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{searching ? 'Recherche…' : 'Rechercher'}</PolarisActionButton>
-        </form>
-        <p className="mt-3 text-xs text-[#667085]">L’import met à jour le produit déjà associé à son identifiant PrestaShop, ou à sa référence.</p>
-        {products.length > 0 && <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[760px] border-collapse text-left text-sm"><thead><tr className="border-b border-[#dce4ea] text-xs uppercase text-[#667085]"><th className="py-3 pr-3">Produit</th><th className="py-3 pr-3">Référence</th><th className="py-3 pr-3">Prix HT</th><th className="py-3 pr-3">Stock</th><th className="py-3 text-right">Action</th></tr></thead><tbody>{products.map((product) => <tr key={product.id} className="border-b border-[#edf0f3]"><td className="py-3 pr-3 font-medium text-[#24364b]">{product.title || `Produit ${product.id}`}<span className="ml-2 text-xs text-[#98a2b3]">ID {product.id}</span></td><td className="py-3 pr-3">{product.reference || '—'}</td><td className="py-3 pr-3">{product.priceHT}</td><td className="py-3 pr-3">{product.quantity || '0'}</td><td className="py-3 text-right"><PolarisActionButton type="button" onClick={() => loadPreview(product)} disabled={Boolean(previewing) || importingCatalog} className="rounded-md border border-[#cbd5df] px-3 py-2 text-xs font-semibold text-[#344054] disabled:opacity-50">{previewing === product.id ? 'Chargement…' : 'Aperçu'}</PolarisActionButton></td></tr>)}</tbody></table></div>}
-        {preview && <div className="mt-5 rounded-lg border border-[#dce4ea] bg-[#f8fafc] p-4">
-          <div className="flex flex-wrap items-start justify-between gap-4"><div><h3 className="font-semibold text-[#24364b]">{preview.title}</h3><p className="mt-1 text-xs text-[#667085]">Produit PrestaShop #{preview.id} · {preview.active ? 'actif dans PrestaShop' : 'inactif dans PrestaShop'} · choisis le statut pendant l'import</p></div><PolarisActionButton type="button" onClick={() => requestProductImport([preview.id])} disabled={importingCatalog} className="rounded-md bg-[#1457a6] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">Importer ce produit</PolarisActionButton></div>
-          <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3"><div><dt className="text-xs text-[#667085]">Référence</dt><dd>{preview.reference || '—'}</dd></div><div><dt className="text-xs text-[#667085]">Prix HT (valeur boutique)</dt><dd>{preview.priceHT}</dd></div><div><dt className="text-xs text-[#667085]">Slug</dt><dd>{preview.slug || '—'}</dd></div><div><dt className="text-xs text-[#667085]">Marque</dt><dd>{preview.brand || 'Sans marque'}</dd></div><div><dt className="text-xs text-[#667085]">Catégories</dt><dd>{preview.categories.join(', ') || '—'}</dd></div><div><dt className="text-xs text-[#667085]">Groupe de taxe / stock</dt><dd>{preview.taxRulesGroupId || '—'} / {preview.quantity || '0'}</dd></div><div><dt className="text-xs text-[#667085]">Images · caractéristiques · déclinaisons</dt><dd>{preview.images} · {preview.features} · {preview.combinations}</dd></div></dl>
-          {preview.shortDescription && <div className="mt-4"><p className="text-xs text-[#667085]">Description courte</p><p className="mt-1 line-clamp-3 text-sm">{preview.shortDescription.replace(/<[^>]*>/g, ' ')}</p></div>}
-        </div>}
-      </Card>
       <Modal
         open={showImportStatusDialog}
         onClose={() => setShowImportStatusDialog(false)}
         title="Choisir le statut des produits"
-        primaryAction={{
-          content: 'Importer en public',
-          onAction: () => void importSelectedProducts('PUBLIC', pendingImportIds),
-          loading: importingCatalog,
-        }}
-        secondaryActions={[{
-          content: 'Importer en brouillon',
-          onAction: () => void importSelectedProducts('DRAFT', pendingImportIds),
-          loading: importingCatalog,
-        }]}
+        primaryAction={pendingExisting
+          ? { content: 'Garder le statut actuel', onAction: () => void importSelectedProducts('KEEP', pendingImportIds), loading: importingCatalog }
+          : { content: 'Importer en public', onAction: () => void importSelectedProducts('PUBLIC', pendingImportIds), loading: importingCatalog }}
+        secondaryActions={[
+          ...(pendingExisting ? [{ content: 'Tout en public', onAction: () => void importSelectedProducts('PUBLIC', pendingImportIds) }] : []),
+          { content: pendingExisting ? 'Tout en brouillon' : 'Importer en brouillon', onAction: () => void importSelectedProducts('DRAFT', pendingImportIds) },
+        ]}
       >
         <Modal.Section>
-          <Text as="p" variant="bodyMd">
-            {pendingImportIds.length} produit(s) seront importés ou mis à jour avec le statut choisi.
-          </Text>
+          <BlockStack gap="200">
+            <Text as="p">{`${(pendingImportIds.length - pendingExisting).toLocaleString('fr-FR')} produit(s) à créer, ${pendingExisting.toLocaleString('fr-FR')} à mettre à jour.`}</Text>
+            {pendingExisting > 0 && (
+              <Banner tone="warning">
+                <p>La mise à jour remplace le nom, les descriptions, le prix, le stock, les catégories et les photos par ceux de PrestaShop. Les modifications faites à la main dans la boutique sont perdues.</p>
+              </Banner>
+            )}
+            <Text as="p" tone="subdued">{pendingExisting ? 'Garder le statut actuel : les produits existants restent visibles ou cachés, les nouveaux sont créés en brouillon. ' : ''}Public : visible tout de suite dans la boutique. Brouillon : caché, à publier plus tard.</Text>
+          </BlockStack>
         </Modal.Section>
       </Modal>
-    </BlockStack>
+    </div>
   );
 }

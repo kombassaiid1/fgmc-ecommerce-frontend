@@ -9,11 +9,15 @@ const PRIVATE_READ_ROOTS = ["coupons"];
 
 const WRITES = ["POST", "PATCH", "PUT", "DELETE"];
 
+/** The only media action that needs the admin's session: emptying a folder. */
+export const isMediaRelayPath = (path: string) => /^\/?media\/folders\/[^/?]+\/children$/.test(path);
+
 /** The address a browser call must use: through the relay for an admin change, straight to the backend otherwise. */
 export function relayedPath(method: string | undefined, path: string): string | null {
   const verb = (method ?? "GET").toUpperCase();
   if (typeof window === "undefined") return null;
   const root = path.replace(/^\/+/, "").split(/[/?]/)[0];
+  if (verb === "DELETE" && isMediaRelayPath(path)) return `/frontend-api/admin/backend/${path.replace(/^\/+/, "")}`;
   if (!ADMIN_RELAY_ROOTS.includes(root)) return null;
   // Reading goes direct, except for the areas whose lists need the admin's session.
   if (!WRITES.includes(verb) && !(verb === "GET" && PRIVATE_READ_ROOTS.includes(root))) return null;

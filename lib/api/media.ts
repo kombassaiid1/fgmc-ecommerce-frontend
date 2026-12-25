@@ -317,6 +317,15 @@ export async function deleteMediaFolder(id: string): Promise<void> {
   await mediaRequest<{ success: true }>({ pathSuffix: `/folders/${encodeURIComponent(id)}`, method: "DELETE" });
 }
 
+export async function getMediaFolderContents(id: string): Promise<{ files: number; folders: number }> {
+  return mediaRequest({ pathSuffix: `/folders/${encodeURIComponent(id)}/contents`, method: "GET" });
+}
+
+/** Deletes a slice of what a folder holds; call again until `done`. Sent through the admin relay. */
+export async function emptyMediaFolderStep(id: string): Promise<{ done: boolean; files: number }> {
+  return apiRequest({ path: `/media/folders/${encodeURIComponent(id)}/children`, method: "DELETE", timeoutMs: 180000 });
+}
+
 export async function moveMediaToFolder(mediaIds: string[], folderId: string | null): Promise<{ moved: number }> {
   return mediaRequest<{ moved: number }>({ pathSuffix: "/move", method: "POST", body: { mediaIds, folderId } });
 }

@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { ADMIN_TOKEN_COOKIE } from "@/lib/admin-auth";
 import { getBackendBaseUrl } from "@/lib/backend-url";
-import { ADMIN_RELAY_ROOTS } from "@/lib/admin-relay";
+import { ADMIN_RELAY_ROOTS, isMediaRelayPath } from "@/lib/admin-relay";
 
 type Context = { params: Promise<{ path: string[] }> };
 
@@ -13,7 +13,8 @@ type Context = { params: Promise<{ path: string[] }> };
  */
 async function relay(request: Request, { params }: Context) {
   const segments = (await params).path ?? [];
-  if (!segments.length || !ADMIN_RELAY_ROOTS.includes(segments[0]) || segments.some((segment) => segment === ".." || segment === ".")) {
+  const allowed = ADMIN_RELAY_ROOTS.includes(segments[0]) || (request.method === "DELETE" && isMediaRelayPath(segments.join("/")));
+  if (!segments.length || !allowed || segments.some((segment) => segment === ".." || segment === ".")) {
     return Response.json({ message: "Adresse non autorisée." }, { status: 404 });
   }
   const token = (await cookies()).get(ADMIN_TOKEN_COOKIE)?.value;
