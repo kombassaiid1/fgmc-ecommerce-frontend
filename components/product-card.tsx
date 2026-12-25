@@ -102,18 +102,18 @@ export type ProductCardProps = {
 /* Helpers                                                                    */
 /* -------------------------------------------------------------------------- */
 
-function parsePrice(value: string | null | undefined): number {
+export function parsePrice(value: string | null | undefined): number {
   const n = Number.parseFloat(String(value ?? "").replace(/[^0-9.,-]/g, "").replace(",", "."));
   return Number.isFinite(n) ? n : 0;
 }
 
-function rateToFraction(rate: number | null | undefined): number {
+export function rateToFraction(rate: number | null | undefined): number {
   if (rate == null || !Number.isFinite(rate)) return 0;
   // Support either 20 (percent) or 0.2 (fraction).
   return rate > 1 ? rate / 100 : rate;
 }
 
-function formatEur(value: number): string {
+export function formatEur(value: number): string {
   return new Intl.NumberFormat("fr-FR", {
     style: "currency",
     currency: "EUR",
@@ -144,14 +144,14 @@ function stockOf(product: ProductCardProduct): number {
 }
 
 /** Same rule as the product page: the stored quantity decides, the stock status only when there is none. */
-function isSoldOut(product: ProductCardProduct): boolean {
+export function isSoldOut(product: ProductCardProduct): boolean {
   if (isOnOrderStatus(product.stockStatus)) return false;
   const quantity = Number.parseInt(String(product.qty ?? "").trim(), 10);
   if (Number.isFinite(quantity)) return quantity <= 0;
   return isUnavailableStatus(product.stockStatus);
 }
 
-function buildProductHref(categorySlug: string | undefined, productSlug: string): string {
+export function buildProductHref(categorySlug: string | undefined, productSlug: string): string {
   const cat = (categorySlug ?? "").trim().replace(/^\/+|\/+$/g, "");
   const prod = String(productSlug ?? "").trim().replace(/^\/+|\/+$/g, "");
   if (!cat) return `/${prod}.html`;
@@ -161,7 +161,7 @@ function buildProductHref(categorySlug: string | undefined, productSlug: string)
 type CategoryInfo = { title: string | null; slug: string | null };
 
 /** Category of the product: the main one when known, else the first. */
-function pickProductCategory(
+export function pickProductCategory(
   categories: unknown[] | null | undefined,
   mainCategoryId?: string | null,
 ): CategoryInfo {

@@ -2,9 +2,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
-  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -14,33 +13,28 @@ import {
 import type { CSSProperties, ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  PiArrowRightBold as ArrowRight,
   PiCaretDownBold as ChevronDown,
   PiClockDuotone as Clock,
   PiEnvelopeSimpleDuotone as Mail,
   PiHeadsetDuotone as Headset,
   PiListBold as Menu,
   PiNeedleDuotone,
-  PiMagnifyingGlassBold as SearchIcon,
-  PiPackageDuotone as Package,
   PiPhoneDuotone as Phone,
   PiHeartDuotone as Heart,
   PiShoppingCartSimpleDuotone as ShoppingCart,
   PiSignOutDuotone as LogOut,
-  PiSpinnerGapBold as Loader2,
   PiSquaresFourDuotone as LayoutDashboard,
   PiTruckDuotone as Truck,
   PiUserCircleDuotone as User,
   PiXBold as X,
 } from "react-icons/pi";
 
+import { NavbarSearch } from "@/components/client/navbar-search";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useFavorites } from "@/hooks/use-favorites";
 import { getImageUrl } from "@/lib/api";
 import { getPublicHeaderSettings } from "@/lib/api/header";
 import { getCategories, type Category } from "@/lib/api/categories";
-import { getProducts, type ProductListItem } from "@/lib/api/products";
 import {
   clearClientSession,
   getClientSession,
@@ -58,7 +52,6 @@ import { cn } from "@/lib/utils";
 import "./header.css";
 
 type ParentWithChildren = Category & { children: ParentWithChildren[] };
-type SearchProduct = ProductListItem & { categories?: unknown[] | null };
 
 const SITE_SETTINGS = {
   siteName: "FGMC",
@@ -121,43 +114,6 @@ function formatOpeningHours(config: HeaderConfig): string {
   return days || timeRange || "Horaires non renseignes";
 }
 
-function buildProductHref(product: SearchProduct): string {
-  const categorySlug = pickProductCategorySlug(product.categories, product.mainCategoryId);
-  const productSlug = product.slug.trim().replace(/^\/+|\/+$/g, "");
-  if (!categorySlug) return `/${productSlug}.html`;
-  return `/${categorySlug}/${productSlug}.html`;
-}
-
-function pickProductCategorySlug(
-  categories: unknown[] | null | undefined,
-  mainCategoryId?: string | null,
-): string | null {
-  if (!Array.isArray(categories) || categories.length === 0) return null;
-
-  const ordered = mainCategoryId
-    ? [...categories].sort((left, right) => {
-        const isMain = (item: unknown) => {
-          if (item == null || typeof item !== "object") return false;
-          const record = item as Record<string, unknown>;
-          const category = record.category as Record<string, unknown> | null | undefined;
-          return record.categoryId === mainCategoryId || category?.id === mainCategoryId;
-        };
-        return Number(isMain(right)) - Number(isMain(left));
-      })
-    : categories;
-  for (const item of ordered) {
-    if (item == null || typeof item !== "object") continue;
-    const itemRecord = item as Record<string, unknown>;
-    const candidateRaw = itemRecord.category ?? itemRecord;
-    if (candidateRaw == null || typeof candidateRaw !== "object") continue;
-    const candidate = candidateRaw as Record<string, unknown>;
-    const slug = typeof candidate.slug === "string" ? candidate.slug : null;
-    if (slug?.trim()) return slug.trim();
-  }
-
-  return null;
-}
-
 function useCategoryTree() {
   const { data: categories = [] } = useQuery({
     queryKey: ["navbar-categories"],
@@ -200,7 +156,6 @@ function sortCategoryByDate(a: Category, b: Category) {
 export function TopNavBar() {
   const pathname = usePathname();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [searchCategory, setSearchCategory] = useState<Category | null>(null);
   const clientSession = useClientSessionState();
   const isScrolled = useSyncExternalStore(
     subscribeToScroll,
@@ -288,19 +243,7 @@ export function TopNavBar() {
         <HeaderLogo config={headerConfig} compact={isScrolled} />
         <div className="order-3 flex min-w-0 basis-full items-stretch lg:order-none lg:flex-1 lg:basis-0">
           {headerConfig.showSearch ? (
-            <div className="flex min-w-0 flex-1 items-stretch overflow-visible rounded-xl border-2 border-[#153675] bg-white shadow-[0_6px_18px_-12px_rgba(11,31,77,0.6)] transition-colors focus-within:border-[#0858b1]">
-              <CategoriesDropdown
-                categories={parentCategories}
-                label={searchCategory?.title ?? "Tout le magasin"}
-                compact
-                onCategorySelect={setSearchCategory}
-              />
-              <NavbarSearch
-                className="min-w-0 flex-1"
-                inputClassName="h-11 rounded-none border-0 bg-white pl-4 text-sm shadow-none focus-visible:ring-0"
-                category={searchCategory}
-              />
-            </div>
+            <NavbarSearch className="min-w-0 flex-1" />
           ) : null}
         </div>
         <HeaderActions
@@ -504,163 +447,16 @@ function DesktopClientAuth({ session }: { session: ClientSession | null }) {
   );
 }
 
-function NavbarSearch({
-  className,
-  inputClassName,
-  category,
-}: {
-  className?: string;
-  inputClassName?: string;
-  category: Category | null;
-}) {
-  const router = useRouter();
-  const [searchValue, setSearchValue] = useState("");
-  const deferredSearch = useDeferredValue(searchValue.trim());
-
-  const productsQuery = useQuery({
-    queryKey: ["navbar-search-products", deferredSearch, category?.id ?? null],
-    queryFn: () =>
-      getProducts({
-        search: deferredSearch,
-        categoryId: category?.id,
-        includeDescendants: Boolean(category),
-        limit: 10,
-        page: 1,
-        status: "PUBLIC",
-      }),
-    enabled: deferredSearch.length > 0,
-  });
-
-  const products = (productsQuery.data?.data ?? []) as SearchProduct[];
-  const totalCount = productsQuery.data?.meta?.total ?? 0;
-
-  const clearSearch = () => {
-    setSearchValue("");
-  };
-
-  const handleViewAllResults = () => {
-    if (!searchValue.trim()) return;
-    const searchParams = new URLSearchParams({ [category ? "q" : "search"]: searchValue.trim() });
-    router.push(`${category ? `/${category.slug}` : "/"}?${searchParams.toString()}`);
-    clearSearch();
-  };
-
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Enter" && searchValue.trim()) {
-      handleViewAllResults();
-    }
-  };
-
-  return (
-    <div className={cn("w-full min-w-0", className)}>
-      <div className="relative min-w-0 flex-1">
-        <Input
-          value={searchValue}
-          onChange={(event) => setSearchValue(event.target.value)}
-          onKeyDown={handleKeyDown}
-          type="search"
-          placeholder="Rechercher une machine, une marque, une reference..."
-          className={cn(
-            "h-[46px] w-full rounded-md border border-border bg-background/80 py-2 pr-12 pl-4 text-sm focus:ring-0 focus:ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus:outline-none",
-            inputClassName,
-          )}
-          aria-label="Recherche"
-        />
-        {productsQuery.isFetching ? (
-          <Loader2 className="absolute top-1/2 right-3.5 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
-        ) : (
-          <Button
-            type="button"
-            variant="default"
-            size="icon"
-            className="absolute top-1 right-1 h-[calc(100%-8px)] w-11 cursor-pointer rounded-lg bg-[#d3202b] text-white hover:bg-[#b01a24]"
-            onClick={handleViewAllResults}
-            aria-label="Voir tous les résultats">
-            <SearchIcon className="size-4" />
-          </Button>
-        )}
-
-        {(products.length > 0 || (searchValue.trim() && !productsQuery.isFetching)) && (
-          <div className="absolute z-[10000] mt-2 max-h-[80vh] w-full overflow-y-auto rounded-lg border border-border bg-background shadow-md">
-            {products.length === 0 ? (
-              <div className="flex items-center justify-center p-10">
-                <span className="text-muted-foreground">
-                  Aucun produit trouvé
-                </span>
-              </div>
-            ) : (
-              <>
-                <div>
-                  {products.map((product) => (
-                    <Link
-                      onClick={clearSearch}
-                      href={buildProductHref(product)}
-                      key={product.id}
-                      className="flex items-center gap-4 p-2 hover:bg-foreground/5">
-                      {product.images?.[0] ? (
-                        <img
-                          src={getImageUrl(product.images[0])}
-                          alt={product.title}
-                          width={56}
-                          height={56}
-                          className="h-14 w-14 rounded bg-white object-contain"
-                        />
-                      ) : (
-                        <div className="flex h-14 w-14 items-center justify-center rounded bg-muted">
-                          <Package className="size-5 text-muted-foreground" />
-                        </div>
-                      )}
-                      <div className="flex min-w-0 flex-col">
-                        <span className="truncate font-medium">
-                          {product.title}
-                        </span>
-                        {product.brand ? (
-                          <span className="text-sm text-muted-foreground">
-                            {product.brand.title}
-                          </span>
-                        ) : null}
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-
-                {totalCount > products.length ? (
-                  <div className="border-t border-border p-3">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="flex w-full items-center justify-between"
-                      onClick={handleViewAllResults}>
-                      <span>Voir tous les résultats ({totalCount})</span>
-                      <ArrowRight className="ml-2 size-4 shrink-0" />
-                    </Button>
-                  </div>
-                ) : null}
-              </>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
 function CategoriesDropdown({
   categories,
-  label = "Categories",
-  compact = false,
-  onCategorySelect,
 }: {
   categories: ParentWithChildren[];
-  label?: string;
-  compact?: boolean;
-  onCategorySelect?: (category: Category | null) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [activeAudience, setActiveAudience] = useState<"professionnels" | "particuliers">("professionnels");
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  const menuId = compact ? "store-category-menu-search" : "store-category-menu-nav";
+  const menuId = "store-category-menu-nav";
   const audienceRoot = findAudienceRoot(categories, activeAudience);
   const audienceCategories = audienceRoot?.children ?? categories;
   const selectedCategory =
@@ -685,20 +481,17 @@ function CategoriesDropdown({
   }, [open]);
 
   return (
-    <div ref={rootRef} className={cn("relative", compact && "hidden lg:block")}>
+    <div ref={rootRef} className="relative">
       <Button
         type="button"
         variant="ghost"
-        className={cn(
-          "flex items-center gap-1 text-[var(--header-text)] hover:bg-current/10",
-          compact && "h-11 max-w-52 cursor-pointer rounded-none rounded-l-[9px] border-0 border-r-2 border-dashed border-[#c5d0e6] bg-[#f3f6fc] px-4 text-xs font-bold uppercase text-[#153675]",
-        )}
+        className="flex items-center gap-1 text-[var(--header-text)] hover:bg-current/10"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-controls={menuId}
         aria-haspopup="menu">
-        {!compact ? <Menu className="size-4" /> : null}
-        <span>{label}</span>
+        <Menu className="size-4" />
+        <span>Categories</span>
         <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
       </Button>
 
@@ -711,10 +504,7 @@ function CategoriesDropdown({
           <button
             type="button"
             className="w-full border-b border-[#e6ebf2] px-4 py-3 text-left text-sm font-bold uppercase text-[#153675] hover:bg-[#f1f5fb]"
-            onClick={() => {
-              onCategorySelect?.(null);
-              setOpen(false);
-            }}>
+            onClick={() => setOpen(false)}>
             Tout le magasin
           </button>
           <div className="grid grid-cols-2 border-b border-[#e6ebf2]" role="tablist" aria-label="Audience">
@@ -741,36 +531,18 @@ function CategoriesDropdown({
             <ul className="overflow-y-auto border-r border-[#e6ebf2] py-2">
               {audienceCategories.map((category) => (
                 <li key={category.id}>
-                  {compact ? (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onMouseEnter={() => setSelectedCategoryId(category.id)}
-                      onClick={() => {
-                        onCategorySelect?.(category);
-                        setOpen(false);
-                      }}
-                      className={cn(
+                  <Link
+                    href={`/${category.slug}`}
+                    role="menuitem"
+                    onMouseEnter={() => setSelectedCategoryId(category.id)}
+                    onClick={() => setOpen(false)}
+                    className={cn(
                       "flex min-h-[38px] items-center justify-between gap-2 px-4 py-2 text-sm transition-colors hover:bg-[#f1f5fb] hover:text-[#2456b1]",
                       selectedCategory?.id === category.id && "bg-[#f1f5fb] text-[#2456b1]",
-                      )}>
-                      <span>{category.title}</span>
-                      {category.children.length > 0 ? <span aria-hidden="true" className="text-xs text-[#7787a1]">&rsaquo;</span> : null}
-                    </button>
-                  ) : (
-                    <Link
-                      href={`/${category.slug}`}
-                      role="menuitem"
-                      onMouseEnter={() => setSelectedCategoryId(category.id)}
-                      onClick={() => setOpen(false)}
-                      className={cn(
-                        "flex min-h-[38px] items-center justify-between gap-2 px-4 py-2 text-sm transition-colors hover:bg-[#f1f5fb] hover:text-[#2456b1]",
-                        selectedCategory?.id === category.id && "bg-[#f1f5fb] text-[#2456b1]",
-                      )}>
-                      <span>{category.title}</span>
-                      {category.children.length > 0 ? <span aria-hidden="true" className="text-xs text-[#7787a1]">&rsaquo;</span> : null}
-                    </Link>
-                  )}
+                    )}>
+                    <span>{category.title}</span>
+                    {category.children.length > 0 ? <span aria-hidden="true" className="text-xs text-[#7787a1]">&rsaquo;</span> : null}
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -784,24 +556,12 @@ function CategoriesDropdown({
                   <ul className="space-y-2">
                     {selectedCategory.children.map((child) => (
                       <li key={child.id}>
-                        {compact ? (
-                          <button
-                            type="button"
-                            className="block py-1 text-left text-sm hover:text-[#2456b1]"
-                            onClick={() => {
-                              onCategorySelect?.(child);
-                              setOpen(false);
-                            }}>
-                            {child.title}
-                          </button>
-                        ) : (
-                          <Link
-                            href={`/${child.slug}`}
-                            onClick={() => setOpen(false)}
-                            className="block py-1 text-sm hover:text-[#2456b1]">
-                            {child.title}
-                          </Link>
-                        )}
+                        <Link
+                          href={`/${child.slug}`}
+                          onClick={() => setOpen(false)}
+                          className="block py-1 text-sm hover:text-[#2456b1]">
+                          {child.title}
+                        </Link>
                       </li>
                     ))}
                   </ul>

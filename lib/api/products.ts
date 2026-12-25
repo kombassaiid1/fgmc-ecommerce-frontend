@@ -232,6 +232,27 @@ export async function deleteProduct(id: string): Promise<void> {
   });
 }
 
+/** Suggestions de la barre de recherche (Elasticsearch côté backend). */
+export async function suggestProducts(
+  term: string,
+  signal?: AbortSignal,
+) {
+  const query = new URLSearchParams({ q: term });
+  return apiRequest<{
+    data: ProductListItem[];
+    meta: { total: number };
+    /** Orthographe corrigée, quand la saisie contient une faute. */
+    correction?: string | null;
+    /** Recherches proposées pour compléter la saisie. */
+    completions?: string[];
+    categories?: Array<{ slug: string; title: string; parent: string | null }>;
+  }>({
+    path: `/search/suggest?${query.toString()}`,
+    method: "GET",
+    signal,
+  });
+}
+
 export async function getProducts(params?: {
   page?: number;
   limit?: number;
