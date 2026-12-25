@@ -4,10 +4,11 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   PiArrowRightBold as ArrowRight,
   PiArrowUpLeftBold as ArrowUpLeft,
+  PiCameraBold as Camera,
   PiCheckBold as Check,
   PiClockCounterClockwiseBold as Clock,
   PiMagnifyingGlassBold as SearchIcon,
@@ -28,7 +29,7 @@ import {
   type ProductCardProduct,
 } from "@/components/product-card";
 import { getImageUrl } from "@/lib/api";
-import { suggestProducts } from "@/lib/api/products";
+import { searchProductsByPhoto, suggestProducts } from "@/lib/api/products";
 import { resolveSpecificPrice } from "@/lib/specific-pricing";
 import { cartItemKey, useCartStore } from "@/lib/stores/cart-store";
 import { cn } from "@/lib/utils";
@@ -91,6 +92,44 @@ function Highlight({ text, term }: { text: string; term: string }) {
   );
 }
 
+/** Une photo de téléphone est réduite avant l'envoi : plus rapide, et suffisant pour comparer. */
+async function shrink(file: File): Promise<Blob> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    return await new Promise((resolve) => canvas.toBlob((blob) => resolve(blob ?? file), "image/jpeg", 0.88));
+  } catch {
+    // Format que le navigateur ne sait pas lire : le serveur essaiera.
+    return file;
+  }
+}
+
+/** Lignes grises pendant l'attente des produits. */
+function Skeleton() {
+  return (
+    <ul aria-label="Recherche en cours" className="animate-pulse px-5 motion-reduce:animate-none">
+      {[0, 1, 2, 3].map((i) => (
+        <li key={i} className="flex items-center gap-4 py-3">
+          <span className="size-16 shrink-0 rounded-xl bg-(--surface)" />
+          <span className="flex-1 space-y-2">
+            <span className="block h-3 w-4/5 rounded bg-(--line)" />
+            <span className="block h-3 w-1/3 rounded bg-(--surface)" />
+          </span>
+          <span className="h-4 w-16 rounded bg-(--line)" />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 type Panel = { left: number; width: number; maxHeight: number };
 
 export function NavbarSearch({ className }: { className?: string }) {
@@ -104,6 +143,10 @@ export function NavbarSearch({ className }: { className?: string }) {
   const [debounced, setDebounced] = useState("");
   const [panel, setPanel] = useState<Panel | null>(null);
   const [recent, setRecent] = useState<string[]>([]);
+  const fileRef = useRef<HTMLInputElement>(null);
+  /** Aperçu de la photo recherchée ; null = recherche par texte. */
+  const [photo, setPhoto] = useState<string | null>(null);
+  const byPhoto = useMutation({ mutationFn: async (file: File) => searchProductsByPhoto(await shrink(file)) });
   const term = value.trim();
   const open = panel !== null;
 
@@ -122,6 +165,19 @@ export function NavbarSearch({ className }: { className?: string }) {
     setPanel(measure());
   };
   const close = () => setPanel(null);
+
+  // Libère l'aperçu remplacé ou abandonné.
+  useEffect(() => {
+    if (!photo) return;
+    return () => URL.revokeObjectURL(photo);
+  }, [photo]);
+
+  const searchPhoto = (file: File) => {
+    setValue("");
+    setPhoto(URL.createObjectURL(file));
+    openPanel();
+    byPhoto.mutate(file);
+  };
 
   // Une requête après une courte pause, et non à chaque lettre.
   useEffect(() => {
@@ -177,10 +233,12 @@ export function NavbarSearch({ className }: { className?: string }) {
   const leave = () => {
     if (term) remember(searched);
     setValue("");
+    setPhoto(null);
     close();
   };
 
   const accept = (text: string) => {
+    setPhoto(null);
     setValue(text);
     inputRef.current?.focus();
   };
@@ -213,8 +271,8 @@ export function NavbarSearch({ className }: { className?: string }) {
     else items[Math.min(next, items.length - 1)].focus();
   };
 
-  const showRecent = !term && recent.length > 0;
-  const visible = open && (showRecent || (term.length > 0 && (ready || loading || query.isError)));
+  const showRecent = !photo && !term && recent.length > 0;
+  const visible = open && (photo !== null || showRecent || (term.length > 0 && (ready || loading || query.isError)));
 
   const suggestions = (
     <>
@@ -286,18 +344,7 @@ export function NavbarSearch({ className }: { className?: string }) {
           La recherche est indisponible. Réessayez dans un instant.
         </p>
       ) : !ready ? (
-        <ul aria-label="Recherche en cours" className="animate-pulse px-5 motion-reduce:animate-none">
-          {[0, 1, 2, 3].map((i) => (
-            <li key={i} className="flex items-center gap-4 py-3">
-              <span className="size-16 shrink-0 rounded-xl bg-(--surface)" />
-              <span className="flex-1 space-y-2">
-                <span className="block h-3 w-4/5 rounded bg-(--line)" />
-                <span className="block h-3 w-1/3 rounded bg-(--surface)" />
-              </span>
-              <span className="h-4 w-16 rounded bg-(--line)" />
-            </li>
-          ))}
-        </ul>
+        <Skeleton />
       ) : products.length === 0 ? (
         <div className="px-5 py-10 text-center" role="status">
           <p className="text-base font-medium">Aucun résultat pour « {term} »</p>
@@ -348,6 +395,7 @@ export function NavbarSearch({ className }: { className?: string }) {
             value={value}
             onChange={(event) => {
               accepted.current = false;
+              setPhoto(null);
               setValue(event.target.value);
               openPanel();
             }}
@@ -370,6 +418,28 @@ export function NavbarSearch({ className }: { className?: string }) {
           />
         </div>
         {loading ? <Spinner className="size-4 shrink-0 animate-spin text-(--muted) motion-reduce:animate-none" aria-hidden="true" /> : null}
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          tabIndex={-1}
+          aria-hidden="true"
+          className="sr-only"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            // Vidé pour que la même photo puisse être choisie à nouveau.
+            event.target.value = "";
+            if (file) searchPhoto(file);
+          }}
+        />
+        <button
+          type="button"
+          aria-label="Rechercher par photo"
+          title="Rechercher par photo"
+          onClick={() => fileRef.current?.click()}
+          className={cn("grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-(--brand) hover:bg-(--surface)", MOTION, FOCUS)}>
+          <Camera className="size-5" aria-hidden="true" />
+        </button>
         {value ? (
           <button
             type="button"
@@ -395,7 +465,46 @@ export function NavbarSearch({ className }: { className?: string }) {
           ref={panelRef}
           style={panel}
           className="absolute top-full mt-3 flex flex-col overflow-hidden rounded-3xl border border-(--line) bg-white shadow-2xl duration-200 ease-out animate-in fade-in-0 slide-in-from-top-2 motion-reduce:animate-none">
-          {showRecent ? (
+          {photo ? (
+            <>
+              <div className="flex items-center gap-3 border-b border-(--line) px-5 py-3">
+                <img src={photo} alt="Votre photo" className="size-14 shrink-0 rounded-xl border border-(--line) object-cover" />
+                <div className="min-w-0 flex-1">
+                  <h2 className={HEADING}>Produits ressemblants</h2>
+                  <p className="text-sm text-(--muted)">{byPhoto.isPending ? "Analyse de votre photo…" : "Du plus ressemblant au moins ressemblant"}</p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Fermer la recherche par photo"
+                  onClick={() => {
+                    setPhoto(null);
+                    inputRef.current?.focus();
+                  }}
+                  className={cn("grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-(--muted) hover:bg-(--surface) hover:text-(--ink)", MOTION, FOCUS)}>
+                  <X className="size-4" aria-hidden="true" />
+                </button>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-2" aria-busy={byPhoto.isPending}>
+                {byPhoto.isPending ? (
+                  <Skeleton />
+                ) : byPhoto.isError ? (
+                  <p className="px-5 py-10 text-center text-sm text-(--sale)" role="alert">
+                    {byPhoto.error.message}
+                  </p>
+                ) : byPhoto.data?.data.length ? (
+                  <ul className="px-2">
+                    {(byPhoto.data.data as unknown as ProductCardProduct[]).map((product) => (
+                      <SuggestionRow key={product.id} product={product} term="" compact={!wide} onNavigate={leave} />
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="px-5 py-10 text-center text-sm text-(--muted)" role="status">
+                    Aucun produit ressemblant pour le moment.
+                  </p>
+                )}
+              </div>
+            </>
+          ) : showRecent ? (
             <section className="overflow-y-auto p-2">
               <div className="flex items-center justify-between px-3">
                 <h2 className={HEADING}>Recherches récentes</h2>

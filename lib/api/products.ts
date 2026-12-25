@@ -233,6 +233,13 @@ export async function deleteProduct(id: string): Promise<void> {
 }
 
 /** Suggestions de la barre de recherche (Elasticsearch côté backend). */
+/** Produits dont la photo ressemble à celle envoyée. */
+export async function searchProductsByPhoto(photo: Blob) {
+  const body = new FormData();
+  body.append("photo", photo, "photo.jpg");
+  return apiRequest<{ data: ProductListItem[] }>({ path: "/search/image", method: "POST", body, timeoutMs: 30_000 });
+}
+
 export async function suggestProducts(
   term: string,
   signal?: AbortSignal,
