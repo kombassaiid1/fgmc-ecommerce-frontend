@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, type KeyboardEvent } from "react";
-import { BlockStack, Button, ButtonGroup, Icon, InlineStack, Text, TextField } from "@shopify/polaris";
-import { CheckIcon, DeleteIcon, ExternalIcon, PlusIcon, SearchIcon } from "@shopify/polaris-icons";
+import { Check, ExternalLink, LoaderCircle, Plus, Search, Trash2 } from "lucide-react";
 
 import type { Attribute, AttributeTerm } from "@/lib/api/attributes";
 import styles from "./product-attributes-tab.module.css";
@@ -109,57 +108,34 @@ export function ProductAttributesTab({
   );
 
   return (
-    <BlockStack gap="400">
-      <InlineStack align="space-between" blockAlign="start" gap="300" wrap>
-        <BlockStack gap="100">
-          <Text as="h2" variant="headingMd">
-            Caractéristiques
-          </Text>
-          <Text as="p" variant="bodySm" tone="subdued">
-            Choisissez une caractéristique à gauche, puis cliquez sur ses valeurs. Elles s&apos;affichent sur la fiche
-            produit et servent de filtres sur les pages catégorie.
-          </Text>
-        </BlockStack>
-        <Button url={ATTRIBUTES_ADMIN_URL} target="_blank" icon={ExternalIcon}>
+    <section className="pe-card">
+      <div className="pe-card-head">
+        <h2>Caractéristiques</h2>
+        <a href={ATTRIBUTES_ADMIN_URL} target="_blank" rel="noreferrer" className="pm-btn">
+          <ExternalLink aria-hidden="true" />
           Gérer les attributs
-        </Button>
-      </InlineStack>
+        </a>
+      </div>
+      <p className="pm-muted">Choisissez une caractéristique, puis cliquez sur ses valeurs. Elles s’affichent sur la fiche produit et servent de filtres dans les catégories.</p>
 
       {!open ? (
-        <div className={styles.empty}>
-          <BlockStack gap="200" inlineAlign="center">
-            <Text as="p" fontWeight="semibold">
-              Aucun attribut n&apos;existe encore
-            </Text>
-            <Text as="p" tone="subdued">
-              Créez un premier attribut (par exemple Couleur), puis ajoutez ses valeurs.
-            </Text>
-            {newAttribute}
-          </BlockStack>
+        <div className="pe-empty">
+          <strong>Aucun attribut n’existe encore</strong>
+          <span className="pm-muted">Créez un premier attribut (par exemple Couleur), puis ajoutez ses valeurs.</span>
+          {newAttribute}
         </div>
       ) : (
         <div className={styles.layout}>
           <div className={styles.sidebar}>
             <div className={styles.tools} onKeyDown={onSearchKeyDown}>
-              <TextField
-                label="Rechercher une caractéristique"
-                labelHidden
-                prefix={<Icon source={SearchIcon} />}
-                placeholder="Rechercher, puis Entrée"
-                autoComplete="off"
-                value={query}
-                onChange={setQuery}
-                clearButton
-                onClearButtonClick={() => setQuery("")}
-              />
-              <ButtonGroup variant="segmented" fullWidth>
-                <Button pressed={!onlyChosen} onClick={() => setOnlyChosen(false)}>
-                  {`Toutes (${attributes.length})`}
-                </Button>
-                <Button pressed={onlyChosen} onClick={() => setOnlyChosen(true)}>
-                  {`Remplies (${chosenTotal})`}
-                </Button>
-              </ButtonGroup>
+              <span className={styles.searchBox}>
+                <Search aria-hidden="true" />
+                <input type="search" className="pm-input" aria-label="Rechercher une caractéristique" placeholder="Rechercher, puis Entrée" autoComplete="off" value={query} onChange={(event) => setQuery(event.target.value)} />
+              </span>
+              <div className="pm-segments" role="group" aria-label="Caractéristiques affichées">
+                <button type="button" aria-pressed={!onlyChosen} onClick={() => setOnlyChosen(false)}>{`Toutes (${attributes.length})`}</button>
+                <button type="button" aria-pressed={onlyChosen} onClick={() => setOnlyChosen(true)}>{`Remplies (${chosenTotal})`}</button>
+              </div>
             </div>
 
             <ul className={styles.list}>
@@ -180,20 +156,14 @@ export function ProductAttributesTab({
                           <span className={styles.itemValues}>{chosen.map((term) => term.name).join(", ")}</span>
                         ) : null}
                       </span>
-                      {chosen.length > 0 ? (
-                        <span className={styles.done}>
-                          <Icon source={CheckIcon} accessibilityLabel="Remplie" />
-                        </span>
-                      ) : null}
+                      {chosen.length > 0 ? <Check className={styles.done} role="img" aria-label="Remplie" /> : null}
                     </button>
                   </li>
                 );
               })}
               {listed.length === 0 ? (
                 <li className={styles.noResult}>
-                  <Text as="p" variant="bodySm" tone="subdued">
-                    {search ? `Aucun résultat pour « ${query.trim()} ».` : "Aucune caractéristique remplie."}
-                  </Text>
+                  <p className="pm-muted">{search ? `Aucun résultat pour « ${query.trim()} ».` : "Aucune caractéristique remplie."}</p>
                 </li>
               ) : null}
             </ul>
@@ -218,7 +188,7 @@ export function ProductAttributesTab({
           />
         </div>
       )}
-    </BlockStack>
+    </section>
   );
 }
 
@@ -244,38 +214,26 @@ function ValuesPanel({
   return (
     <section id={PANEL_ID} className={styles.panel} aria-label={attribute.name}>
       <header className={styles.header}>
-        <InlineStack gap="200" blockAlign="center">
-          <Text as="h3" variant="headingSm">
-            {attribute.name}
-          </Text>
-          <Text as="span" variant="bodySm" tone="subdued">
-            {chosen === 0
-              ? "Aucune valeur choisie"
-              : `${chosen} valeur${chosen > 1 ? "s" : ""} choisie${chosen > 1 ? "s" : ""}`}
-          </Text>
-        </InlineStack>
+        <p>
+          <strong>{attribute.name}</strong>
+          <span className="pm-muted">
+            {chosen === 0 ? "Aucune valeur choisie" : `${chosen} valeur${chosen > 1 ? "s" : ""} choisie${chosen > 1 ? "s" : ""}`}
+          </span>
+        </p>
         {chosen > 0 ? (
-          <Button variant="tertiary" tone="critical" icon={DeleteIcon} onClick={onClear}>
+          <button type="button" className="pm-btn" onClick={onClear}>
+            <Trash2 aria-hidden="true" />
             Tout retirer
-          </Button>
+          </button>
         ) : null}
       </header>
 
       <div className={styles.body}>
         {terms.length > SEARCH_THRESHOLD ? (
-          <div className={styles.search}>
-            <TextField
-              label={`Rechercher dans ${attribute.name}`}
-              labelHidden
-              prefix={<Icon source={SearchIcon} />}
-              placeholder="Rechercher une valeur"
-              autoComplete="off"
-              value={query}
-              onChange={setQuery}
-              clearButton
-              onClearButtonClick={() => setQuery("")}
-            />
-          </div>
+          <span className={`${styles.searchBox} ${styles.search}`}>
+            <Search aria-hidden="true" />
+            <input type="search" className="pm-input" aria-label={`Rechercher dans ${attribute.name}`} placeholder="Rechercher une valeur" autoComplete="off" value={query} onChange={(event) => setQuery(event.target.value)} />
+          </span>
         ) : null}
 
         <div className={styles.chips} role="group" aria-label={`Valeurs de ${attribute.name}`}>
@@ -290,7 +248,7 @@ function ValuesPanel({
                 onClick={() => onToggle(term.id)}
               >
                 <span className={styles.check} aria-hidden="true">
-                  {selected ? <Icon source={CheckIcon} /> : null}
+                  {selected ? <Check /> : null}
                 </span>
                 {term.swatchImage || term.swatchColor ? (
                   <span
@@ -317,9 +275,7 @@ function ValuesPanel({
         </div>
 
         {search && visible.length === 0 ? (
-          <Text as="p" variant="bodySm" tone="subdued">
-            {`Aucune valeur ne contient « ${query.trim()} ».`}
-          </Text>
+          <p className="pm-muted">{`Aucune valeur ne contient « ${query.trim()} ».`}</p>
         ) : null}
 
       </div>
@@ -401,7 +357,7 @@ function InlineCreate({
           }}
         >
           <span className={styles.check} aria-hidden="true">
-            <Icon source={PlusIcon} />
+            <Plus />
           </span>
           {buttonLabel}
         </button>
@@ -409,35 +365,33 @@ function InlineCreate({
     );
   }
 
-  const actions = (
-    <InlineStack gap="100" wrap={false}>
-      <Button onClick={() => void create()} loading={creating} disabled={!typed}>
-        Ajouter
-      </Button>
-      <Button variant="tertiary" onClick={close} disabled={creating}>
-        Annuler
-      </Button>
-    </InlineStack>
-  );
-
   return (
     <div className={stacked ? styles.stacked : styles.newValue} onKeyDown={onKeyDown}>
-      <TextField
-        label={inputLabel}
-        labelHidden
+      <input
+        type="text"
+        className="pm-input"
+        aria-label={inputLabel}
+        aria-invalid={Boolean(error)}
         placeholder={placeholder}
         autoComplete="off"
         autoFocus
         value={name}
-        onChange={(next) => {
-          setName(next);
+        disabled={creating}
+        onChange={(event) => {
+          setName(event.target.value);
           setError(undefined);
         }}
-        error={error}
-        disabled={creating}
-        connectedRight={stacked ? undefined : actions}
       />
-      {stacked ? actions : null}
+      <span className={styles.actions}>
+        <button type="button" className="pm-btn is-primary" onClick={() => void create()} disabled={!typed || creating} aria-busy={creating}>
+          {creating ? <LoaderCircle className="pm-spin" aria-hidden="true" /> : null}
+          Ajouter
+        </button>
+        <button type="button" className="pm-btn" onClick={close} disabled={creating}>
+          Annuler
+        </button>
+      </span>
+      {error ? <p className={styles.error} role="alert">{error}</p> : null}
     </div>
   );
 }

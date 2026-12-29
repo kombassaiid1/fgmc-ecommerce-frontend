@@ -28,7 +28,7 @@ import {
 } from "react-icons/pi";
 
 import { canClientReviewProduct, fetchProductReviews, getAttachmentAccess, submitProductReview, type ProductDetailsResponse, type ProductReviewsResponse } from "@/lib/product-details-api";
-import { isOnOrderStatus, isUnavailableStatus, stockStatusLabel } from "@/lib/stock-status";
+import { isBlockedStatus, isOnOrderStatus, isUnavailableStatus, stockStatusLabel } from "@/lib/stock-status";
 import { getImageUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useCartStore } from "@/lib/stores/cart-store";
@@ -414,7 +414,8 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
     // A combination sold on order does not limit the quantity of the others.
     const limiting = combos.filter((c) => !isOnOrderStatus(c.stockStatus));
     const quantities = limiting.map((c) => parseQty(c.qty)).filter((n): n is number => n != null);
-    const stocked = limiting.find((c) => isUnavailableStatus(c.stockStatus))
+    const stocked = combos.find((c) => isBlockedStatus(c.stockStatus))
+      ?? limiting.find((c) => isUnavailableStatus(c.stockStatus))
       ?? (quantities.length ? limiting[0] : (combos.find((c) => isOnOrderStatus(c.stockStatus)) ?? combos[0]));
     return {
       variantId: combos.map((c) => c.id).sort().join("+"),
@@ -442,7 +443,8 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
     ? Math.min(100, Math.max(1, Math.round(((originalTtc - displayedTtc) / originalTtc) * 100)))
     : 0;
 
-  const displayedStockStatus = hasCombinaisons
+  // A blocked product blocks all its combinations.
+  const displayedStockStatus = hasCombinaisons && !isBlockedStatus(product.stockStatus)
     ? (resolved?.stockStatus ?? product.stockStatus)
     : product.stockStatus;
 
@@ -453,12 +455,13 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
   const onOrder = isOnOrderStatus(displayedStockStatus);
 
   const maxPurchasableQty = useMemo(() => {
+    if (isBlockedStatus(displayedStockStatus)) return 0;
     if (onOrder) return null;
     const raw = hasCombinaisons ? resolved?.qty : product.qty;
     const n = parseQty(raw);
     if (n == null) return null;
     return Math.max(0, n);
-  }, [hasCombinaisons, onOrder, product.qty, resolved?.qty]);
+  }, [displayedStockStatus, hasCombinaisons, onOrder, product.qty, resolved?.qty]);
 
   const stockBadgeLabel = useMemo(() => {
     const status = String(displayedStockStatus ?? "").toLowerCase();

@@ -6,12 +6,19 @@ export const STOCK_STATUS_OPTIONS = [
   { value: "preorder", label: "Précommande" },
   { value: "restocking", label: "En réapprovisionnement" },
   { value: "discontinued", label: "Arrêté" },
+  { value: "undeliverable", label: "Plus livrable" },
+  { value: "nolongermade", label: "Plus fabriquée" },
 ];
 
 const clean = (value: string | null | undefined) => String(value ?? "").trim().toLowerCase();
 
 export function stockStatusLabel(value: string | null | undefined): string | undefined {
   return STOCK_STATUS_OPTIONS.find((option) => option.value === clean(value))?.label;
+}
+
+/** Can never be bought, even with pieces left or orders accepted without stock. */
+export function isBlockedStatus(value: string | null | undefined): boolean {
+  return clean(value) === "undeliverable";
 }
 
 /** Sold on order: can be bought whatever the quantity. */
@@ -23,5 +30,5 @@ export function isOnOrderStatus(value: string | null | undefined): boolean {
 /** Cannot be bought when no quantity says otherwise. */
 export function isUnavailableStatus(value: string | null | undefined): boolean {
   const status = clean(value).replace(/[^a-z]/g, "");
-  return status === "outofstock" || status === "restocking" || status === "discontinued";
+  return status === "outofstock" || status === "restocking" || status === "discontinued" || status === "undeliverable" || status === "nolongermade";
 }

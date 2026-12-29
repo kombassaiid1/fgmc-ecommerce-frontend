@@ -275,6 +275,9 @@ export function AdminShell({ children, user, agentName }: AdminShellProps) {
           ) : pathname === "/admin_ben/apparence/media" ? (
             // The media library is a desktop window over the whole free area.
             <div className="p-3">{children}</div>
+          ) : pathname === "/admin_ben/products" || pathname === "/admin_ben/products/add_product" ? (
+            // The product list and editor lay out their own panels, over the full width.
+            <div className="p-4">{children}</div>
           ) : pathname === "/admin_ben" ? (
             // The dashboard lays out its own panels, over the full width.
             <Page fullWidth>{children}</Page>

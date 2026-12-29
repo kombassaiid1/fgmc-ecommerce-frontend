@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { FavoriteButton } from "@/components/favorite-button";
 import { OptimizedImage } from "@/components/shared/optimized-image";
 import { getImageUrl } from "@/lib/api";
-import { isOnOrderStatus, isUnavailableStatus, stockStatusLabel } from "@/lib/stock-status";
+import { isBlockedStatus, isOnOrderStatus, isUnavailableStatus, stockStatusLabel } from "@/lib/stock-status";
 import { resolveSpecificPrice, type StorefrontSpecificPrice } from "@/lib/specific-pricing";
 import { cartItemKey, useCartStore } from "@/lib/stores/cart-store";
 import { cn } from "@/lib/utils";
@@ -145,6 +145,7 @@ function stockOf(product: ProductCardProduct): number {
 
 /** Same rule as the product page: the stored quantity decides, the stock status only when there is none. */
 export function isSoldOut(product: ProductCardProduct): boolean {
+  if (isBlockedStatus(product.stockStatus)) return true;
   if (isOnOrderStatus(product.stockStatus)) return false;
   const quantity = Number.parseInt(String(product.qty ?? "").trim(), 10);
   if (Number.isFinite(quantity)) return quantity <= 0;
@@ -406,7 +407,7 @@ export function ProductCard({
 /** « Quantité en stock : 3 » in green, or « Plus de stock disponible » in red: the words carry the meaning, the colour repeats it. */
 function StockLine({ quantity, status }: { quantity: number; status?: string | null }) {
   const onOrder = isOnOrderStatus(status);
-  const inStock = onOrder || quantity > 0;
+  const inStock = !isBlockedStatus(status) && (onOrder || quantity > 0);
   return (
     <p
       className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold"

@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BlockStack, Box, Button, Collapsible, InlineStack, Text } from "@shopify/polaris";
-import { CheckIcon, ChevronDownIcon, ChevronUpIcon, ClipboardIcon, ExternalIcon } from "@shopify/polaris-icons";
+import { Check, ChevronDown, ChevronUp, Clipboard, ExternalLink } from "lucide-react";
 
 const PROMPT = `Je te donne la photo de mon produit : travaille uniquement sur cette image. Ne cherche aucune photo sur internet et ne crée pas un autre produit à la place. Si aucune image n'est jointe, demande-la-moi et attends.
 
@@ -33,46 +32,27 @@ export function ImagePromptHelper() {
   };
 
   return (
-    <Box background="bg-surface-secondary" borderRadius="200" padding="300">
-      <BlockStack gap="200">
-        <Text as="p" variant="bodySm">
-          Photo pas carrée ? Copiez ce prompt, collez-le dans ChatGPT avec votre photo, puis importez le résultat ici.
-        </Text>
-        <InlineStack gap="200" blockAlign="center">
-          <Button icon={status === "copied" ? CheckIcon : ClipboardIcon} onClick={() => void copy()}>
-            {status === "copied" ? "Prompt copié" : "Copier le prompt"}
-          </Button>
-          <Button url="https://chatgpt.com/" target="_blank" icon={ExternalIcon}>
-            Ouvrir ChatGPT
-          </Button>
-          <Button
-            variant="plain"
-            icon={open ? ChevronUpIcon : ChevronDownIcon}
-            ariaExpanded={open}
-            ariaControls="image-prompt-text"
-            onClick={() => setOpen((value) => !value)}
-          >
-            {open ? "Masquer le prompt" : "Voir le prompt"}
-          </Button>
-        </InlineStack>
-        <span role="status">
-          {status === "failed" ? (
-            <Text as="span" variant="bodySm" tone="critical">
-              Copie impossible : sélectionnez le texte ci-dessous et copiez-le.
-            </Text>
-          ) : null}
-        </span>
-        <Collapsible id="image-prompt-text" open={open}>
-          <div style={{ whiteSpace: "pre-wrap", userSelect: "all" }}>
-            <Text as="p" variant="bodySm">
-              {PROMPT}
-            </Text>
-          </div>
-        </Collapsible>
-        <Text as="p" variant="bodySm" tone="subdued">
-          Comparez toujours le résultat avec la vraie machine : une IA peut modifier des détails.
-        </Text>
-      </BlockStack>
-    </Box>
+    <div className="pe-prompt">
+      <p>Photo pas carrée ? Copiez ce prompt, collez-le dans ChatGPT avec votre photo, puis importez le résultat ici.</p>
+      <div className="pe-prompt-actions">
+        <button type="button" className="pm-btn" onClick={() => void copy()}>
+          {status === "copied" ? <Check aria-hidden="true" /> : <Clipboard aria-hidden="true" />}
+          {status === "copied" ? "Prompt copié" : "Copier le prompt"}
+        </button>
+        <a className="pm-btn" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">
+          <ExternalLink aria-hidden="true" />
+          Ouvrir ChatGPT
+        </a>
+        <button type="button" className="pm-link" aria-expanded={open} aria-controls="image-prompt-text" onClick={() => setOpen((value) => !value)}>
+          {open ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+          {open ? "Masquer le prompt" : "Voir le prompt"}
+        </button>
+      </div>
+      <span role="status">{status === "failed" ? "Copie impossible : sélectionnez le texte ci-dessous et copiez-le." : ""}</span>
+      <p id="image-prompt-text" className="pe-prompt-text" hidden={!open}>
+        {PROMPT}
+      </p>
+      <p className="pm-muted">Comparez toujours le résultat avec la vraie machine : une IA peut modifier des détails.</p>
+    </div>
   );
 }

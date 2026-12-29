@@ -1,13 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Text, TextField } from "@shopify/polaris";
-import { ChevronDown, Monitor, Smartphone } from "lucide-react";
+import { ChevronDown, FileText, LoaderCircle, Monitor, Search, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { generateProductSeo, optimizeProductSeoContent, validateProductSeo, type ProductSeoGenerationInput, type SeoValidationResult } from "@/lib/api/seo";
 import { applyProductSeoProposal, createSingleFlightAction, type ProductSeoCallbacks } from "@/lib/api/seo-generation-contract";
 import { applyProductSeoContentPreview, parseProductSeoContentPreview, type ProductSeoContentOptimizationInput, type ProductSeoContentOptimizationResult } from "@/lib/api/seo-content-optimization";
-import { AgentBadge, AgentButton } from "@/components/agent/agent-themed-ui";
 
 export type SeoTabProps = {
   productId?: string;
@@ -38,11 +36,6 @@ const TITLE_MIN = 30;
 const DESC_MAX = 156;
 const DESC_MIN = 120;
 
-const levelDot: Record<Level, string> = {
-  good: "bg-green-500",
-  ok: "bg-orange-400",
-  bad: "bg-red-500",
-};
 const levelLabel: Record<Level, string> = {
   good: "Bon",
   ok: "À améliorer",
@@ -69,28 +62,18 @@ function stripHtml(html: string) {
 }
 
 function Dot({ level }: { level: Level }) {
-  return (
-    <span
-      aria-label={levelLabel[level]}
-      className={`inline-block size-3 shrink-0 rounded-full ${levelDot[level]}`}
-    />
-  );
+  return <span className={`pe-dot is-${level}`} role="img" aria-label={levelLabel[level]} />;
 }
 
 function LengthBar({ value, min, max }: { value: number; min: number; max: number }) {
-  const pct = Math.min(100, (value / max) * 100);
-  const color =
-    value === 0
-      ? "bg-slate-300"
-      : value > max
-        ? "bg-red-500"
-        : value >= min
-          ? "bg-green-500"
-          : "bg-orange-400";
+  const state = value === 0 ? "" : value > max ? "is-bad" : value >= min ? "is-good" : "is-ok";
   return (
-    <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-200">
-      <div className={`h-full rounded-full transition-all ${color}`} style={{ width: `${pct}%` }} />
-    </div>
+    <span className="pe-length">
+      <span>
+        <span className={state} style={{ width: `${Math.min(100, (value / max) * 100)}%` }} />
+      </span>
+      <small>{`${value} / ${max} caractères`}</small>
+    </span>
   );
 }
 
@@ -113,47 +96,32 @@ function Section({
     good: "Bons résultats",
   };
   return (
-    <div className="rounded-lg border border-slate-200 bg-white">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left"
-      >
+    <section className="pe-card pe-analysis">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <Dot level={level} />
-        <span className="flex-1 text-sm font-semibold text-slate-900">{title}</span>
-        <ChevronDown
-          className={`size-4 text-slate-500 transition-transform ${open ? "rotate-180" : ""}`}
-          aria-hidden
-        />
+        <h2>{title}</h2>
+        <ChevronDown aria-hidden="true" />
       </button>
-      {open ? (
-        <div className="space-y-4 border-t border-slate-200 px-4 py-3">
-          {order.map((lvl) => {
+      {open
+        ? order.map((lvl) => {
             const items = checks.filter((c) => c.level === lvl);
             if (!items.length) return null;
             return (
               <div key={lvl}>
-                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  {groupLabel[lvl]} ({items.length})
-                </p>
-                <ul className="space-y-1.5">
+                <h3>{`${groupLabel[lvl]} (${items.length})`}</h3>
+                <ul>
                   {items.map((c) => (
-                    <li key={c.id} className="flex items-start gap-2 text-sm text-slate-800">
-                      <span
-                        className={`mt-1.5 inline-block size-2.5 shrink-0 rounded-full ${levelDot[c.level]}`}
-                        aria-hidden
-                      />
+                    <li key={c.id}>
+                      <Dot level={c.level} />
                       <span>{c.text}</span>
                     </li>
                   ))}
                 </ul>
               </div>
             );
-          })}
-        </div>
-      ) : null}
-    </div>
+          })
+        : null}
+    </section>
   );
 }
 
@@ -329,190 +297,132 @@ export function SeoTab(props: SeoTabProps) {
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap justify-end gap-2">
-        <AgentBadge>Actions IA</AgentBadge>
-        <AgentButton onClick={handleOptimizeContent} loading={isOptimizingContent} disabled={isOptimizingContent || isGenerating}>
-          {isOptimizingContent ? "Optimisation du contenu..." : "✨ Optimiser le contenu SEO"}
-        </AgentButton>
-        <AgentButton onClick={handleGenerate} loading={isGenerating} disabled={isGenerating || isOptimizingContent}>
-          {isGenerating ? "Génération SEO..." : "✨ Générer avec l’IA"}
-        </AgentButton>
-      </div>
-      {contentOptimizationError ? <p className="text-sm text-red-700" role="status">{contentOptimizationError}</p> : null}
-      {contentPreview ? (
-        <section className="space-y-4 rounded-lg border border-blue-200 bg-blue-50 p-4" aria-label="Aperçu du contenu SEO">
-          <Text as="h3" variant="headingSm">Aperçu avant application</Text>
-          {(["shortDescription", "description"] as const).map((field) => (
-            <div key={field} className="grid gap-3 lg:grid-cols-2">
-              {(["before", "after"] as const).map((version) => (
-                <div key={version} className="min-w-0 rounded-md border border-slate-200 bg-white p-3">
-                  <p className="mb-2 text-sm font-semibold text-slate-800">
-                    {field === "shortDescription" ? "Résumé" : "Description"} · {version === "before" ? "AVANT" : "APRÈS"}
-                  </p>
-                  <iframe
-                    title={`${field === "shortDescription" ? "Résumé" : "Description"} ${version === "before" ? "avant" : "après"}`}
-                    sandbox=""
-                    srcDoc={`<!doctype html><meta charset="utf-8"><style>body{font:14px/1.55 system-ui,sans-serif;color:#1f2937;margin:12px}img,video,iframe{max-width:100%;height:auto}h2{font-size:1.05em}li{margin:.25em 0}</style>${contentPreview.preview[field][version]}`}
-                    className="h-52 w-full rounded border border-slate-100 bg-white"
-                  />
-                </div>
-              ))}
-            </div>
-          ))}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-slate-600">
+    <div className="pe-grid">
+      <div className="pe-column">
+        {contentPreview ? (
+          <section className="pe-card" aria-label="Aperçu du contenu SEO">
+            <h2>Aperçu avant application</h2>
+            {(["shortDescription", "description"] as const).map((field) => (
+              <div key={field} className="pe-pair">
+                {(["before", "after"] as const).map((version) => {
+                  const name = `${field === "shortDescription" ? "Résumé" : "Description"} ${version === "before" ? "avant" : "après"}`;
+                  return (
+                    <div key={version} className="pm-field">
+                      <span>{name}</span>
+                      <iframe
+                        title={name}
+                        sandbox=""
+                        srcDoc={`<!doctype html><meta charset="utf-8"><style>body{font:14px/1.55 system-ui,sans-serif;color:#1f2937;margin:12px}img,video,iframe{max-width:100%;height:auto}h2{font-size:1.05em}li{margin:.25em 0}</style>${contentPreview.preview[field][version]}`}
+                        className="pe-frame"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+            <p className="pm-muted">
               {contentPreview.validation.remainingIssues.length
-                ? `Vérifié en ${contentPreview.validation.attempts} passage(s) · points restants : ${contentPreview.validation.remainingIssues.join(", ")}`
+                ? `Vérifié en ${contentPreview.validation.attempts} passage(s), points restants : ${contentPreview.validation.remainingIssues.join(", ")}`
                 : `Validé en ${contentPreview.validation.attempts} passage(s)`}
             </p>
-            <div className="flex gap-2">
-              <Button onClick={() => setContentPreview(null)}>Annuler</Button>
-              <Button variant="primary" onClick={handleApplyContentPreview}>Appliquer</Button>
+            <div className="pe-actions">
+              <button type="button" className="pm-btn" onClick={() => setContentPreview(null)}>Annuler</button>
+              <button type="button" className="pm-btn is-primary" onClick={handleApplyContentPreview}>Appliquer</button>
             </div>
+          </section>
+        ) : null}
+
+        <section className="pe-card">
+          <h2>Référencement</h2>
+          <label className="pm-field">
+            <span>Expression-clé principale</span>
+            <input type="text" className="pm-input" autoComplete="off" placeholder="ex : machine à coudre industrielle" value={keyphrase} onChange={(event) => onKeyphraseChange(event.target.value)} />
+            <small>Les mots que vos clients tapent sur Google. Seul le premier, avant la virgule, est analysé.</small>
+          </label>
+          <div className="pm-field">
+            <label htmlFor="seo-title">Titre SEO</label>
+            <div className="pe-joined">
+              <input id="seo-title" type="text" className="pm-input" autoComplete="off" placeholder={title} value={metaTitle} onChange={(event) => onMetaTitleChange(event.target.value)} />
+              <button type="button" className="pm-btn" disabled={!title.trim()} onClick={() => onMetaTitleChange(title)}>Reprendre le nom</button>
+            </div>
+            <LengthBar value={effTitle.length} min={TITLE_MIN} max={TITLE_MAX} />
+          </div>
+          <label className="pm-field">
+            <span>Slug</span>
+            <input type="text" className="pm-input" autoComplete="off" value={slug} onChange={(event) => onSlugChange(event.target.value)} />
+          </label>
+          <div className="pm-field">
+            <label htmlFor="seo-description">Méta description</label>
+            <textarea id="seo-description" className="pm-input pe-textarea" rows={3} value={metaDescription} onChange={(event) => onMetaDescriptionChange(event.target.value)} />
+            <LengthBar value={metaDescription.trim().length} min={DESC_MIN} max={DESC_MAX} />
           </div>
         </section>
-      ) : null}
-      {/* Overall scores */}
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
-        <div className="flex items-center gap-2">
-          {result ? (
-            <>
-              <Dot level={result.seoLevel} />
-              <span className="text-sm text-slate-900">
-                <strong>Analyse SEO :</strong> {levelLabel[result.seoLevel]}
-              </span>
-            </>
-          ) : <span className="text-sm text-slate-600">Analyse SEO en cours…</span>}
-        </div>
-        {result?.readLevel ? (
-          <div className="flex items-center gap-2">
-              <Dot level={result.readLevel} />
-            <span className="text-sm text-slate-900">
-              <strong>Lisibilité :</strong> {levelLabel[result.readLevel]}
-            </span>
-          </div>
-        ) : null}
-      </div>
 
-      {/* Focus keyphrase */}
-      <div>
-        <TextField
-          label="Expression-clé principale"
-          value={keyphrase}
-          onChange={onKeyphraseChange}
-          autoComplete="off"
-          placeholder="ex : perceuse sans fil"
-          helpText="Le mot ou l'expression pour lequel vous souhaitez que ce produit soit trouvé sur Google. Séparez d'éventuels mots-clés secondaires par des virgules : seul le premier est analysé."
-        />
-      </div>
-
-      {/* Snippet preview */}
-      <div className="rounded-lg border border-slate-200 bg-white p-4">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <Text as="h3" variant="headingSm">
-            Aperçu Google
-          </Text>
-          <div className="inline-flex overflow-hidden rounded-md border border-slate-300" role="group" aria-label="Type d'aperçu">
-            {(
-              [
-                ["mobile", "Mobile", Smartphone],
-                ["desktop", "Ordinateur", Monitor],
-              ] as const
-            ).map(([key, label, Icon]) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={mode === key}
-                onClick={() => setMode(key)}
-                className={`flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-colors ${
-                  mode === key ? "bg-slate-900 text-white" : "bg-white text-slate-700 hover:bg-slate-100"
-                }`}
-              >
-                <Icon className="size-3.5" aria-hidden />
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div
-          className={`rounded-md border border-slate-200 bg-white p-4 font-sans ${
-            mode === "mobile" ? "max-w-[360px]" : "max-w-[640px]"
-          }`}
-        >
-          <div className="flex items-center gap-2 text-xs text-slate-700">
-            <span className="flex size-7 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold uppercase text-slate-600">
-              {host.charAt(0)}
-            </span>
-            <div className="min-w-0">
-              <div className="truncate text-sm text-slate-900">{host}</div>
-              <div className="truncate text-xs text-slate-600">
-                https://{host} › {slug || "url-du-produit"}
-              </div>
-            </div>
-          </div>
-          <div className="mt-2 text-xl leading-snug text-blue-800">{cutTitle}</div>
-          <div className="mt-1 text-sm leading-snug text-slate-700">
-            {focus
-              ? highlight(cutDesc, focus)
-              : cutDesc}
-          </div>
-        </div>
-      </div>
-
-      {/* Editable fields */}
-      <div className="space-y-4">
-        <div>
-          <TextField
-            label="Titre SEO"
-            value={metaTitle}
-            onChange={onMetaTitleChange}
-            autoComplete="off"
-            placeholder={title}
-            connectedRight={
-              <Button onClick={() => onMetaTitleChange(title)} disabled={!title.trim()}>
-                Utiliser le nom du produit
-              </Button>
-            }
-          />
-          <LengthBar value={effTitle.length} min={TITLE_MIN} max={TITLE_MAX} />
-          <p className="mt-1 text-xs text-slate-600">
-            {effTitle.length} / {TITLE_MAX} caractères
-          </p>
-        </div>
-
-        <div>
-          <TextField
-            label="Slug (URL)"
-            value={slug}
-            onChange={onSlugChange}
-            autoComplete="off"
-          />
-        </div>
-
-        <div>
-          <TextField
-            label="Méta description"
-            value={metaDescription}
-            onChange={onMetaDescriptionChange}
-            multiline={3}
-            autoComplete="off"
-          />
-          <LengthBar value={metaDescription.trim().length} min={DESC_MIN} max={DESC_MAX} />
-          <p className="mt-1 text-xs text-slate-600">
-            {metaDescription.trim().length} / {DESC_MAX} caractères
-          </p>
-        </div>
-      </div>
-
-      {/* Analysis */}
-      <div className="space-y-3">
-        {validationError ? <p className="text-sm text-red-700" role="status">{validationError}</p> : null}
+        {validationError ? <p className="pm-alert" role="alert">{validationError}</p> : null}
         {result ? <Section title="Analyse SEO" checks={[...result.keyChecks, ...result.contentChecks]} level={result.seoLevel} /> : null}
         {result && result.readLevel ? (
           <Section title="Analyse de lisibilité" checks={result.readChecks} level={result.readLevel} defaultOpen={false} />
         ) : null}
+      </div>
+
+      <div className="pe-column">
+        <section className="pe-card">
+          <div className="pe-card-head">
+            <h2>Sur Google</h2>
+            <div className="pm-segments" role="group" aria-label="Type d’aperçu">
+              {(
+                [
+                  ["mobile", "Mobile", Smartphone],
+                  ["desktop", "Ordinateur", Monitor],
+                ] as const
+              ).map(([key, label, Icon]) => (
+                <button key={key} type="button" aria-pressed={mode === key} aria-label={label} title={label} onClick={() => setMode(key)}>
+                  <Icon aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className={mode === "mobile" ? "pe-snippet is-mobile" : "pe-snippet"}>
+            <div className="pe-snippet-site">
+              <span aria-hidden="true">{host.charAt(0).toUpperCase()}</span>
+              <div>
+                <p>{host}</p>
+                <small>https://{host} › {slug || "url-du-produit"}</small>
+              </div>
+            </div>
+            <p className="pe-snippet-title">{cutTitle}</p>
+            <p>{focus ? highlight(cutDesc, focus) : cutDesc}</p>
+          </div>
+
+          <p className="pe-scores" role="status">
+            {result ? (
+              <>
+                <span><Dot level={result.seoLevel} /> SEO : {levelLabel[result.seoLevel]}</span>
+                {result.readLevel ? <span><Dot level={result.readLevel} /> Lisibilité : {levelLabel[result.readLevel]}</span> : null}
+              </>
+            ) : (
+              validationError ? "Analyse indisponible." : "Analyse en cours…"
+            )}
+          </p>
+        </section>
+
+        <section className="pe-card">
+          <h2>Rédiger avec l’IA</h2>
+          <div className="pe-writers">
+            <button type="button" onClick={handleGenerate} disabled={isGenerating || isOptimizingContent} aria-busy={isGenerating}>
+              {isGenerating ? <LoaderCircle className="pm-spin" aria-hidden="true" /> : <Search aria-hidden="true" />}
+              <strong>{isGenerating ? "Génération en cours…" : "Remplir les champs SEO"}</strong>
+              <small>Expression-clé, titre, slug et méta description.</small>
+            </button>
+            <button type="button" onClick={handleOptimizeContent} disabled={isOptimizingContent || isGenerating} aria-busy={isOptimizingContent}>
+              {isOptimizingContent ? <LoaderCircle className="pm-spin" aria-hidden="true" /> : <FileText aria-hidden="true" />}
+              <strong>{isOptimizingContent ? "Optimisation en cours…" : "Optimiser les descriptions"}</strong>
+              <small>Vous voyez le résultat avant de remplacer.</small>
+            </button>
+          </div>
+          {contentOptimizationError ? <p className="pm-alert" role="alert">{contentOptimizationError}</p> : null}
+        </section>
       </div>
     </div>
   );

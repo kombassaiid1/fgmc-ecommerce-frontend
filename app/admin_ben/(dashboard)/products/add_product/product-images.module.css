@@ -3,26 +3,26 @@
 .gallery {
   display: flex;
   flex-direction: column;
-  gap: var(--p-space-300);
-  border-radius: var(--p-border-radius-300);
+  gap: 12px;
+  border-radius: 10px;
   outline: 2px dashed transparent;
   outline-offset: 6px;
 }
 
 .over {
-  outline-color: var(--p-color-border-emphasis);
-  background: var(--p-color-bg-surface-info);
+  outline-color: var(--pm-blue);
+  background: var(--pm-blue-wash);
 }
 
 .toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--p-space-200) var(--p-space-300);
+  gap: 8px 12px;
   min-height: 48px;
-  padding: var(--p-space-200) var(--p-space-300);
-  border-radius: var(--p-border-radius-300);
-  background: var(--p-color-bg-surface-secondary);
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--pm-wash);
 }
 
 .spacer {
@@ -32,7 +32,7 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: var(--p-space-300);
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -42,20 +42,20 @@
   position: relative;
   aspect-ratio: 1;
   overflow: hidden;
-  border: 1px solid var(--p-color-border);
-  border-radius: var(--p-border-radius-300);
+  border: 1px solid var(--pm-line);
+  border-radius: 10px;
   background: #fff;
   cursor: grab;
   transition: box-shadow 150ms, border-color 150ms;
 }
 
 .tile:hover {
-  box-shadow: var(--p-shadow-300);
+  box-shadow: 0 6px 16px -6px rgb(15 31 69 / 0.3);
 }
 
 .selected {
-  border-color: var(--p-color-border-emphasis);
-  box-shadow: 0 0 0 2px var(--p-color-border-emphasis);
+  border-color: var(--pm-blue);
+  box-shadow: 0 0 0 2px var(--pm-blue);
 }
 
 .dragged {
@@ -83,7 +83,7 @@
 .photo:focus-visible,
 .add:focus-visible,
 .actions button:focus-visible {
-  outline: 2px solid var(--p-color-border-focus);
+  outline: 2px solid var(--pm-blue);
   outline-offset: -2px;
 }
 
@@ -96,19 +96,19 @@
   justify-content: center;
   width: 24px;
   height: 24px;
-  border: 1.5px solid var(--p-color-input-border);
-  border-radius: var(--p-border-radius-200);
+  border: 1.5px solid var(--pm-line-strong);
+  border-radius: 6px;
   background: rgba(255, 255, 255, 0.92);
   pointer-events: none;
 }
 
 .selected .check {
-  border-color: var(--p-color-bg-fill-brand);
-  background: var(--p-color-bg-fill-brand);
+  border-color: var(--pm-mat);
+  background: var(--pm-mat);
 }
 
-.selected .check svg {
-  fill: var(--p-color-text-brand-on-bg-fill);
+.selected .check {
+  color: var(--pm-paper);
 }
 
 .cover {
@@ -118,10 +118,10 @@
   transform: translateX(-50%);
   padding: 2px 10px;
   border-radius: 999px;
-  background: var(--p-color-bg-fill-brand);
-  color: var(--p-color-text-brand-on-bg-fill);
-  font-size: var(--p-font-size-275);
-  font-weight: var(--p-font-weight-semibold);
+  background: var(--pm-mat);
+  color: var(--pm-paper);
+  font-size: 12px;
+  font-weight: 600;
   pointer-events: none;
   white-space: nowrap;
 }
@@ -140,10 +140,10 @@
   display: flex;
   gap: 2px;
   padding: 3px;
-  border: 1px solid var(--p-color-border);
+  border: 1px solid var(--pm-line);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.96);
-  box-shadow: var(--p-shadow-200);
+  box-shadow: 0 2px 8px rgb(15 31 69 / 0.14);
   opacity: 0;
   transition: opacity 150ms;
 }
@@ -166,7 +166,7 @@
 }
 
 .actions button:hover {
-  background: var(--p-color-bg-surface-hover);
+  background: var(--pm-wash);
 }
 
 .add {
@@ -174,19 +174,19 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--p-space-100);
+  gap: 4px;
   width: 100%;
   aspect-ratio: 1;
-  border: 1.5px dashed var(--p-color-input-border);
-  border-radius: var(--p-border-radius-300);
-  background: var(--p-color-bg-surface-secondary);
-  color: var(--p-color-text-secondary);
+  border: 1.5px dashed var(--pm-line-strong);
+  border-radius: 10px;
+  background: var(--pm-wash);
+  color: var(--pm-muted);
   font: inherit;
   cursor: pointer;
 }
 
 .add:hover {
-  background: var(--p-color-bg-surface-hover);
+  background: var(--pm-wash);
 }
 
 .loading {
@@ -200,21 +200,15 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--p-space-200);
-  padding: var(--p-space-800) var(--p-space-400);
-  border: 1.5px dashed var(--p-color-input-border);
-  border-radius: var(--p-border-radius-300);
-  background: var(--p-color-bg-surface-secondary);
+  gap: 8px;
+  padding: 32px 16px;
+  border: 1.5px dashed var(--pm-line-strong);
+  border-radius: 10px;
+  background: var(--pm-wash);
   text-align: center;
 }
 
-.emptyIcon {
-  display: flex;
-  width: 32px;
-  height: 32px;
-}
-
-.emptyIcon span {
+:global(.pm) svg.emptyIcon {
   width: 32px;
   height: 32px;
 }

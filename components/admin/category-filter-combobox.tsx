@@ -1,8 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Combobox, Icon, Listbox, Text } from "@shopify/polaris";
-import { SearchIcon } from "@shopify/polaris-icons";
+import { useEffect, useId, useMemo, useState } from "react";
+import { ChevronDown, X } from "lucide-react";
 
 import type { Category } from "@/lib/api/categories";
 
@@ -18,11 +17,11 @@ type TreeOption = {
 const MAX_RESULTS = 200;
 
 function normalize(value: string) {
-  return value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 }
 
 /** Every category in tree order (each followed by its sub-categories), in the shop's order. */
-function flattenTree(categories: Category[]): TreeOption[] {
+export function flattenTree(categories: Category[]): TreeOption[] {
   const byParent = new Map<string, Category[]>();
   const ids = new Set(categories.map((category) => category.id));
   for (const category of categories) {
@@ -69,7 +68,9 @@ export function CategoryFilterCombobox({
 }) {
   const tree = useMemo(() => flattenTree(categories), [categories]);
   const [query, setQuery] = useState("");
-  const [editing, setEditing] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const listId = useId();
 
   const selected = tree.find((option) => option.id === value);
   const selectedLabel = selected ? [...selected.parents, selected.title].join(" › ") : "";
@@ -84,84 +85,102 @@ export function CategoryFilterCombobox({
     });
   }, [tree, search]);
   const shown = results.slice(0, MAX_RESULTS);
+  // "Toutes les catégories" comes first, except while searching.
+  const options: Array<TreeOption | null> = search ? shown : [null, ...shown];
+
+  useEffect(() => {
+    if (open) document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: "nearest" });
+  }, [open, active, listId]);
+
+  const close = () => {
+    setOpen(false);
+    setQuery("");
+    setActive(0);
+  };
 
   const select = (id: string) => {
-    if (id === "__info__") return;
     onChange(id);
-    setQuery("");
-    setEditing(false);
+    close();
+  };
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!open) return setOpen(true);
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      setActive((current) => Math.max(0, Math.min(options.length - 1, current + step)));
+    } else if (event.key === "Enter" && open && active < options.length) {
+      event.preventDefault();
+      select(options[active]?.id ?? "");
+    } else if (event.key === "Escape") {
+      close();
+    }
   };
 
   return (
-    <Combobox
-      preferredPosition="below"
-      height="420px"
-      activator={
-        <Combobox.TextField
-          label="Filtrer par catégorie"
-          labelHidden
-          prefix={<Icon source={SearchIcon} />}
-          placeholder="Filtrer par catégories"
-          autoComplete="off"
+    <div className="pm-combo">
+      <input
+        type="text"
+        role="combobox"
+        className="pm-input"
+        aria-label="Filtrer par catégorie"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={open && options.length ? `${listId}-${active}` : undefined}
+        autoComplete="off"
+        placeholder="Toutes les catégories"
+        disabled={disabled}
+        value={open ? query : selectedLabel}
+        onFocus={() => setOpen(true)}
+        onClick={() => setOpen(true)}
+        onBlur={close}
+        onKeyDown={onKeyDown}
+        onChange={(event) => {
+          setOpen(true);
+          setActive(0);
+          setQuery(event.target.value);
+        }}
+      />
+      {value && !open ? (
+        <button
+          type="button"
+          className="pm-combo-end"
+          aria-label="Effacer la catégorie"
           disabled={disabled}
-          value={editing ? query : selectedLabel}
-          onFocus={() => setEditing(true)}
-          onBlur={() => {
-            setEditing(false);
-            setQuery("");
-          }}
-          onChange={(next) => {
-            setEditing(true);
-            setQuery(next);
-          }}
-          clearButton={Boolean(value) && !editing}
-          onClearButtonClick={() => select("")}
-        />
-      }
-    >
-      <Listbox onSelect={select} accessibilityLabel="Catégories">
-        {!search ? (
-          <Listbox.Option value="" selected={!value} accessibilityLabel="Toutes les catégories">
-            <Listbox.TextOption selected={!value}>Toutes les catégories</Listbox.TextOption>
-          </Listbox.Option>
-        ) : null}
-        {shown.map((option) => {
-          const isSelected = option.id === value;
-          return (
-            <Listbox.Option
-              key={option.id}
-              value={option.id}
-              selected={isSelected}
-              accessibilityLabel={[...option.parents, option.title].join(" › ")}
+          onClick={() => select("")}
+        >
+          <X aria-hidden="true" />
+        </button>
+      ) : (
+        <ChevronDown className="pm-combo-end" aria-hidden="true" />
+      )}
+      {open ? (
+        // Keeps the focus in the input while the list is clicked or scrolled.
+        <ul id={listId} role="listbox" aria-label="Catégories" className="pm-combo-list" onMouseDown={(event) => event.preventDefault()}>
+          {options.map((option, index) => (
+            <li
+              key={option?.id ?? "all"}
+              id={`${listId}-${index}`}
+              role="option"
+              aria-selected={(option?.id ?? "") === value}
+              className={index === active ? "is-active" : undefined}
+              style={{ paddingLeft: 12 + (search ? 0 : (option?.depth ?? 0) * 16) }}
+              onMouseEnter={() => setActive(index)}
+              onClick={() => select(option?.id ?? "")}
             >
-              <Listbox.TextOption selected={isSelected}>
-                {/* Tree view: indented under the parent. Search view: flat, with the path underneath. */}
-                <div style={{ paddingLeft: search ? 0 : option.depth * 16 }}>
-                  <Text as="span" fontWeight={option.depth === 0 || option.hasChildren ? "semibold" : "regular"}>
-                    {!search && option.depth > 0 ? "↳ " : ""}
-                    {option.title}
-                  </Text>
-                  {search && option.parents.length > 0 ? (
-                    <Text as="p" variant="bodySm" tone="subdued">
-                      {option.parents.join(" › ")}
-                    </Text>
-                  ) : null}
-                </div>
-              </Listbox.TextOption>
-            </Listbox.Option>
-          );
-        })}
-        {search && results.length === 0 ? (
-          <Listbox.Action value="__info__" disabled>
-            Aucune catégorie trouvée
-          </Listbox.Action>
-        ) : null}
-        {results.length > MAX_RESULTS ? (
-          <Listbox.Action value="__info__" disabled>
-            {`${results.length - MAX_RESULTS} autres : précisez la recherche`}
-          </Listbox.Action>
-        ) : null}
-      </Listbox>
-    </Combobox>
+              <span className={option && (option.depth === 0 || option.hasChildren) ? "is-parent" : undefined}>
+                {option?.title ?? "Toutes les catégories"}
+              </span>
+              {search && option?.parents.length ? <small>{option.parents.join(" › ")}</small> : null}
+            </li>
+          ))}
+          {search && results.length === 0 ? <li className="pm-combo-info">Aucune catégorie trouvée</li> : null}
+          {results.length > MAX_RESULTS ? (
+            <li className="pm-combo-info">{`${results.length - MAX_RESULTS} autres : précisez la recherche`}</li>
+          ) : null}
+        </ul>
+      ) : null}
+    </div>
   );
 }

@@ -267,8 +267,8 @@ export async function getProducts(params?: {
   categoryId?: string;
   includeDescendants?: boolean;
   status?: "DRAFT" | "PUBLIC";
-  /** "position" = ordered by product position, unpositioned last. */
-  sort?: "position";
+  /** "position" = by product position, unpositioned last; "added" = last added first (imports by PrestaShop number). */
+  sort?: "position" | "added";
 }): Promise<PaginatedProductsResponse> {
   const query = new URLSearchParams();
   if (params?.page) {

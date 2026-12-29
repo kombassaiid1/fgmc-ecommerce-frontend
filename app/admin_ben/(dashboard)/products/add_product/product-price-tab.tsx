@@ -1,26 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import {
-  Badge,
-  Banner,
-  BlockStack,
-  Button,
-  ButtonGroup,
-  Checkbox,
-  Collapsible,
-  InlineGrid,
-  InlineStack,
-  Modal,
-  Select,
-  Text,
-  TextField,
-} from "@shopify/polaris";
-import { ChevronDownIcon, ChevronUpIcon, DeleteIcon, EditIcon, PlusIcon } from "@shopify/polaris-icons";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from "lucide-react";
 
 import type { SpecificPriceRule } from "@/lib/api/products";
 import { resolveSpecificPrice } from "@/lib/specific-pricing";
-import styles from "./product-price-tab.module.css";
+import { Modal } from "../modal";
 
 type Draft = Omit<SpecificPriceRule, "id"> & { id: string | null };
 
@@ -119,140 +104,145 @@ export function ProductPriceTab({
     if (Number.isFinite(ttc)) onPriceChange(String(Number((ttc / (1 + taxRate / 100)).toFixed(6))));
   };
 
+  const add = (
+    <button type="button" className="pm-btn is-primary" onClick={() => setDraft(NEW_RULE)}>
+      <Plus aria-hidden="true" />
+      Ajouter une promotion
+    </button>
+  );
+
   return (
-    <BlockStack gap="500">
-      <BlockStack gap="300">
-        <Text as="h3" variant="headingMd">
-          Prix de vente
-        </Text>
-        <InlineGrid columns={{ xs: 1, md: 3 }} gap="300">
-          <TextField
-            label="Prix HT"
-            suffix="€"
-            inputMode="decimal"
-            autoComplete="off"
-            selectTextOnFocus
-            value={price}
-            onChange={(value) => {
-              setTtcTyped(null);
-              onPriceChange(amount(value));
-            }}
-            error={Number.isFinite(parsed) ? undefined : "Montant invalide"}
-          />
-          <Select
-            label="TVA"
-            options={
-              taxes.length
-                ? taxes.map((tax) => ({
-                    // Many names already carry the rate: don't print it twice.
-                    label: tax.name.includes(`${tax.rate}%`) ? tax.name : `${tax.name} (${tax.rate}%)`,
-                    value: tax.id,
-                  }))
-                : [{ label: "Aucune règle de taxe", value: "" }]
-            }
-            value={taxId}
-            onChange={(value) => {
-              setTtcTyped(null);
-              onTaxChange(value);
-            }}
-          />
-          <TextField
-            label="Prix TTC"
-            suffix="€"
-            inputMode="decimal"
-            autoComplete="off"
-            selectTextOnFocus
-            value={ttcTyped ?? priceTtc.toFixed(2)}
-            onChange={onTtcChange}
-            onBlur={() => setTtcTyped(null)}
-          />
-        </InlineGrid>
-        <div className={styles.summary} role="status">
-          <Text as="span" tone="subdued">
-            {`${euros.format(priceHt)} HT + ${euros.format(priceTtc - priceHt)} de TVA`}
-          </Text>
-          <Text as="span" variant="headingMd">
-            {`Le client paie ${euros.format(priceTtc)}`}
-          </Text>
-        </div>
-        <Text as="p" variant="bodySm" tone="subdued">
-          Saisissez le prix HT ou TTC : l&apos;autre est calculé automatiquement.
-        </Text>
-      </BlockStack>
-
-      <BlockStack gap="300">
-        <InlineStack align="space-between" blockAlign="center" gap="300">
-          <BlockStack gap="100">
-            <Text as="h3" variant="headingMd">
-              Promotions
-            </Text>
-            <Text as="p" variant="bodySm" tone="subdued">
-              Une remise selon la quantité ou la période.
-            </Text>
-          </BlockStack>
-          {rules.length ? (
-            <Button icon={PlusIcon} onClick={() => setDraft(NEW_RULE)}>
-              Ajouter une promotion
-            </Button>
-          ) : null}
-        </InlineStack>
-
-        {rules.length === 0 ? (
-          <div className={styles.empty}>
-            <BlockStack gap="200" inlineAlign="center">
-              <Text as="p" tone="subdued">
-                Aucune promotion sur ce produit.
-              </Text>
-              <Button icon={PlusIcon} onClick={() => setDraft(NEW_RULE)}>
-                Ajouter une promotion
-              </Button>
-            </BlockStack>
+    <div className="pe-grid">
+      <div className="pe-column">
+        <section className="pe-card">
+          <h2>Prix de vente</h2>
+          {/* Read as a sum: the price without tax, the tax, what the customer pays. */}
+          <div className="pe-sum">
+            <label className="pm-field">
+              <span>Prix HT</span>
+              <span className="pe-unit">
+                <input
+                  type="text"
+                  className="pm-input"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  aria-invalid={!Number.isFinite(parsed)}
+                  value={price}
+                  onFocus={(event) => event.target.select()}
+                  onChange={(event) => {
+                    setTtcTyped(null);
+                    onPriceChange(amount(event.target.value));
+                  }}
+                />
+                <span aria-hidden="true">€</span>
+              </span>
+            </label>
+            <span className="pe-sign" aria-hidden="true">+</span>
+            <label className="pm-field">
+              <span>TVA</span>
+              <select
+                className="pm-input"
+                value={taxId}
+                onChange={(event) => {
+                  setTtcTyped(null);
+                  onTaxChange(event.target.value);
+                }}
+              >
+                {taxes.length ? null : <option value="">Aucune règle de taxe</option>}
+                {taxes.map((tax) => (
+                  // Many names already carry the rate: don't print it twice.
+                  <option key={tax.id} value={tax.id}>
+                    {tax.name.includes(`${tax.rate}%`) ? tax.name : `${tax.name} (${tax.rate}%)`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span className="pe-sign" aria-hidden="true">=</span>
+            <label className="pm-field">
+              <span>Prix TTC</span>
+              <span className="pe-unit">
+                <input
+                  type="text"
+                  className="pm-input pe-total"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={ttcTyped ?? priceTtc.toFixed(2)}
+                  onFocus={(event) => event.target.select()}
+                  onChange={(event) => onTtcChange(event.target.value)}
+                  onBlur={() => setTtcTyped(null)}
+                />
+                <span aria-hidden="true">€</span>
+              </span>
+            </label>
           </div>
-        ) : (
-          <ul className={styles.rules}>
-            {rules.map((rule) => {
-              const expired = Boolean(rule.toDate) && new Date(`${rule.toDate}T23:59:59`) < new Date();
-              return (
-                <li key={rule.id} className={styles.rule}>
-                  <BlockStack gap="100">
-                    <InlineStack gap="200" blockAlign="center">
-                      <Text as="span" fontWeight="semibold">
-                        {titleOf(rule)}
-                      </Text>
-                      {expired ? <Badge>Terminée</Badge> : null}
-                      {ignoredByShop(rule) ? <Badge tone="warning">Non appliquée par la boutique</Badge> : null}
-                    </InlineStack>
-                    <Text as="span" variant="bodySm" tone="subdued">
-                      {conditionsOf(rule)}
-                    </Text>
-                  </BlockStack>
-                  <div className={styles.ruleEnd}>
-                    <Text as="span" fontWeight="semibold">
-                      {`${euros.format(priceWith(rule, priceHt, taxRate))} TTC`}
-                    </Text>
-                    <Button variant="tertiary" icon={EditIcon} accessibilityLabel={`Modifier : ${titleOf(rule)}`} onClick={() => setDraft(rule)} />
-                    <Button
-                      variant="tertiary"
-                      tone="critical"
-                      icon={DeleteIcon}
-                      accessibilityLabel={`Supprimer : ${titleOf(rule)}`}
-                      onClick={() => onRulesChange((current) => current.filter((item) => item.id !== rule.id))}
-                    />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </BlockStack>
+          {Number.isFinite(parsed) ? null : <p className="pm-alert" role="alert">Montant invalide</p>}
+          <p className="pm-muted">Saisissez le prix HT ou TTC : l’autre est calculé automatiquement.</p>
+        </section>
 
-      <TextField
-        label="Tag (facultatif)"
-        autoComplete="off"
-        // « - » is what the form saves when there is no tag.
-        value={tag === "-" ? "" : tag}
-        onChange={onTagChange}
-      />
+        <section className="pe-card">
+          <div className="pe-card-head">
+            <h2>Promotions</h2>
+            {rules.length ? add : null}
+          </div>
+          {rules.length === 0 ? (
+            <div className="pe-empty">
+              <strong>Aucune promotion sur ce produit</strong>
+              <span className="pm-muted">Une remise selon la quantité ou la période.</span>
+              {add}
+            </div>
+          ) : (
+            <ul className="pe-rules">
+              {rules.map((rule) => {
+                const expired = Boolean(rule.toDate) && new Date(`${rule.toDate}T23:59:59`) < new Date();
+                return (
+                  <li key={rule.id}>
+                    <div>
+                      <strong>{titleOf(rule)}</strong>
+                      {expired ? <span className="pe-flag">Terminée</span> : null}
+                      {ignoredByShop(rule) ? <span className="pe-flag is-warning">Non appliquée par la boutique</span> : null}
+                      <span className="pm-muted">{conditionsOf(rule)}</span>
+                    </div>
+                    <strong className="pe-rule-price">{`${euros.format(priceWith(rule, priceHt, taxRate))} TTC`}</strong>
+                    <span>
+                      <button type="button" className="pm-icon-btn" aria-label={`Modifier : ${titleOf(rule)}`} onClick={() => setDraft(rule)}>
+                        <Pencil aria-hidden="true" />
+                      </button>
+                      <button type="button" className="pm-icon-btn" aria-label={`Supprimer : ${titleOf(rule)}`} onClick={() => onRulesChange((current) => current.filter((item) => item.id !== rule.id))}>
+                        <Trash2 aria-hidden="true" />
+                      </button>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      <div className="pe-column">
+        <section className="pe-tag" aria-label="Ce que paie le client" role="status">
+          <p className="pe-tag-total">
+            <span>Le client paie</span>
+            <output>{euros.format(priceTtc)}</output>
+          </p>
+          <p className="pm-muted">{`${euros.format(priceHt)} HT + ${euros.format(priceTtc - priceHt)} de TVA`}</p>
+        </section>
+
+        <section className="pe-card">
+          <h2>Étiquette</h2>
+          <label className="pm-field">
+            <span>Tag (facultatif)</span>
+            <input
+              type="text"
+              className="pm-input"
+              autoComplete="off"
+              // « - » is what the form saves when there is no tag.
+              value={tag === "-" ? "" : tag}
+              onChange={(event) => onTagChange(event.target.value)}
+            />
+          </label>
+        </section>
+      </div>
 
       {draft ? (
         <RuleModal
@@ -268,7 +258,7 @@ export function ProductPriceTab({
           }}
         />
       ) : null}
-    </BlockStack>
+    </div>
   );
 }
 
@@ -286,6 +276,9 @@ function RuleModal({
   onSave: (rule: Draft) => void;
 }) {
   const [rule, setRule] = useState(initial);
+  // The dialog opens on its close button: start on the discount instead.
+  const discountRef = useRef<HTMLInputElement>(null);
+  useEffect(() => discountRef.current?.focus(), []);
   const [advanced, setAdvanced] = useState(
     initial.currency !== "all" || initial.country !== "all" || initial.group !== "all" || initial.customer !== "all",
   );
@@ -303,122 +296,104 @@ function RuleModal({
   const hasEffect = discount > 0 || (fixed && Number(rule.fixedPrice) > 0);
   const before = priceHt * (1 + taxRate / 100);
 
+  const select = (label: string, value: string, options: Array<{ value: string; label: string }>, onChange: (value: string) => void) => (
+    <label className="pm-field">
+      <span>{label}</span>
+      <select className="pm-input" value={value} onChange={(event) => onChange(event.target.value)}>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>{option.label}</option>
+        ))}
+      </select>
+    </label>
+  );
+
   return (
     <Modal
-      open
-      onClose={onClose}
+      wide
       title={initial.id ? "Modifier la promotion" : "Nouvelle promotion"}
-      primaryAction={{
-        content: "Appliquer",
-        disabled: !hasEffect || Boolean(discountError) || Boolean(dateError),
-        onAction: () => onSave({ ...rule, discount: rule.discount || "0" }),
-      }}
-      secondaryActions={[{ content: "Annuler", onAction: onClose }]}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="pm-btn" onClick={onClose}>
+            Annuler
+          </button>
+          <button type="button" className="pm-btn is-primary" disabled={!hasEffect || Boolean(discountError) || Boolean(dateError)} onClick={() => onSave({ ...rule, discount: rule.discount || "0" })}>
+            Appliquer
+          </button>
+        </>
+      }
     >
-      <Modal.Section>
-        <BlockStack gap="400">
-          <BlockStack gap="200">
-            <ButtonGroup variant="segmented">
-              <Button pressed={percent} onClick={() => set({ discountType: "percent" })}>
-                En pourcentage
-              </Button>
-              <Button pressed={!percent} onClick={() => set({ discountType: "amount" })}>
-                En euros
-              </Button>
-            </ButtonGroup>
-            <InlineGrid columns={{ xs: 1, sm: percent ? 1 : 2 }} gap="300">
-              <TextField
-                label="Remise"
-                suffix={percent ? "%" : "€"}
-                inputMode="decimal"
-                autoComplete="off"
-                autoFocus
-                value={rule.discount}
-                onChange={(value) => set({ discount: amount(value) })}
-                error={discountError}
-              />
-              {percent ? null : (
-                <Select
-                  label="Montant retiré"
-                  options={[{ label: "TTC", value: "included" }, { label: "HT", value: "excluded" }]}
-                  value={rule.taxIncluded ? "included" : "excluded"}
-                  onChange={(value) => set({ taxIncluded: value === "included" })}
-                />
-              )}
-            </InlineGrid>
-          </BlockStack>
+      <div className="pe-rule-form">
+        <div className="pm-segments" role="group" aria-label="Type de remise">
+          <button type="button" aria-pressed={percent} onClick={() => set({ discountType: "percent" })}>En pourcentage</button>
+          <button type="button" aria-pressed={!percent} onClick={() => set({ discountType: "amount" })}>En euros</button>
+        </div>
 
-          <InlineGrid columns={{ xs: 1, sm: 3 }} gap="300">
-            <TextField
-              label="Quantité minimale"
-              type="number"
-              min={1}
-              autoComplete="off"
-              value={String(rule.fromQuantity)}
-              onChange={(value) => set({ fromQuantity: Math.max(1, Math.floor(Number(value)) || 1) })}
-            />
-            <TextField label="Début" type="date" autoComplete="off" value={rule.fromDate} onChange={(value) => set({ fromDate: value })} />
-            <TextField label="Fin" type="date" autoComplete="off" value={rule.toDate} onChange={(value) => set({ toDate: value })} error={dateError} />
-          </InlineGrid>
+        <div className="pe-pair">
+          <label className="pm-field">
+            <span>Remise</span>
+            <span className="pe-unit">
+              <input type="text" className="pm-input" inputMode="decimal" autoComplete="off" ref={discountRef} aria-invalid={Boolean(discountError)} value={rule.discount} onChange={(event) => set({ discount: amount(event.target.value) })} />
+              <span aria-hidden="true">{percent ? "%" : "€"}</span>
+            </span>
+            {discountError ? <small role="alert">{discountError}</small> : null}
+          </label>
+          {percent ? null : select("Montant retiré", rule.taxIncluded ? "included" : "excluded", [{ label: "TTC", value: "included" }, { label: "HT", value: "excluded" }], (value) => set({ taxIncluded: value === "included" }))}
+        </div>
 
-          <Checkbox
-            label="Remplacer le prix de base par un prix fixe"
-            checked={fixed}
-            onChange={(checked) => set({ leaveInitialPrice: !checked })}
-          />
-          {fixed ? (
-            <TextField
-              label="Prix fixe HT"
-              suffix="€"
-              inputMode="decimal"
-              autoComplete="off"
-              value={rule.fixedPrice}
-              onChange={(value) => set({ fixedPrice: amount(value) })}
-            />
-          ) : null}
+        <div className="pe-triple">
+          <label className="pm-field">
+            <span>Quantité minimale</span>
+            <input type="number" className="pm-input" min={1} value={String(rule.fromQuantity)} onChange={(event) => set({ fromQuantity: Math.max(1, Math.floor(Number(event.target.value)) || 1) })} />
+          </label>
+          <label className="pm-field">
+            <span>Début</span>
+            <input type="date" className="pm-input" value={rule.fromDate} onChange={(event) => set({ fromDate: event.target.value })} />
+          </label>
+          <label className="pm-field">
+            <span>Fin</span>
+            <input type="date" className="pm-input" aria-invalid={Boolean(dateError)} value={rule.toDate} onChange={(event) => set({ toDate: event.target.value })} />
+            {dateError ? <small role="alert">{dateError}</small> : null}
+          </label>
+        </div>
 
-          <InlineStack>
-            <Button
-              variant="plain"
-              icon={advanced ? ChevronUpIcon : ChevronDownIcon}
-              ariaExpanded={advanced}
-              ariaControls="promotion-advanced"
-              onClick={() => setAdvanced((open) => !open)}
-            >
-              Limiter à un pays, un groupe ou un client
-            </Button>
-          </InlineStack>
-          <Collapsible id="promotion-advanced" open={advanced}>
-            <InlineGrid columns={{ xs: 1, sm: 2 }} gap="300">
-              <Select label="Pays" options={COUNTRIES} value={rule.country} onChange={(value) => set({ country: value })} />
-              <Select label="Groupe" options={GROUPS} value={rule.group} onChange={(value) => set({ group: value })} />
-              <Select label="Devise" options={CURRENCIES} value={rule.currency} onChange={(value) => set({ currency: value })} />
-              <TextField
-                label="Client"
-                placeholder="Tous les clients"
-                autoComplete="off"
-                value={rule.customer === "all" ? "" : rule.customer}
-                onChange={(value) => set({ customer: value || "all" })}
-              />
-            </InlineGrid>
-          </Collapsible>
+        <label className="pe-check-line">
+          <input type="checkbox" className="pm-check" checked={fixed} onChange={(event) => set({ leaveInitialPrice: !event.target.checked })} />
+          Remplacer le prix de base par un prix fixe
+        </label>
+        {fixed ? (
+          <label className="pm-field">
+            <span>Prix fixe HT</span>
+            <span className="pe-unit">
+              <input type="text" className="pm-input" inputMode="decimal" autoComplete="off" value={rule.fixedPrice} onChange={(event) => set({ fixedPrice: amount(event.target.value) })} />
+              <span aria-hidden="true">€</span>
+            </span>
+          </label>
+        ) : null}
 
-          {ignoredByShop(rule) ? (
-            <Banner tone="warning">
-              La boutique n&apos;applique pas encore les promotions réservées à la France, à un groupe ou à un client.
-            </Banner>
-          ) : null}
+        <button type="button" className="pm-link pe-more" aria-expanded={advanced} aria-controls="promotion-advanced" onClick={() => setAdvanced((open) => !open)}>
+          {advanced ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+          Limiter à un pays, un groupe ou un client
+        </button>
+        <div id="promotion-advanced" className="pe-pair" hidden={!advanced}>
+          {select("Pays", rule.country, COUNTRIES, (value) => set({ country: value }))}
+          {select("Groupe", rule.group, GROUPS, (value) => set({ group: value }))}
+          {select("Devise", rule.currency, CURRENCIES, (value) => set({ currency: value }))}
+          <label className="pm-field">
+            <span>Client</span>
+            <input type="text" className="pm-input" placeholder="Tous les clients" autoComplete="off" value={rule.customer === "all" ? "" : rule.customer} onChange={(event) => set({ customer: event.target.value || "all" })} />
+          </label>
+        </div>
 
-          <div className={styles.summary} role="status">
-            <Text as="span" tone="subdued">
-              {`Prix actuel : ${euros.format(before)} TTC`}
-            </Text>
-            <Text as="span" variant="headingMd">
-              {`Avec la promotion : ${euros.format(priceWith(rule, priceHt, taxRate))} TTC`}
-            </Text>
-          </div>
-        </BlockStack>
-      </Modal.Section>
+        {ignoredByShop(rule) ? (
+          <p className="pe-state is-low">La boutique n’applique pas encore les promotions réservées à la France, à un groupe ou à un client.</p>
+        ) : null}
+
+        <p className="pe-state is-ok" role="status">
+          <span>{`Prix actuel : ${euros.format(before)} TTC`}</span>
+          <strong>{`Avec la promotion : ${euros.format(priceWith(rule, priceHt, taxRate))} TTC`}</strong>
+        </p>
+      </div>
     </Modal>
   );
 }

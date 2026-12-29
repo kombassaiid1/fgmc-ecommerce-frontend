@@ -2,49 +2,28 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import {
-  Banner,
-  BlockStack,
-  Box,
-  Button,
-  Checkbox,
-  Card,
-  ChoiceList,
-  Divider,
-  InlineGrid,
-  InlineStack,
-  Modal,
-  Select,
-  Text,
-  TextField,
-} from "@shopify/polaris";
-import {
-  DeleteIcon,
-  EditIcon,
-  QuestionCircleIcon,
-  RefreshIcon,
-  XIcon,
-} from "@shopify/polaris-icons";
+import { Banner, BlockStack, Modal, Text } from "@shopify/polaris";
 
 import { MediaPickerDialog } from "@/components/admin/media-picker-dialog";
-import { RichTextEditor } from "@/components/admin/rich-text-editor";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 import { getCategories, type Category } from "@/lib/api/categories";
-import { STOCK_STATUS_OPTIONS } from "@/lib/stock-status";
 import { AttachmentsEditor } from "@/components/admin/attachments-editor";
-import { SparePartsPicker } from "@/components/admin/spare-parts-picker";
 import { ProductLinkTargets } from "@/components/admin/product-link-targets";
 import { getBrands, type Brand } from "@/lib/api/brands";
 import { createAttribute, createTerm, getAttributes, type Attribute } from "@/lib/api/attributes";
 import { getTaxes, type Tax } from "@/lib/api/taxes";
 import { getAdminSettings } from "@/lib/api/settings";
-import { TabBar } from "../../tab-bar";
+import { ArrowLeft, ExternalLink, Loader2, Plus, RefreshCw, Save } from "lucide-react";
+import Link from "next/link";
+import { toast } from "sonner";
+import { pmFonts } from "../fonts";
+import "../products-table.css";
+import "./product-editor.css";
+import { BasicTab } from "./basic-tab";
+import { QtyTab } from "./qty-tab";
+import { CombinationsTab, type DraftVariant, type DraftVariantOption } from "./combinations-tab";
+import { flattenTree } from "@/components/admin/category-filter-combobox";
 import { CategoryPicker } from "./category-picker";
+import { ProductPicker } from "./product-picker";
 import { shippingAdmin, type ProductShippingInput } from "@/lib/api/shipping-admin";
 import { EMPTY_PRODUCT_SHIPPING, ProductShippingTab } from "./product-shipping-tab";
 import { ProductAttributesTab } from "./product-attributes-tab";
@@ -95,26 +74,6 @@ const EMPTY_FORM: ProductFormState = {
   metaDescription: "",
   metaKeywords: "",
 };
-
-type DraftVariantOption = {
-  attributeId: string;
-  attributeName: string;
-  termId: string;
-  termName: string;
-};
-
-type DraftVariant = {
-  id: string;
-  sku: string;
-  impactPrice: string;
-  price: string;
-  qty: string;
-  stockStatus: string;
-  image: string;
-  isActive: boolean;
-  options: DraftVariantOption[];
-};
-
 
 function slugify(value: string) {
   return value
@@ -208,18 +167,15 @@ export default function AdminProductsPage() {
   const [success, setSuccess] = useState<string | null>(null);
   const [isMediaPickerOpen, setIsMediaPickerOpen] = useState(false);
   const [selectedTabIndex, setSelectedTabIndex] = useState(0);
-  const [selectedBasicEditorTab, setSelectedBasicEditorTab] = useState(0);
   const [combinationMode, setCombinationMode] = useState<
     "simple" | "with_combinations"
   >("simple");
   const [variants, setVariants] = useState<DraftVariant[]>([]);
-  const [combinationQuery, setCombinationQuery] = useState("");
   const [combinationAttributeSearch, setCombinationAttributeSearch] =
     useState("");
   const [selectedVariantIds, setSelectedVariantIds] = useState<Set<string>>(
     () => new Set(),
   );
-  const [bulkAction, setBulkAction] = useState("");
   const [expandedVariantIds, setExpandedVariantIds] = useState<Set<string>>(
     () => new Set(),
   );
@@ -455,18 +411,6 @@ export default function AdminProductsPage() {
     [categories],
   );
 
-  const brandOptions = useMemo(
-    () => brands.map((item) => ({ label: item.title, value: item.id })),
-    [brands],
-  );
-  const taxOptions = useMemo(
-    () =>
-      taxes.map((tax) => ({
-        label: `${tax.name} (${tax.rate}%)`,
-        value: tax.id,
-      })),
-    [taxes],
-  );
   const selectedTaxRate = useMemo(
     () => taxes.find((tax) => tax.id === formState.taxId)?.rate ?? 0,
     [formState.taxId, taxes],
@@ -479,13 +423,14 @@ export default function AdminProductsPage() {
     () => priceTaxExcluded + priceTaxExcluded * (selectedTaxRate / 100),
     [priceTaxExcluded, selectedTaxRate],
   );
+  const flatCategories = useMemo(() => flattenTree(categories), [categories]);
   const tabs = useMemo(
     () => {
-      const base = [{ id: "basic", content: "Parametres de base" }];
+      const base = [{ id: "basic", content: "Paramètres de base" }];
       if (combinationMode === "with_combinations") {
         base.push({ id: "combinations", content: "Combinaisons" });
       } else {
-        base.push({ id: "qty", content: "Quantites" });
+        base.push({ id: "qty", content: "Quantités" });
       }
 
       base.push(
@@ -496,21 +441,12 @@ export default function AdminProductsPage() {
         { id: "spareParts", content: "Pièces de rechange" },
         { id: "associated", content: "Associées" },
         { id: "attachments", content: "Pièces jointes" },
-        { id: "options", content: "Options" },
       );
 
       return base;
     },
     [combinationMode],
   );
-  const basicEditorTabs = useMemo(
-    () => [
-      { id: "summary", content: "Resume" },
-      { id: "description", content: "Description" },
-    ],
-    [],
-  );
-
   useEffect(() => {
     const selectedTabId = tabs[selectedTabIndex]?.id ?? "basic";
     if (combinationMode === "simple" && selectedTabId === "combinations") {
@@ -593,78 +529,8 @@ export default function AdminProductsPage() {
   }, [combinationAttributeSearchTerm, sortedAttributesForCombinations]);
 
 
-  const parseCombinationQuery = (
-    query: string,
-  ): { error: string } | { selected: Record<string, string[]> } | null => {
-    const next: Record<string, string[]> = {};
-    const chunks = query
-      .split(";")
-      .map((part) => part.trim())
-      .filter(Boolean);
-    if (chunks.length === 0) return null;
-
-    const attributesByName = new Map<string, Attribute>();
-    for (const attribute of attributes) {
-      attributesByName.set(attribute.name.trim().toLowerCase(), attribute);
-    }
-
-    for (const chunk of chunks) {
-      const [rawName, rawValues] = chunk.split(":");
-      if (!rawName || !rawValues) {
-        return { error: `Format invalide: "${chunk}". Exemple: "Taille: all; Couleur: rouge"` };
-      }
-      const nameKey = rawName.trim().toLowerCase();
-      const attribute = attributesByName.get(nameKey);
-      if (!attribute) {
-        return { error: `Attribut introuvable: "${rawName.trim()}"` };
-      }
-
-      const values = rawValues
-        .split(",")
-        .map((value) => value.trim())
-        .filter(Boolean);
-      if (values.length === 0) {
-        return { error: `Aucune valeur pour "${rawName.trim()}"` };
-      }
-
-      const allTerms = attribute.terms ?? [];
-      if (values.some((v) => v.toLowerCase() === "all")) {
-        next[attribute.id] = allTerms.map((t) => t.id);
-        continue;
-      }
-
-      const termIds: string[] = [];
-      for (const value of values) {
-        const term =
-          allTerms.find((t) => t.name.toLowerCase() === value.toLowerCase()) ??
-          allTerms.find((t) => t.name.toLowerCase().includes(value.toLowerCase()));
-        if (!term) {
-          return {
-            error: `Valeur "${value}" introuvable pour l'attribut "${attribute.name}"`,
-          };
-        }
-        termIds.push(term.id);
-      }
-      next[attribute.id] = Array.from(new Set(termIds));
-    }
-
-    return { selected: next };
-  };
-
   const generateVariantsFromSelections = () => {
     setError(null);
-
-    const trimmedQuery = combinationQuery.trim();
-    if (trimmedQuery) {
-      const parsed = parseCombinationQuery(trimmedQuery);
-      if (parsed && "error" in parsed) {
-        setError(parsed.error);
-        return;
-      }
-      if (parsed && "selected" in parsed) {
-        setSelectedTermIdsByAttribute((prev) => ({ ...prev, ...parsed.selected }));
-      }
-    }
 
     const attributesForVariants = Object.entries(selectedTermIdsByAttribute)
       .map(([attributeId, termIds]) => ({
@@ -675,7 +541,7 @@ export default function AdminProductsPage() {
 
     if (attributesForVariants.length === 0) {
       setError(
-        "Selectionnez des valeurs dans la colonne de droite (ex: Couleur, Taille), puis cliquez sur Generer.",
+        "Selectionnez des valeurs dans la liste des attributs (ex: Couleur, Taille), puis cliquez sur Generer.",
       );
       return;
     }
@@ -730,58 +596,6 @@ export default function AdminProductsPage() {
     setSelectedVariantIds(new Set());
     setExpandedVariantIds(new Set());
     setDefaultVariantId(null);
-  };
-
-  const allVariantsSelected =
-    variants.length > 0 && selectedVariantIds.size === variants.length;
-
-  const toggleAllVariants = (checked: boolean) => {
-    setSelectedVariantIds(() => {
-      if (!checked) return new Set();
-      return new Set(variants.map((v) => v.id));
-    });
-  };
-
-  const toggleVariant = (id: string, checked: boolean) => {
-    setSelectedVariantIds((prev) => {
-      const next = new Set(prev);
-      if (checked) next.add(id);
-      else next.delete(id);
-      return next;
-    });
-  };
-
-  const applyBulkAction = (action: string) => {
-    if (!action) return;
-    const selectedIds = new Set(selectedVariantIds);
-    if (selectedIds.size === 0) {
-      setBulkAction("");
-      return;
-    }
-
-    if (action === "delete") {
-      setVariants((prev) => prev.filter((v) => !selectedIds.has(v.id)));
-      setSelectedVariantIds(new Set());
-      setExpandedVariantIds((prev) => {
-        const next = new Set(prev);
-        for (const id of selectedIds) next.delete(id);
-        return next;
-      });
-      setDefaultVariantId((prev) => (prev && selectedIds.has(prev) ? null : prev));
-      setBulkAction("");
-      return;
-    }
-
-    if (action === "activate" || action === "deactivate") {
-      const value = action === "activate";
-      setVariants((prev) =>
-        prev.map((v) => (selectedIds.has(v.id) ? { ...v, isActive: value } : v)),
-      );
-      setBulkAction("");
-      return;
-    }
-
-    setBulkAction("");
   };
 
   useEffect(() => {
@@ -985,55 +799,45 @@ export default function AdminProductsPage() {
     }
   };
 
+  // The messages are also shown as notifications: the save button is far from the top of the page.
+  useEffect(() => {
+    if (success) toast.success(success);
+  }, [success]);
+  useEffect(() => {
+    if (error) toast.error(error);
+  }, [error]);
+
+  const selectedTabId = tabs[selectedTabIndex]?.id ?? "basic";
+  const skin = `pm ${pmFonts}`;
+
   return (
-    <BlockStack gap="500">
-      <Card>
-        <InlineStack gap="300" blockAlign="center" wrap={false}>
-          <Box width="100%">
-            <TextField
-              label=""
-              labelHidden
-              placeholder="Entrez le nom du produit"
-              value={formState.title}
-              onChange={onTitleChange}
-              autoComplete="off"
-            />
-          </Box>
-          <Box minWidth="180px">
-            <Select
-              label=""
-              labelHidden
-              options={[{ label: "Standard product", value: "standard" }]}
-              value="standard"
-              onChange={() => {}}
-            />
-          </Box>
-          <Button
-            icon={QuestionCircleIcon}
-            accessibilityLabel="Aide sur le type de produit"
+    <div className="pe-page">
+      <header className={`${skin} pm-mat pe-head`}>
+        <Link href="/admin_ben/products" className="pm-icon-btn" aria-label="Retour aux produits" title="Retour aux produits">
+          <ArrowLeft aria-hidden="true" />
+        </Link>
+        <div className="pe-name">
+          <input
+            type="text"
+            aria-label="Nom du produit"
+            placeholder="Nom du produit"
+            autoComplete="off"
+            value={formState.title}
+            onChange={(event) => onTitleChange(event.target.value)}
           />
-          <Box minWidth="80px">
-            <Select
-              label=""
-              labelHidden
-              options={[{ label: "fr", value: "fr" }]}
-              value="fr"
-              onChange={() => {}}
-            />
-          </Box>
-        </InlineStack>
-      </Card>
+        </div>
+      </header>
 
       {productId && prestashopId ? (
-        <Card>
-          <InlineStack align="space-between" blockAlign="center" gap="300">
-            <BlockStack gap="050">
-              <Text as="span" variant="bodyMd" fontWeight="semibold">Produit importé de PrestaShop (n° {prestashopId})</Text>
-              <Text as="span" variant="bodySm" tone="subdued">Réimportez-le pour récupérer ce que PrestaShop contient maintenant, par exemple la livraison.</Text>
-            </BlockStack>
-            <Button icon={RefreshIcon} onClick={() => { setReimportError(null); setReimportOpen(true); }}>Réimporter depuis PrestaShop</Button>
-          </InlineStack>
-        </Card>
+        <div className={`${skin} pe-note`}>
+          <span>
+            <strong>Importé de PrestaShop (n° {prestashopId}).</strong> Réimportez-le pour récupérer ce que PrestaShop contient maintenant.
+          </span>
+          <button type="button" className="pm-btn" onClick={() => { setReimportError(null); setReimportOpen(true); }}>
+            <RefreshCw aria-hidden="true" />
+            Réimporter depuis PrestaShop
+          </button>
+        </div>
       ) : null}
 
       <Modal
@@ -1056,191 +860,90 @@ export default function AdminProductsPage() {
       {error ? <Banner tone="critical" title={error} /> : null}
       {success ? <Banner tone="success" title={success} /> : null}
 
-      <Card>
-        <BlockStack gap="300">
-          <TabBar
-            tabs={tabs.map((tab) => ({ id: tab.id, label: tab.content }))}
-            selected={selectedTabIndex}
-            onSelect={setSelectedTabIndex}
-            label="Sections du produit"
-            panelId="product-panel"
-          />
-          {(() => {
-            const selectedTabId = tabs[selectedTabIndex]?.id ?? "basic";
+      <div
+        className={`${skin} pe-tabs`}
+        role="tablist"
+        aria-label="Sections du produit"
+        onKeyDown={(event) => {
+          const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+          if (!step) return;
+          event.preventDefault();
+          const next = (selectedTabIndex + step + tabs.length) % tabs.length;
+          setSelectedTabIndex(next);
+          document.getElementById(`product-tab-${tabs[next].id}`)?.focus();
+        }}
+      >
+        {tabs.map((tab, index) => (
+          <button
+            key={tab.id}
+            id={`product-tab-${tab.id}`}
+            type="button"
+            role="tab"
+            aria-selected={index === selectedTabIndex}
+            aria-controls="product-panel"
+            tabIndex={index === selectedTabIndex ? 0 : -1}
+            onClick={() => setSelectedTabIndex(index)}
+          >
+            {tab.content}
+          </button>
+        ))}
+      </div>
 
-          return (
-            <>
-          {selectedTabId === "basic" ? (
-            <BlockStack gap="300">
-              <InlineGrid columns={{ xs: 1, md: "2fr 1fr" }} gap="400">
-                <BlockStack gap="200">
-                  <ProductImages
-                    images={images}
-                    onChange={setImages}
-                    onReplaced={(replacements) => {
-                      Object.keys(replacements).forEach((url) => replacedImagesRef.current.add(url));
-                      setVariants((prev) =>
-                        prev.map((variant) =>
-                          replacements[variant.image] ? { ...variant, image: replacements[variant.image] } : variant,
-                        ),
-                      );
-                    }}
-                    onBrowse={() => setIsMediaPickerOpen(true)}
-                    onZoom={setZoomImageUrl}
-                    title={formState.title}
-                    slug={formState.slug}
-                    productPath={productPath}
-                    owner={mediaOwner}
-                  />
-                </BlockStack>
-
-                <BlockStack gap="300">
-                  <ChoiceList
-                    title="Combinaisons"
-                    selected={[combinationMode]}
-                    choices={[
-                      { label: "Produit simple", value: "simple" },
-                      {
-                        label: "Produit avec combinaisons",
-                        value: "with_combinations",
-                      },
-                    ]}
-                    onChange={(values) =>
-                      setCombinationMode(
-                        (values[0] as "simple" | "with_combinations") ?? "simple",
-                      )
-                    }
-                  />
-                  <TextField
-                    label="Reference"
-                    value={formState.reference}
-                    onChange={(value) =>
-                      setFormState((prev) => ({ ...prev, reference: value }))
-                    }
-                    autoComplete="off"
-                  />
-                  {combinationMode === "simple" ? (
-                    <TextField
-                      label="Quantite"
-                      value={formState.qty}
-                      onChange={(value) =>
-                        setFormState((prev) => ({ ...prev, qty: value }))
-                      }
-                      autoComplete="off"
-                    />
-                  ) : null}
-                  <InlineGrid columns={2} gap="200">
-                    <TextField
-                      label="Tax excluded"
-                      value={formState.price}
-                      onChange={(value) =>
-                        setFormState((prev) => ({ ...prev, price: value }))
-                      }
-                      prefix="€"
-                      autoComplete="off"
-                    />
-                    <TextField
-                      label="Tax included"
-                      value={priceTaxIncluded.toFixed(3)}
-                      prefix="€"
-                      disabled
-                      autoComplete="off"
-                    />
-                  </InlineGrid>
-                  <Select
-                    label="Tax rule"
-                    options={
-                      taxOptions.length
-                        ? taxOptions
-                        : [{ label: "Aucune regle de taxe", value: "" }]
-                    }
-                    value={formState.taxId}
-                    onChange={(value) =>
-                      setFormState((prev) => ({ ...prev, taxId: value }))
-                    }
-                  />
-                </BlockStack>
-              </InlineGrid>
-
-              <Divider />
-
-              <InlineGrid columns={{ xs: 1, md: "2fr 1fr" }} gap="300">
-                <BlockStack gap="200">
-                  <TabBar
-                    tabs={basicEditorTabs.map((tab) => ({ id: tab.id, label: tab.content }))}
-                    selected={selectedBasicEditorTab}
-                    onSelect={setSelectedBasicEditorTab}
-                    label="Textes du produit"
-                    panelId="product-text-panel"
-                  />
-                  <div id="product-text-panel" role="tabpanel" aria-labelledby={`product-text-panel-tab-${basicEditorTabs[selectedBasicEditorTab].id}`}>
-                    {selectedBasicEditorTab === 0 ? (
-                      <RichTextEditor
-                        label="Resume"
-                        value={formState.shortDescription}
-                        onChange={(value) =>
-                          setFormState((prev) => ({ ...prev, shortDescription: value }))
-                        }
-                        placeholder="Le resume apparait en haut de la fiche produit et dans les listes."
-                        minHeight={150}
-                      />
-                    ) : (
-                      <RichTextEditor
-                        label="Description"
-                        allowCards
-                        value={formState.description}
-                        onChange={(value) =>
-                          setFormState((prev) => ({ ...prev, description: value }))
-                        }
-                        placeholder="Ajoutez une description detaillee de votre produit."
-                        minHeight={220}
-                      />
-                    )}
-                  </div>
-                </BlockStack>
-
-                <BlockStack gap="200">
-                  <TextField
-                    label="Slug"
-                    value={formState.slug}
-                    onChange={(value) => {
-                      setSlugWasEdited(true);
-                      setFormState((prev) => ({ ...prev, slug: slugify(value) }));
-                    }}
-                    autoComplete="off"
-                  />
-                  <TextField
-                    label="SKU"
-                    value={formState.sku}
-                    onChange={(value) => setFormState((prev) => ({ ...prev, sku: value }))}
-                    autoComplete="off"
-                  />
-                  <Select
-                    label="Marque"
-                    options={
-                      brandOptions.length
-                        ? brandOptions
-                        : [{ label: "Aucune marque", value: "" }]
-                    }
-                    value={formState.brandId}
-                    onChange={(value) =>
-                      setFormState((prev) => ({ ...prev, brandId: value }))
-                    }
-                    disabled={loadingRefs || brandOptions.length === 0}
-                  />
-                  <CategoryPicker
-                    categoriesById={categoriesById}
-                    childrenByCategory={childrenByCategory}
-                    selectedIds={selectedCategoryIds}
-                    mainId={mainCategoryId}
-                    onToggle={updateCategorySelection}
-                    onMain={setMainCategoryId}
-                    expandedIds={expandedCategoryIds}
-                    onExpandedChange={setExpandedCategoryIds}
-                    loading={loadingRefs}
-                  />
+      <div id="product-panel" role="tabpanel" aria-labelledby={`product-tab-${selectedTabId}`}>
+        {selectedTabId === "basic" ? (
+          <div className={skin}>
+            <BasicTab
+              form={formState}
+              onField={(field, value) => setFormState((prev) => ({ ...prev, [field]: value }))}
+              onSlug={(value) => {
+                setSlugWasEdited(true);
+                setFormState((prev) => ({ ...prev, slug: slugify(value) }));
+              }}
+              mode={combinationMode}
+              onMode={setCombinationMode}
+              priceWithTax={priceTaxIncluded}
+              taxes={taxes}
+              brands={brands}
+              brandsLoading={loadingRefs}
+              productPath={productPath}
+              gallery={
+                <ProductImages
+                  images={images}
+                  onChange={setImages}
+                  onReplaced={(replacements) => {
+                    Object.keys(replacements).forEach((url) => replacedImagesRef.current.add(url));
+                    setVariants((prev) =>
+                      prev.map((variant) =>
+                        replacements[variant.image] ? { ...variant, image: replacements[variant.image] } : variant,
+                      ),
+                    );
+                  }}
+                  onBrowse={() => setIsMediaPickerOpen(true)}
+                  onZoom={setZoomImageUrl}
+                  title={formState.title}
+                  slug={formState.slug}
+                  productPath={productPath}
+                  owner={mediaOwner}
+                />
+              }
+              categories={
+                <CategoryPicker
+                  categoriesById={categoriesById}
+                  childrenByCategory={childrenByCategory}
+                  selectedIds={selectedCategoryIds}
+                  mainId={mainCategoryId}
+                  onToggle={updateCategorySelection}
+                  onMain={setMainCategoryId}
+                  expandedIds={expandedCategoryIds}
+                  onExpandedChange={setExpandedCategoryIds}
+                  loading={loadingRefs}
+                />
+              }
+              links={
+                <>
                   <ProductLinkTargets
                     label="Pièce de rechange de"
+                    categories={flatCategories}
                     helpText="Ce produit apparaîtra dans « Pièces de rechange » des produits choisis."
                     value={sparePartOfIds}
                     onChange={setSparePartOfIds}
@@ -1248,66 +951,22 @@ export default function AdminProductsPage() {
                   />
                   <ProductLinkTargets
                     label="Associé à"
+                    categories={flatCategories}
                     helpText="Ce produit apparaîtra dans « Associées » des produits choisis."
                     value={associatedToIds}
                     onChange={setAssociatedToIds}
                     excludeId={productId}
                   />
-                </BlockStack>
-              </InlineGrid>
-            </BlockStack>
-          ) : null}
-          {selectedTabId === "qty" ? (
-            <BlockStack gap="300">
-              <InlineGrid columns={2} gap="200">
-                <TextField
-                  label="Quantite"
-                  value={formState.qty}
-                  onChange={(value) =>
-                    setFormState((prev) => ({ ...prev, qty: value }))
-                  }
-                  autoComplete="off"
-                />
-                <TextField
-                  label="Seuil stock bas"
-                  value={formState.lowStockThreshold}
-                  onChange={(value) =>
-                    setFormState((prev) => ({
-                      ...prev,
-                      lowStockThreshold: value,
-                    }))
-                  }
-                  autoComplete="off"
-                />
-              </InlineGrid>
-              <Select
-                label="Statut stock"
-                options={STOCK_STATUS_OPTIONS}
-                value={formState.stockStatus}
-                helpText="Sur commande et Précommande restent commandables même à quantité 0."
-                onChange={(value) =>
-                  setFormState((prev) => ({ ...prev, stockStatus: value }))
-                }
-              />
-              <Select
-                label="Backorders"
-                options={[
-                  { label: "Non", value: "no" },
-                  { label: "Oui", value: "yes" },
-                ]}
-                value={formState.allowBackorders}
-                onChange={(value) =>
-                  setFormState((prev) => ({ ...prev, allowBackorders: value }))
-                }
-              />
-            </BlockStack>
-          ) : null}
-
-          {selectedTabId === "shipping" ? (
+                </>
+              }
+            />
+          </div>
+        ) : selectedTabId === "shipping" ? (
+          <div className={skin}>
             <ProductShippingTab value={shipping} onChange={setShipping} loading={shippingLoading} />
-          ) : null}
-
-          {selectedTabId === "pricing" ? (
+          </div>
+        ) : selectedTabId === "pricing" ? (
+          <div className={skin}>
             <ProductPriceTab
               price={formState.price}
               onPriceChange={(value) => setFormState((prev) => ({ ...prev, price: value }))}
@@ -1320,9 +979,9 @@ export default function AdminProductsPage() {
               tag={formState.tag}
               onTagChange={(value) => setFormState((prev) => ({ ...prev, tag: value }))}
             />
-          ) : null}
-
-          {selectedTabId === "seo" ? (
+          </div>
+        ) : selectedTabId === "seo" ? (
+          <div className={skin}>
             <SeoTab
               productId={productId ?? undefined}
               title={formState.title}
@@ -1342,9 +1001,10 @@ export default function AdminProductsPage() {
               onKeyphraseChange={(value) =>
                 setFormState((prev) => ({ ...prev, metaKeywords: value }))
               }
-              onSlugChange={(value) =>
-                setFormState((prev) => ({ ...prev, slug: value }))
-              }
+              onSlugChange={(value) => {
+                setSlugWasEdited(true);
+                setFormState((prev) => ({ ...prev, slug: value }));
+              }}
               onShortDescriptionChange={(value) =>
                 setFormState((prev) => ({ ...prev, shortDescription: value }))
               }
@@ -1352,9 +1012,9 @@ export default function AdminProductsPage() {
                 setFormState((prev) => ({ ...prev, description: value }))
               }
             />
-          ) : null}
-
-          {selectedTabId === "attributes" ? (
+          </div>
+        ) : selectedTabId === "attributes" ? (
+          <div className={skin}>
             <ProductAttributesTab
               attributes={sortedAttributesForCombinations}
               selection={selectedTermIdsByAttribute}
@@ -1390,423 +1050,63 @@ export default function AdminProductsPage() {
                 return term;
               }}
             />
-          ) : null}
-
-          {selectedTabId === "spareParts" ? (
-            <BlockStack gap="300">
-              <Text as="h2" variant="headingMd">Pièces de rechange associées</Text>
-              <Text as="p" variant="bodySm" tone="subdued">
-                Sélectionnez les produits qui s&apos;afficheront dans l&apos;onglet « Pièces de rechange » de cette fiche.
-              </Text>
-              <SparePartsPicker value={sparePartIds} onChange={setSparePartIds} excludeId={productId} />
-            </BlockStack>
-          ) : null}
-
-          {selectedTabId === "associated" ? (
-            <BlockStack gap="300">
-              <Text as="h2" variant="headingMd">Produits associés</Text>
-              <Text as="p" variant="bodySm" tone="subdued">
-                Sélectionnez les produits qui s&apos;afficheront dans l&apos;onglet « Associées » de cette fiche.
-              </Text>
-              <SparePartsPicker value={associatedIds} onChange={setAssociatedIds} excludeId={productId} />
-            </BlockStack>
-          ) : null}
-
-          {selectedTabId === "attachments" ? (
-            <BlockStack gap="300">
-              <Text as="h2" variant="headingMd">Pièces jointes</Text>
-              <Text as="p" variant="bodySm" tone="subdued">
-                Ajoutez des fichiers PDF (fiche technique, notice…) téléchargeables depuis la fiche produit.
-              </Text>
-              <AttachmentsEditor value={attachments} onChange={setAttachments} owner={mediaOwner} />
-            </BlockStack>
-          ) : null}
-
-          {selectedTabId === "options" ? <div className="min-h-24" /> : null}
-
-          {selectedTabId === "combinations" && combinationMode === "with_combinations" ? (
-            <InlineGrid columns={{ xs: 1, md: "2fr 1fr" }} gap="300">
-              <BlockStack gap="300">
-                <Banner tone="info" title="Manage your product combinations">
-                  <p>
-                    Pour ajouter des combinaisons, selectionnez des valeurs d'attributs dans la
-                    colonne de droite (Taille, Couleur, ...), puis cliquez sur “Generate”.
-                  </p>
-                  <p>
-                    Vous pouvez aussi saisir une requete, ex: <em>Taille: all; Couleur: rouge</em>.
-                  </p>
-                </Banner>
-
-                <InlineStack gap="200" blockAlign="center" wrap={false}>
-                  <Box width="100%">
-                    <TextField
-                      label=""
-                      labelHidden
-                      placeholder={`Combine several attributes, e.g.: "Taille: all; Couleur: rouge".`}
-                      value={combinationQuery}
-                      onChange={setCombinationQuery}
-                      autoComplete="off"
-                    />
-                  </Box>
-                  <Button variant="primary" onClick={generateVariantsFromSelections}>
-                    Generate
-                  </Button>
-                </InlineStack>
-
-                <InlineStack gap="200" blockAlign="center" wrap={false}>
-                  <Box width="100%">
-                    <Select
-                      label=""
-                      labelHidden
-                      options={[
-                        { label: `Bulk actions (${selectedVariantIds.size}/${variants.length} selected)`, value: "" },
-                        { label: "Activer", value: "activate" },
-                        { label: "Desactiver", value: "deactivate" },
-                        { label: "Supprimer", value: "delete" },
-                      ]}
-                      value={bulkAction}
-                      onChange={(value) => {
-                        setBulkAction(value);
-                        applyBulkAction(value);
-                      }}
-                      disabled={variants.length === 0}
-                    />
-                  </Box>
-                  <Button
-                    tone="critical"
-                    onClick={() => {
-                      setVariants([]);
-                      setSelectedVariantIds(new Set());
-                    }}
-                    disabled={variants.length === 0}>
-                    Vider
-                  </Button>
-                </InlineStack>
-
-                <Card>
-                  <BlockStack gap="200">
-                    <InlineGrid
-                      columns={{ xs: 1, md: "auto auto 2fr 1fr 1fr 1fr auto auto" }}
-                      gap="200">
-                      <Checkbox
-                        label=""
-                        checked={allVariantsSelected}
-                        onChange={toggleAllVariants}
-                      />
-                      <Text as="p" fontWeight="semibold">
-                        Image
-                      </Text>
-                      <Text as="p" fontWeight="semibold">
-                        Combinaison
-                      </Text>
-                      <Text as="p" fontWeight="semibold">
-                        Impact (HT)
-                      </Text>
-                      <Text as="p" fontWeight="semibold">
-                        Prix final (HT)
-                      </Text>
-                      <Text as="p" fontWeight="semibold">
-                        Qté
-                      </Text>
-                      <Text as="p" fontWeight="semibold">
-                        Actions
-                      </Text>
-                      <Text as="p" fontWeight="semibold">
-                        Defaut
-                      </Text>
-                    </InlineGrid>
-
-                    <Divider />
-
-                    {variants.length === 0 ? (
-                      <Box padding="400">
-                        <Text as="p" tone="subdued">
-                          Aucune combinaison.
-                        </Text>
-                      </Box>
-                    ) : (
-                      <BlockStack gap="200">
-                        {variants.map((variant) => (
-                          <Box key={variant.id} paddingBlock="100">
-                            <InlineGrid
-                              columns={{ xs: 1, md: "auto auto 2fr 1fr 1fr 1fr auto auto" }}
-                              gap="200">
-                              <Checkbox
-                                label=""
-                                checked={selectedVariantIds.has(variant.id)}
-                                onChange={(checked) => toggleVariant(variant.id, checked)}
-                              />
-                              <div style={{ width: 42, height: 42 }}>
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
-                                  src={variant.image || coverImageUrl || images[0] || ""}
-                                  alt="Variant"
-                                  style={{
-                                    width: 42,
-                                    height: 42,
-                                    objectFit: "cover",
-                                    borderRadius: 4,
-                                    border: "1px solid #e1e3e5",
-                                    background: "#f6f6f7",
-                                  }}
-                                />
-                              </div>
-                              <Text as="p" variant="bodySm">
-                                {variant.options
-                                  .map((opt) => `${opt.attributeName} - ${opt.termName}`)
-                                  .join(", ")}
-                              </Text>
-
-                              <TextField
-                                label=""
-                                labelHidden
-                                value={variant.impactPrice}
-                                onChange={(value) => {
-                                  const impact = Number(value || "0");
-                                  const final =
-                                    priceTaxExcluded + (Number.isFinite(impact) ? impact : 0);
-                                  setVariants((prev) =>
-                                    prev.map((item) =>
-                                      item.id === variant.id
-                                        ? {
-                                            ...item,
-                                            impactPrice: value,
-                                            price: final.toFixed(2),
-                                          }
-                                        : item,
-                                    ),
-                                  );
-                                }}
-                                prefix="€"
-                                autoComplete="off"
-                              />
-                              <TextField
-                                label=""
-                                labelHidden
-                                value={(() => {
-                                  const parsed = Number(variant.price || "0");
-                                  return Number.isFinite(parsed) ? parsed.toFixed(2) : "0.00";
-                                })()}
-                                readOnly
-                                prefix="€"
-                                autoComplete="off"
-                              />
-                              <TextField
-                                label=""
-                                labelHidden
-                                value={variant.qty}
-                                onChange={(value) =>
-                                  setVariants((prev) =>
-                                    prev.map((item) =>
-                                      item.id === variant.id ? { ...item, qty: value } : item,
-                                    ),
-                                  )
-                                }
-                                autoComplete="off"
-                              />
-                              <InlineStack gap="100" blockAlign="center" wrap={false}>
-                                <Button
-                                  variant="plain"
-                                  icon={EditIcon}
-                                  accessibilityLabel="Editer"
-                                  onClick={() =>
-                                    setExpandedVariantIds((prev) => {
-                                      const next = new Set(prev);
-                                      if (next.has(variant.id)) next.delete(variant.id);
-                                      else next.add(variant.id);
-                                      return next;
-                                    })
-                                  }
-                                />
-                                <Button
-                                  variant="plain"
-                                  icon={DeleteIcon}
-                                  tone="critical"
-                                  accessibilityLabel="Supprimer"
-                                  onClick={() => {
-                                    setVariants((prev) =>
-                                      prev.filter((item) => item.id !== variant.id),
-                                    );
-                                    setSelectedVariantIds((prev) => {
-                                      const next = new Set(prev);
-                                      next.delete(variant.id);
-                                      return next;
-                                    });
-                                    setExpandedVariantIds((prev) => {
-                                      const next = new Set(prev);
-                                      next.delete(variant.id);
-                                      return next;
-                                    });
-                                    setDefaultVariantId((prev) =>
-                                      prev === variant.id ? null : prev,
-                                    );
-                                  }}
-                                />
-                              </InlineStack>
-                              <div style={{ display: "flex", justifyContent: "center" }}>
-                                <input
-                                  type="radio"
-                                  name="defaultVariant"
-                                  checked={defaultVariantId === variant.id}
-                                  onChange={() => setDefaultVariantId(variant.id)}
-                                  aria-label="Default combination"
-                                />
-                              </div>
-                            </InlineGrid>
-
-                            {expandedVariantIds.has(variant.id) ? (
-                              <Box paddingBlockStart="200">
-                                <InlineGrid columns={{ xs: 1, md: "2fr 1fr 1fr" }} gap="200">
-                                  <TextField
-                                    label="SKU"
-                                    value={variant.sku}
-                                    onChange={(value) =>
-                                      setVariants((prev) =>
-                                        prev.map((item) =>
-                                          item.id === variant.id
-                                            ? { ...item, sku: value }
-                                            : item,
-                                        ),
-                                      )
-                                    }
-                                    autoComplete="off"
-                                  />
-                                  <Select
-                                    label="Statut stock"
-                                    options={STOCK_STATUS_OPTIONS}
-                                    value={variant.stockStatus}
-                                    onChange={(value) =>
-                                      setVariants((prev) =>
-                                        prev.map((item) =>
-                                          item.id === variant.id
-                                            ? { ...item, stockStatus: value }
-                                            : item,
-                                        ),
-                                      )
-                                    }
-                                  />
-                                  <Checkbox
-                                    label="Actif"
-                                    checked={variant.isActive}
-                                    onChange={(checked) =>
-                                      setVariants((prev) =>
-                                        prev.map((item) =>
-                                          item.id === variant.id
-                                            ? { ...item, isActive: checked }
-                                            : item,
-                                        ),
-                                      )
-                                    }
-                                  />
-                                </InlineGrid>
-                              </Box>
-                            ) : null}
-
-                            <Divider />
-                          </Box>
-                        ))}
-                      </BlockStack>
-                    )}
-                  </BlockStack>
-                </Card>
-              </BlockStack>
-
-              <Card>
-                <BlockStack gap="300">
-                  {attributes.length === 0 ? (
-                    <Text as="p" tone="subdued">
-                      Aucun attribut disponible.
-                    </Text>
-                  ) : (
-                    <>
-                      <TextField
-                        label=""
-                        labelHidden
-                        placeholder="Search attributes or terms"
-                        value={combinationAttributeSearch}
-                        onChange={setCombinationAttributeSearch}
-                        autoComplete="off"
-                      />
-
-                      {filteredAttributesForCombinations.length === 0 ? (
-                        <Box
-                          padding="400"
-                          borderColor="border"
-                          borderWidth="025"
-                          borderRadius="300">
-                          <Text as="p" tone="subdued">
-                            Aucun attribut ou terme ne correspond a cette recherche.
-                          </Text>
-                        </Box>
-                      ) : (
-                        <div style={{ maxHeight: 520, overflow: "auto", paddingRight: 8 }}>
-                          <Accordion
-                            key={combinationAttributeSearchTerm || "all-combination-attributes"}
-                            type="multiple"
-                            defaultValue={filteredAttributesForCombinations.map(
-                              ({ attribute }) => attribute.id,
-                            )}
-                            className="rounded-xl border border-border bg-background"
-                          >
-                            {filteredAttributesForCombinations.map(({ attribute, terms }) => {
-                              const allTerms = attribute.terms ?? [];
-                              const selected = selectedTermIdsByAttribute[attribute.id] ?? [];
-                              return (
-                                <AccordionItem
-                                  key={attribute.id}
-                                  value={attribute.id}
-                                  className="border-border px-4 last:border-b-0"
-                                >
-                                  <AccordionTrigger className="min-h-12 py-3 text-sm font-semibold hover:no-underline">
-                                    <span className="flex min-w-0 flex-1 items-center justify-between gap-3 pr-2">
-                                      <span className="truncate">{attribute.name}</span>
-                                      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                                        {selected.length}/{allTerms.length}
-                                      </span>
-                                    </span>
-                                  </AccordionTrigger>
-                                  <AccordionContent className="pb-4">
-                                    <BlockStack gap="200">
-                                      {terms.map((term) => (
-                                        <Checkbox
-                                          key={term.id}
-                                          label={term.name}
-                                          checked={selected.includes(term.id)}
-                                          onChange={(checked) =>
-                                            setSelectedTermIdsByAttribute((prev) => {
-                                              const current = prev[attribute.id] ?? [];
-                                              const next = new Set(current);
-                                              if (checked) next.add(term.id);
-                                              else next.delete(term.id);
-                                              return {
-                                                ...prev,
-                                                [attribute.id]: Array.from(next),
-                                              };
-                                            })
-                                          }
-                                        />
-                                      ))}
-                                    </BlockStack>
-                                  </AccordionContent>
-                                </AccordionItem>
-                              );
-                            })}
-                          </Accordion>
-                        </div>
-                      )}
-                    </>
-                  )}
-                </BlockStack>
-              </Card>
-            </InlineGrid>
-          ) : null}
-            </>
-          );
-          })()}
-        </BlockStack>
-      </Card>
-
-      <Box paddingBlockEnd="2000" />
+          </div>
+        ) : selectedTabId === "spareParts" ? (
+          <div className={skin}>
+            <ProductPicker
+              key="spareParts"
+              title="Pièces de rechange associées"
+              helpText="Les produits choisis s’afficheront dans l’onglet « Pièces de rechange » de cette fiche."
+              value={sparePartIds}
+              onChange={setSparePartIds}
+              excludeId={productId}
+              categories={flatCategories}
+            />
+          </div>
+        ) : selectedTabId === "associated" ? (
+          <div className={skin}>
+            <ProductPicker
+              key="associated"
+              title="Produits associés"
+              helpText="Les produits choisis s’afficheront dans l’onglet « Associées » de cette fiche."
+              value={associatedIds}
+              onChange={setAssociatedIds}
+              excludeId={productId}
+              categories={flatCategories}
+            />
+          </div>
+        ) : selectedTabId === "attachments" ? (
+          <div className={skin}>
+            <AttachmentsEditor value={attachments} onChange={setAttachments} owner={mediaOwner} />
+          </div>
+        ) : selectedTabId === "qty" ? (
+          <div className={skin}>
+            <QtyTab form={formState} onField={(field, value) => setFormState((prev) => ({ ...prev, [field]: value }))} />
+          </div>
+        ) : selectedTabId === "combinations" && combinationMode === "with_combinations" ? (
+          <div className={skin}>
+            <CombinationsTab
+              variants={variants}
+              onVariants={setVariants}
+              selectedIds={selectedVariantIds}
+              onSelectedIds={setSelectedVariantIds}
+              expandedIds={expandedVariantIds}
+              onExpandedIds={setExpandedVariantIds}
+              defaultId={defaultVariantId}
+              onDefaultId={setDefaultVariantId}
+              basePrice={priceTaxExcluded}
+              fallbackImage={coverImageUrl ?? ""}
+              hasAttributes={attributes.length > 0}
+              choices={filteredAttributesForCombinations}
+              selectedTerms={selectedTermIdsByAttribute}
+              onSelectedTerms={setSelectedTermIdsByAttribute}
+              search={combinationAttributeSearch}
+              onSearch={setCombinationAttributeSearch}
+              onGenerate={generateVariantsFromSelections}
+            />
+          </div>
+        ) : null}
+      </div>
 
       <MediaPickerDialog
         open={isMediaPickerOpen}
@@ -1861,95 +1161,34 @@ export default function AdminProductsPage() {
         </Modal.Section>
       </Modal>
 
-      <div
-        className="product-footer-bar"
-        style={{
-          position: "fixed",
-          left: "var(--pc-frame-offset, 0px)",
-          width: "calc(100% - var(--pc-frame-offset, 0px))",
-          bottom: 0,
-          zIndex: 50,
-          background: "#f1f2f3",
-          borderTop: "1px solid #c3c7cc",
-          padding: "10px 22px",
-        }}>
-        <InlineStack align="space-between" blockAlign="center">
-          <InlineStack gap="400" blockAlign="center">
-            <Button variant="plain" icon={XIcon} accessibilityLabel="Supprimer" />
-            <Button variant="primary" disabled={!previewHref} onClick={() => { if (previewHref) window.open(previewHref, "_blank", "noopener,noreferrer"); }}>Preview</Button>
-            <button
-              type="button"
-              onClick={() => setIsOnline((prev) => !prev)}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-                border: "none",
-                background: "transparent",
-                padding: 0,
-                cursor: "pointer",
-              }}>
-              <Text as="span" variant="bodyMd" fontWeight="medium">
-                {isOnline ? "En ligne" : "Hors ligne"}
-              </Text>
-              <div
-                style={{
-                  width: 52,
-                  height: 30,
-                  borderRadius: 999,
-                  border: "2px solid #8fb2c3",
-                  background: isOnline ? "#2bb2c8" : "#ecd9a9",
-                  position: "relative",
-                }}>
-                <div
-                  style={{
-                    position: "absolute",
-                    left: isOnline ? 22 : -2,
-                    top: -2,
-                    width: 30,
-                    height: 30,
-                    borderRadius: "50%",
-                    border: "2px solid #8fb2c3",
-                    background: "#eef4f7",
-                    color: isOnline ? "#2bb2c8" : "#7f8b93",
-                    display: "grid",
-                    placeItems: "center",
-                    fontSize: 20,
-                    lineHeight: 1,
-                    transition: "left 180ms ease",
-                  }}>
-                  {isOnline ? "✓" : "×"}
-                </div>
-              </div>
-            </button>
-          </InlineStack>
-          <InlineStack gap="200">
-            <Button
-              variant="primary"
-              onClick={onSave}
-              loading={saving}
-              disabled={loadingRefs || loadingProduct || saving}>
-              Save
-            </Button>
-            <Button>Duplicate</Button>
-            <Button>Go to catalog</Button>
-            <Button>Add new product</Button>
-          </InlineStack>
-        </InlineStack>
+      <div className={`${skin} pe-foot`}>
+        <button type="button" role="switch" aria-checked={isOnline} className="pm-switch" onClick={() => setIsOnline((prev) => !prev)}>
+          <span aria-hidden="true" />
+          {isOnline ? "En ligne" : "Hors ligne"}
+        </button>
+        <div className="pe-foot-end">
+          {/* A new product has no page in the shop until it is saved. */}
+          <button
+            type="button"
+            className="pm-btn is-ghost"
+            disabled={!previewHref}
+            title={previewHref ? "Voir la page dans la boutique (version enregistrée)" : "Enregistrez d’abord le produit pour voir sa page"}
+            onClick={() => { if (previewHref) window.open(previewHref, "_blank", "noopener,noreferrer"); }}
+          >
+            <ExternalLink aria-hidden="true" />
+            Aperçu
+          </button>
+          {/* A full page load, so that the form starts empty. */}
+          <button type="button" className="pm-btn is-ghost" onClick={() => window.location.assign("/admin_ben/products/add_product")}>
+            <Plus aria-hidden="true" />
+            Nouveau produit
+          </button>
+          <button type="button" className="pm-btn is-thread" onClick={onSave} disabled={loadingRefs || loadingProduct || saving}>
+            {saving ? <Loader2 className="pm-spin" aria-hidden="true" /> : <Save aria-hidden="true" />}
+            Enregistrer
+          </button>
+        </div>
       </div>
-      <style jsx>{`
-        @media (min-width: 48em) {
-          .product-footer-bar {
-            left: calc(
-              var(--pg-layout-width-nav-base, 0px) + var(--pc-frame-offset, 0px)
-            ) !important;
-            width: calc(
-              100% - var(--pg-layout-width-nav-base, 0px) -
-                var(--pc-frame-offset, 0px)
-            ) !important;
-          }
-        }
-      `}</style>
-    </BlockStack>
+    </div>
   );
 }

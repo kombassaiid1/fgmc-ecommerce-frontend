@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BlockStack, Button, InlineStack, Modal, Tag, Text } from "@shopify/polaris";
+import { Plus, X } from "lucide-react";
 
-import { SparePartsPicker } from "@/components/admin/spare-parts-picker";
+import { SparePartsDialog } from "@/app/admin_ben/(dashboard)/products/spare-parts-dialog";
 import { getProductById } from "@/lib/api/products";
 
 type Props = {
@@ -13,10 +13,12 @@ type Props = {
   value: string[];
   onChange: (ids: string[]) => void;
   excludeId?: string | null;
+  /** Categories in tree order, to filter the list. */
+  categories: Array<{ id: string; title: string; depth: number }>;
 };
 
 /** Chooses the products on whose page the edited product must be listed. */
-export function ProductLinkTargets({ label, helpText, value, onChange, excludeId }: Props) {
+export function ProductLinkTargets({ label, helpText, value, onChange, excludeId, categories }: Props) {
   const [open, setOpen] = useState(false);
   const [titles, setTitles] = useState<Record<string, string>>({});
 
@@ -40,38 +42,41 @@ export function ProductLinkTargets({ label, helpText, value, onChange, excludeId
   }, [value, titles]);
 
   return (
-    <BlockStack gap="150">
-      <InlineStack align="space-between" blockAlign="center" gap="200">
-        <Text as="p" variant="bodyMd">{label}</Text>
-        <Button onClick={() => setOpen(true)} accessibilityLabel={`Choisir les produits : ${label}`}>
+    <div className="pe-links">
+      <div className="pe-links-head">
+        <strong>{label}</strong>
+        <button type="button" className="pm-btn" onClick={() => setOpen(true)} aria-label={`Choisir les produits : ${label}`}>
+          <Plus aria-hidden="true" />
           Choisir
-        </Button>
-      </InlineStack>
+        </button>
+      </div>
       {value.length ? (
-        <InlineStack gap="150" wrap>
+        <ul className="pm-chips">
           {value.map((id) => (
-            <Tag key={id} onRemove={() => onChange(value.filter((other) => other !== id))}>
+            <li key={id}>
               {titles[id] ?? "Chargement…"}
-            </Tag>
+              <button type="button" aria-label={`Retirer ${titles[id] ?? "ce produit"}`} onClick={() => onChange(value.filter((other) => other !== id))}>
+                <X aria-hidden="true" />
+              </button>
+            </li>
           ))}
-        </InlineStack>
+        </ul>
       ) : null}
-      <Text as="p" variant="bodySm" tone="subdued">{helpText}</Text>
-      <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        title={label}
-        primaryAction={{ content: "Terminé", onAction: () => setOpen(false) }}
-      >
-        <Modal.Section>
-          <SparePartsPicker
-            value={value}
-            onChange={onChange}
-            excludeId={excludeId}
-            selectionLabel={(count) => `${count} produit${count > 1 ? "s" : ""} sélectionné${count > 1 ? "s" : ""}`}
-          />
-        </Modal.Section>
-      </Modal>
-    </BlockStack>
+      <p className="pm-muted">{helpText}</p>
+      {open ? (
+        <SparePartsDialog
+          title={label}
+          productId={excludeId}
+          initialIds={value}
+          saveLabel="Terminé"
+          categories={categories}
+          onClose={() => setOpen(false)}
+          onSave={(ids) => {
+            onChange(ids);
+            setOpen(false);
+          }}
+        />
+      ) : null}
+    </div>
   );
 }

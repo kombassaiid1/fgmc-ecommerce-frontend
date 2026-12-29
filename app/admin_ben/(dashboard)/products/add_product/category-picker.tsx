@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Badge, BlockStack, Button, Icon, InlineStack, SkeletonBodyText, Text, TextField } from "@shopify/polaris";
-import { ChevronDownIcon, ChevronRightIcon, SearchIcon, StarFilledIcon, StarIcon, XIcon } from "@shopify/polaris-icons";
+import { ChevronDown, ChevronRight, Star, X } from "lucide-react";
 import type { Category } from "@/lib/api/categories";
 import styles from "./category-picker.module.css";
 
@@ -78,68 +77,68 @@ export function CategoryPicker({ categoriesById, childrenByCategory, selectedIds
   const chosen = selectedIds.flatMap((id) => categoriesById.get(id) ?? []);
 
   return (
-    <BlockStack gap="150">
-      <InlineStack align="space-between" blockAlign="center">
-        <Text as="h3" variant="bodyMd" fontWeight="medium">Catégories</Text>
-        <Text as="span" variant="bodySm" tone="subdued">{chosen.length} sélectionnée{chosen.length > 1 ? "s" : ""}</Text>
-      </InlineStack>
+    <div className={styles.picker}>
+      <div className={styles.head}>
+        <strong>Catégories</strong>
+        <span className={styles.count}>{chosen.length} sélectionnée{chosen.length > 1 ? "s" : ""}</span>
+      </div>
 
       <div className={styles.box}>
         <div className={styles.section}>
           {chosen.length === 0 ? (
-            <Text as="p" variant="bodySm" tone="subdued">Cochez au moins une catégorie ci-dessous.</Text>
+            <p className={styles.help}>Cochez au moins une catégorie ci-dessous.</p>
           ) : (
-            <BlockStack gap="150">
-              <Text as="p" variant="bodySm" tone="subdued">L’étoile désigne la catégorie principale, utilisée dans l’adresse du produit.</Text>
+            <>
+              <p className={styles.help}>L’étoile désigne la catégorie principale, utilisée dans l’adresse du produit.</p>
               <ul className={styles.chosen}>
                 {chosen.map((category) => {
                   const main = category.id === mainId;
                   const path = parentsOf(category);
                   return (
                     <li key={category.id} className={styles.chosenItem} data-main={main}>
-                      <Button
-                        variant="tertiary"
-                        icon={main ? StarFilledIcon : StarIcon}
-                        pressed={main}
-                        accessibilityLabel={main ? `${category.title} est la catégorie principale` : `Définir ${category.title} comme catégorie principale`}
+                      <button
+                        type="button"
+                        className="pm-icon-btn"
+                        aria-pressed={main}
+                        aria-label={main ? `${category.title} est la catégorie principale` : `Définir ${category.title} comme catégorie principale`}
                         onClick={() => onMain(category.id)}
-                      />
+                      >
+                        <Star aria-hidden="true" fill={main ? "currentColor" : "none"} />
+                      </button>
                       <span className={styles.name}>
                         <span className={styles.chosenName}>{category.title}</span>
                         {path ? <span className={styles.path}>{path}</span> : null}
                       </span>
-                      {main ? <Badge tone="info">Principale</Badge> : null}
-                      <Button variant="tertiary" icon={XIcon} accessibilityLabel={`Retirer ${category.title}`} onClick={() => onToggle(category.id, false)} />
+                      {main ? <span className={styles.badge}>Principale</span> : null}
+                      <button type="button" className="pm-icon-btn" aria-label={`Retirer ${category.title}`} onClick={() => onToggle(category.id, false)}>
+                        <X aria-hidden="true" />
+                      </button>
                     </li>
                   );
                 })}
               </ul>
-            </BlockStack>
+            </>
           )}
         </div>
 
         <div className={styles.section}>
-          <BlockStack gap="150">
-            <TextField
-              label="Rechercher une catégorie"
-              labelHidden
-              placeholder="Rechercher une catégorie"
-              prefix={<Icon source={SearchIcon} />}
-              value={search}
-              onChange={setSearch}
-              clearButton
-              onClearButtonClick={() => setSearch("")}
-              autoComplete="off"
-            />
-            <InlineStack gap="300">
-              <Button variant="plain" disabled={Boolean(term)} onClick={() => onExpandedChange(new Set(categoriesById.keys()))}>Tout déplier</Button>
-              <Button variant="plain" disabled={Boolean(term) || expandedIds.size === 0} onClick={() => onExpandedChange(new Set())}>Tout réduire</Button>
-            </InlineStack>
-          </BlockStack>
+          <input
+            type="search"
+            className="pm-input"
+            aria-label="Rechercher une catégorie"
+            placeholder="Rechercher une catégorie"
+            autoComplete="off"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          <div className={styles.tools}>
+            <button type="button" className="pm-link" disabled={Boolean(term)} onClick={() => onExpandedChange(new Set(categoriesById.keys()))}>Tout déplier</button>
+            <button type="button" className="pm-link" disabled={Boolean(term) || expandedIds.size === 0} onClick={() => onExpandedChange(new Set())}>Tout réduire</button>
+          </div>
         </div>
 
         {loading ? (
-          <div className={styles.section}><SkeletonBodyText lines={6} /></div>
+          <p className={styles.empty}>Chargement des catégories…</p>
         ) : rows.length === 0 ? (
           <p className={styles.empty}>{term ? `Aucune catégorie pour « ${search.trim()} ».` : "Aucune catégorie."}</p>
         ) : (
@@ -158,7 +157,7 @@ export function CategoryPicker({ categoriesById, childrenByCategory, selectedIds
                       disabled={Boolean(term)}
                       onClick={() => toggleOpen(category.id)}
                     >
-                      <Icon source={open ? ChevronDownIcon : ChevronRightIcon} />
+                      {open ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}
                     </button>
                   ) : (
                     <span className={styles.spacer} />
@@ -167,14 +166,14 @@ export function CategoryPicker({ categoriesById, childrenByCategory, selectedIds
                     <input type="checkbox" checked={checked} onChange={(event) => onToggle(category.id, event.target.checked)} />
                     <span><Highlighted text={category.title} term={term} /></span>
                   </label>
-                  {category.id === mainId ? <Icon source={StarFilledIcon} tone="info" accessibilityLabel="Catégorie principale" /> : null}
-                  {below ? <Badge tone="info">{`${below} cochée${below > 1 ? "s" : ""}`}</Badge> : null}
+                  {category.id === mainId ? <Star className={styles.star} role="img" aria-label="Catégorie principale" fill="currentColor" /> : null}
+                  {below ? <span className={styles.badge}>{`${below} cochée${below > 1 ? "s" : ""}`}</span> : null}
                 </li>
               );
             })}
           </ul>
         )}
       </div>
-    </BlockStack>
+    </div>
   );
 }

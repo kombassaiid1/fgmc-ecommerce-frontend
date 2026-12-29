@@ -6,7 +6,7 @@ import { toast } from "sonner";
 
 import { OptimizedImage } from "@/components/shared/optimized-image";
 import { apiFetch, getImageUrl } from "@/lib/api";
-import { isOnOrderStatus, isUnavailableStatus, stockStatusLabel } from "@/lib/stock-status";
+import { isBlockedStatus, isOnOrderStatus, isUnavailableStatus, stockStatusLabel } from "@/lib/stock-status";
 import { useCartStore } from "@/lib/stores/cart-store";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +32,7 @@ type SwatchFilterData =
 
 /** Stock of a product as a whole number, or null when the shop does not track it. */
 function stockOf(product: SwatchProduct): number | null {
+  if (isBlockedStatus(product.stockStatus)) return 0;
   if (isOnOrderStatus(product.stockStatus) || product.qty == null) return null;
   const n = parseInt(String(product.qty).replace(/[^0-9-]/g, ""), 10);
   return Number.isFinite(n) ? Math.max(0, n) : null;

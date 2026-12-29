@@ -1,8 +1,7 @@
 "use client";
 
 import { useRef, useState, type DragEvent } from "react";
-import { Banner, BlockStack, Button, Icon, InlineStack, Spinner, Text } from "@shopify/polaris";
-import { CheckIcon, DeleteIcon, PlusIcon, StarIcon, UploadIcon, ViewIcon } from "@shopify/polaris-icons";
+import { Check, Eye, Loader2, Plus, Star, Trash2, Upload, X } from "lucide-react";
 
 import { getImageUrl } from "@/lib/api";
 import { uploadMedia, type MediaOwner } from "@/lib/api/media";
@@ -111,47 +110,37 @@ export function ProductImages({
 
   return (
     <section className={`${styles.gallery} ${filesOver ? styles.over : ""}`} aria-label="Photos du produit" {...dropZone}>
-      <BlockStack gap="050">
-        <InlineStack gap="200" blockAlign="center">
-          <Text as="h3" variant="headingMd">
-            Photos du produit
-          </Text>
-          {images.length ? (
-            <Text as="span" variant="bodySm" tone="subdued">
-              {`${images.length} photo${images.length > 1 ? "s" : ""}`}
-            </Text>
-          ) : null}
-        </InlineStack>
-        <Text as="p" variant="bodySm" tone="subdued">
-          Carrées (1:1), 1500 × 1500 px conseillé, 1000 × 1000 px au minimum.
-        </Text>
-      </BlockStack>
+      <div className="pe-gallery-title">
+        <h2>Photos du produit</h2>
+        {images.length ? <span className="pm-muted">{`${images.length} photo${images.length > 1 ? "s" : ""}`}</span> : null}
+        <p className="pm-muted">Carrées (1:1), 1500 × 1500 px conseillé, 1000 × 1000 px au minimum.</p>
+      </div>
 
-      {error ? <Banner tone="critical" title={error} onDismiss={() => setError(null)} /> : null}
+      {error ? (
+        <div className="pm-alert pe-dismissable" role="alert">
+          <span>{error}</span>
+          <button type="button" className="pm-icon-btn" aria-label="Fermer le message" onClick={() => setError(null)}>
+            <X aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
 
       {images.length === 0 && uploading === 0 ? (
         <div className={styles.empty}>
-          <span className={styles.emptyIcon}>
-            <Icon source={UploadIcon} />
-          </span>
-          <Text as="p" variant="headingSm">
-            Glissez vos photos ici
-          </Text>
-          <Text as="p" variant="bodySm" tone="subdued">
-            JPG, PNG, GIF ou WebP
-          </Text>
-          <Button icon={PlusIcon} onClick={onBrowse}>
+          <Upload className={styles.emptyIcon} aria-hidden="true" />
+          <strong>Glissez vos photos ici</strong>
+          <span className="pm-muted">JPG, PNG, GIF ou WebP</span>
+          <button type="button" className="pm-btn is-primary" onClick={onBrowse}>
+            <Plus aria-hidden="true" />
             Choisir des photos
-          </Button>
+          </button>
         </div>
       ) : (
         <>
           <div className={styles.toolbar}>
             {selected.length ? (
               <>
-                <Text as="span" fontWeight="semibold">
-                  {`${selected.length} sélectionnée${selected.length > 1 ? "s" : ""}`}
-                </Text>
+                <strong>{`${selected.length} sélectionnée${selected.length > 1 ? "s" : ""}`}</strong>
                 <QrStamp
                   imageUrls={selected}
                   title={title}
@@ -166,28 +155,27 @@ export function ProductImages({
                     onReplaced(replacements);
                   }}
                 />
-                <Button icon={DeleteIcon} tone="critical" onClick={() => remove(selected)}>
+                <button type="button" className="pm-btn is-danger" onClick={() => remove(selected)}>
+                  <Trash2 aria-hidden="true" />
                   Retirer
-                </Button>
+                </button>
                 <span className={styles.spacer} />
                 {selected.length < images.length ? (
-                  <Button variant="plain" onClick={() => setSelection(images)}>
+                  <button type="button" className="pm-link" onClick={() => setSelection(images)}>
                     Tout sélectionner
-                  </Button>
+                  </button>
                 ) : null}
-                <Button variant="plain" onClick={() => setSelection([])}>
+                <button type="button" className="pm-link" onClick={() => setSelection([])}>
                   Désélectionner
-                </Button>
+                </button>
               </>
             ) : (
               <>
-                <Text as="span" variant="bodySm" tone="subdued">
-                  Cliquez sur des photos pour les sélectionner. Glissez-les pour changer l&apos;ordre.
-                </Text>
+                <span className="pm-muted">Cliquez sur des photos pour les sélectionner. Glissez-les pour changer l&apos;ordre.</span>
                 <span className={styles.spacer} />
-                <Button variant="plain" onClick={() => setSelection(images)}>
+                <button type="button" className="pm-link" onClick={() => setSelection(images)}>
                   Tout sélectionner
-                </Button>
+                </button>
               </>
             )}
           </div>
@@ -222,20 +210,20 @@ export function ProductImages({
                     <img src={getImageUrl(url)} alt="" draggable={false} />
                   </button>
                   <span className={styles.check} aria-hidden="true">
-                    {isSelected ? <Icon source={CheckIcon} /> : null}
+                    {isSelected ? <Check /> : null}
                   </span>
                   {index === 0 ? <span className={styles.cover}>Couverture</span> : null}
                   <span className={styles.actions}>
                     <button type="button" title="Agrandir" aria-label={`Agrandir la ${name}`} onClick={() => onZoom(url)}>
-                      <Icon source={ViewIcon} />
+                      <Eye aria-hidden="true" />
                     </button>
                     {index > 0 ? (
                       <button type="button" title="Mettre en couverture" aria-label={`Mettre la ${name} en couverture`} onClick={() => makeCover(url)}>
-                        <Icon source={StarIcon} />
+                        <Star aria-hidden="true" />
                       </button>
                     ) : null}
                     <button type="button" title="Retirer" aria-label={`Retirer la ${name}`} onClick={() => remove([url])}>
-                      <Icon source={DeleteIcon} />
+                      <Trash2 aria-hidden="true" />
                     </button>
                   </span>
                 </li>
@@ -243,12 +231,12 @@ export function ProductImages({
             })}
             {Array.from({ length: uploading }, (_, index) => (
               <li key={`uploading-${index}`} className={`${styles.tile} ${styles.loading}`}>
-                <Spinner size="small" accessibilityLabel="Envoi de la photo" />
+                <Loader2 className="pm-spin" aria-label="Envoi de la photo" />
               </li>
             ))}
             <li>
               <button type="button" className={styles.add} onClick={onBrowse}>
-                <Icon source={PlusIcon} />
+                <Plus aria-hidden="true" />
                 <span>Ajouter</span>
               </button>
             </li>

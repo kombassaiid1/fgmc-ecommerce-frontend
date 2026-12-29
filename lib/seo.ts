@@ -57,10 +57,11 @@ function rateToFraction(rate: number | null | undefined): number {
 function availability(product: ProductDetailsResponse): string {
   const qty = product.qty != null ? parseInt(String(product.qty).replace(/[^0-9-]/g, ""), 10) : NaN;
   const status = String(product.stockStatus ?? "").toLowerCase();
+  if (status === "undeliverable") return "https://schema.org/OutOfStock";
   if (status === "onbackorder") return "https://schema.org/BackOrder";
   if (status === "preorder") return "https://schema.org/PreOrder";
   const inStock = Number.isFinite(qty) ? qty > 0 : !isUnavailableStatus(status);
-  if (!inStock && status === "discontinued") return "https://schema.org/Discontinued";
+  if (!inStock && (status === "discontinued" || status === "nolongermade")) return "https://schema.org/Discontinued";
   return inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock";
 }
 

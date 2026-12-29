@@ -1,57 +1,42 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { DropdownMenu } from "radix-ui";
 import {
-  ActionList,
-  Banner,
-  BlockStack,
-  Button,
-  Card,
-  Checkbox,
-  DataTable,
-  InlineStack,
-  Link,
-  Modal,
-  Pagination,
-  Popover,
-  Select,
-  Spinner,
-  Text,
-  TextField,
-  Thumbnail,
-  Tooltip,
-} from "@shopify/polaris";
-import {
-  CheckIcon,
-  DeleteIcon,
-  DuplicateIcon,
-  EditIcon,
-  ExportIcon,
+  Copy,
+  Download,
+  Eye,
   ImageIcon,
-  MenuHorizontalIcon,
-  RefreshIcon,
-  SearchIcon,
-  ViewIcon,
-  XIcon,
-} from "@shopify/polaris-icons";
+  Loader2,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+  Wrench,
+} from "lucide-react";
+import { toast } from "sonner";
 import { getCategories, type Category } from "@/lib/api/categories";
 import {
   createProduct,
   deleteProduct,
   exportMondialTissus,
   getProducts,
-  getProductById,
-  setProductCategoryPosition,
   getProductForAdmin,
   updateProduct,
   type ProductListItem,
 } from "@/lib/api/products";
-import { SparePartsPicker } from "@/components/admin/spare-parts-picker";
-import { CategoryFilterCombobox } from "@/components/admin/category-filter-combobox";
+import { CategoryFilterCombobox, flattenTree } from "@/components/admin/category-filter-combobox";
+import { pmFonts } from "./fonts";
+import { Modal } from "./modal";
+import { SparePartsDialog } from "./spare-parts-dialog";
+import { TapePager } from "./tape-pager";
 import "./products-table.css";
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 50;
 
 type Filters = {
   name: string;
@@ -98,35 +83,10 @@ function matchesRange(value: number, min: string, max: string) {
   return (!min || value >= Number(min)) && (!max || value <= Number(max));
 }
 
-// Same columns as before, plus the product position. Polaris can only align a column left or right, so the
-// five columns from "Prix (HT)" on are centred in products-table.css instead
-// (heading, filter, values), as in the reference layout.
-const COLUMN_TYPES: Array<"text" | "numeric"> = [
-  "text", // selection
-  "text", // image
-  "text", // name
-  "text", // reference
-  "text", // category
-  "text", // position
-  "text", // price excl. tax
-  "text", // price incl. tax
-  "text", // quantity
-  "text", // status
-  "text", // actions
-];
-
-const HEADINGS = [
-  <span key="select" className="visually-hidden">Sélection</span>,
-  "Image",
-  "Nom",
-  "Référence",
-  "Catégorie",
-  "Position",
-  "Prix (HT)",
-  "Prix (TTC)",
-  "Quantité",
-  "Statut",
-  "Actions",
+const STATUS_FILTERS: Array<{ label: string; value: Filters["status"] }> = [
+  { label: "Tous", value: "" },
+  { label: "En ligne", value: "PUBLIC" },
+  { label: "Hors ligne", value: "DRAFT" },
 ];
 
 /* -------------------------------------------------------------------------- */
@@ -242,7 +202,6 @@ function AdminProductsList({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [productsToDelete, setProductsToDelete] = useState<ProductListItem[]>([]);
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -250,19 +209,27 @@ function AdminProductsList({
   const [filters, setFilters] = useState<Filters>(initial.filters);
   const [categorySearch, setCategorySearch] = useState(initial.categorySearch);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [bulkAction, setBulkAction] = useState<"" | "PUBLIC" | "DRAFT">("");
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [sparePartsTarget, setSparePartsTarget] = useState<ProductListItem | null>(null);
-  const [sparePartsIds, setSparePartsIds] = useState<string[]>([]);
-  const [sparePartsLoading, setSparePartsLoading] = useState(false);
-  const [sparePartsSaving, setSparePartsSaving] = useState(false);
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [statusBusyId, setStatusBusyId] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [sortByPosition, setSortByPosition] = useState(false);
-  // What was typed in a position field and not saved yet, by product id.
-  const [positionDrafts, setPositionDrafts] = useState<Record<string, string>>({});
-  const [positionBusyId, setPositionBusyId] = useState<string | null>(null);
+  const listTop = useRef<HTMLDivElement>(null);
+  const nameSearch = useRef<HTMLInputElement>(null);
+  // The product whose photo is shown large.
+  const [zoomed, setZoomed] = useState<ProductListItem | null>(null);
+
+  // "/" jumps to the name search, unless something is already being typed.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement;
+      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      nameSearch.current?.focus();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
   const mutationBusy = saving || bulkDeleting || actionBusyId !== null || statusBusyId !== null;
   const [meta, setMeta] = useState({
     total: 0,
@@ -289,12 +256,18 @@ function AdminProductsList({
         const response = await getProducts({
           page,
           limit: PAGE_SIZE,
+          sort: "added",
           search: filters.name.trim() || undefined,
           categoryId: filters.category || undefined,
           status: filters.status || undefined,
-          sort: sortByPosition ? "position" : undefined,
-        });
+          });
         if (!active) return;
+        // A link or bookmark can point past the last page: show the last one instead.
+        const lastPage = Math.max(1, response.meta.totalPages);
+        if (page > lastPage) {
+          setPage(lastPage);
+          return;
+        }
         setItems(response.data);
         setMeta(response.meta);
         setSelectedIds([]);
@@ -314,7 +287,7 @@ function AdminProductsList({
       active = false;
       clearTimeout(timeout);
     };
-  }, [page, filters.name, filters.category, filters.status, sortByPosition, refreshKey]);
+  }, [page, filters.name, filters.category, filters.status, refreshKey]);
 
   // Keep the URL in step with the filters. replaceState (not router.replace) updates
   // the address without a server round trip or a new history entry, and Next.js
@@ -360,6 +333,9 @@ function AdminProductsList({
   };
 
   const changePage = (nextPage: number) => {
+    if (nextPage === page) return;
+    // The pager sits under 50 rows: bring the top of the new page into view.
+    listTop.current?.scrollIntoView({ block: "start" });
     setLoading(true);
     setSelectedIds([]);
     setPage(nextPage);
@@ -382,13 +358,13 @@ function AdminProductsList({
     );
   };
 
-  const applyBulkAction = async () => {
-    if (!bulkAction || selectedIds.length === 0 || mutationBusy || loading) return;
+  const applyBulkAction = async (status: "PUBLIC" | "DRAFT") => {
+    if (selectedIds.length === 0 || mutationBusy || loading) return;
     setSaving(true);
     setError(null);
     try {
       await Promise.all(
-        selectedIds.map((id) => updateProduct(id, { status: bulkAction })),
+        selectedIds.map((id) => updateProduct(id, { status })),
       );
       setSelectedIds([]);
       refreshProducts();
@@ -402,7 +378,6 @@ function AdminProductsList({
   // The selected products, or without a selection every product matching the filters.
   const exportForMondialTissus = async () => {
     setError(null);
-    setNotice(null);
     // These filters only narrow the page on screen: the server cannot apply them to a full export.
     const pageOnlyFilter = [filters.reference, categorySearch, filters.minPrice, filters.maxPrice, filters.minQuantity, filters.maxQuantity].some((value) => value.trim());
     if (!selectedIds.length && pageOnlyFilter) {
@@ -448,70 +423,6 @@ function AdminProductsList({
     }
   };
 
-  // With a category chosen, the position column is the rank inside that category; otherwise it is the rank in the main category.
-  const positionCategoryId = filters.category;
-  const positionCategoryTitle = positionCategoryId
-    ? categories.find((category) => category.id === positionCategoryId)?.title ?? ""
-    : "";
-  const positionKey = (productId: string) => `${positionCategoryId || "main"}:${productId}`;
-  const positionOf = (product: ProductListItem) =>
-    positionCategoryId
-      ? product.categories?.find((link) => (link.categoryId ?? link.category?.id) === positionCategoryId)?.position ?? null
-      : product.position ?? null;
-
-  const savePosition = async (product: ProductListItem) => {
-    const key = positionKey(product.id);
-    const draft = positionDrafts[key];
-    if (draft === undefined) return;
-    const clearDraft = () =>
-      setPositionDrafts((current) => {
-        const { [key]: _removed, ...rest } = current;
-        void _removed;
-        return rest;
-      });
-    const text = draft.trim();
-    if (text !== "" && !/^\d+$/.test(text)) {
-      setError("La position doit être un nombre entier positif (0 = premier).");
-      clearDraft();
-      return;
-    }
-    const position = text === "" ? null : Number(text);
-    if (position === positionOf(product)) {
-      clearDraft();
-      return;
-    }
-    setPositionBusyId(product.id);
-    setError(null);
-    try {
-      if (positionCategoryId) {
-        await setProductCategoryPosition(product.id, positionCategoryId, position);
-        setItems((current) =>
-          current.map((item) =>
-            item.id !== product.id
-              ? item
-              : {
-                  ...item,
-                  ...(item.mainCategoryId === positionCategoryId ? { position } : {}),
-                  categories: item.categories?.map((link) =>
-                    (link.categoryId ?? link.category?.id) === positionCategoryId ? { ...link, position } : link,
-                  ),
-                },
-          ),
-        );
-      } else {
-        await updateProduct(product.id, { position });
-        setItems((current) => current.map((item) => (item.id === product.id ? { ...item, position } : item)));
-      }
-      clearDraft();
-      if (sortByPosition) refreshProducts();
-    } catch (positionError) {
-      setError(positionError instanceof Error ? positionError.message : "La position n'a pas pu être enregistrée.");
-      clearDraft();
-    } finally {
-      setPositionBusyId(null);
-    }
-  };
-
   const duplicateProduct = async (id: string) => {
     setActionBusyId(id);
     setError(null);
@@ -554,60 +465,10 @@ function AdminProductsList({
           sku: variant.sku ? `${variant.sku}-${suffix}-${index + 1}` : undefined,
         })),
       });
-      setOpenMenuId(null);
+      toast.success(`« ${product.title} » dupliqué en brouillon.`);
       refreshProducts();
     } catch (duplicateError) {
       setError(duplicateError instanceof Error ? duplicateError.message : "La duplication a échoué.");
-    } finally {
-      setActionBusyId(null);
-    }
-  };
-
-  const openSpareParts = async (product: ProductListItem) => {
-    setOpenMenuId(null);
-    setSparePartsTarget(product);
-    setSparePartsIds([]);
-    setSparePartsLoading(true);
-    setError(null);
-    try {
-      const details = await getProductById(product.id);
-      setSparePartsIds(details.sparePartIds ?? []);
-    } catch (loadError) {
-      setSparePartsTarget(null);
-      setError(loadError instanceof Error ? loadError.message : "Impossible de charger les pièces.");
-    } finally {
-      setSparePartsLoading(false);
-    }
-  };
-
-  const saveSpareParts = async () => {
-    if (!sparePartsTarget) return;
-    setSparePartsSaving(true);
-    setError(null);
-    try {
-      await updateProduct(sparePartsTarget.id, { sparePartIds: sparePartsIds });
-      setNotice(`Pièces de rechange de « ${sparePartsTarget.title} » enregistrées.`);
-      setSparePartsTarget(null);
-    } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "L'enregistrement a échoué.");
-    } finally {
-      setSparePartsSaving(false);
-    }
-  };
-
-  const removeProduct = async (product: ProductListItem) => {
-    const confirmed = window.confirm(`Supprimer définitivement « ${product.title} » ?`);
-    if (!confirmed) return;
-    setActionBusyId(product.id);
-    setError(null);
-    try {
-      await deleteProduct(product.id);
-      setItems((current) => current.filter((item) => item.id !== product.id));
-      setSelectedIds((current) => current.filter((id) => id !== product.id));
-      setMeta((current) => ({ ...current, total: Math.max(0, current.total - 1) }));
-      setOpenMenuId(null);
-    } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : "La suppression a échoué.");
     } finally {
       setActionBusyId(null);
     }
@@ -617,8 +478,6 @@ function AdminProductsList({
     if (productsToDelete.length === 0 || mutationBusy) return;
     setBulkDeleting(true);
     setError(null);
-    setNotice(null);
-    setOpenMenuId(null);
 
     try {
       const results = await Promise.allSettled(
@@ -645,9 +504,10 @@ function AdminProductsList({
         hasNextPage: nextPage < totalPages,
       }));
       if (deletedIds.size > 0) {
-        setNotice(`${deletedIds.size} produit${deletedIds.size > 1 ? "s" : ""} supprimé${deletedIds.size > 1 ? "s" : ""}.`);
+        toast.success(`${deletedIds.size} produit${deletedIds.size > 1 ? "s" : ""} supprimé${deletedIds.size > 1 ? "s" : ""}.`);
       }
       if (failures.length > 0) {
+        setSelectedIds(productsToDelete.filter((product) => !deletedIds.has(product.id)).map((product) => product.id));
         const reason = failures[0].reason;
         const detail = reason instanceof Error ? ` ${reason.message}` : "";
         setError(`${failures.length} produit${failures.length > 1 ? "s n’ont" : " n’a"} pas pu être supprimé${failures.length > 1 ? "s" : ""}. Les produits concernés restent sélectionnés pour réessayer.${detail}`);
@@ -674,417 +534,463 @@ function AdminProductsList({
   };
 
   /* ---------------------------------------------------------------------- */
-  /* Table content                                                          */
+  /* Page                                                                   */
   /* ---------------------------------------------------------------------- */
 
-  // The filter row sits right under the headings, in the table's "totals" slot.
-  const filterRow = [
-    "",
-    "",
-    <div key="name" className="products-filter products-filter-name">
-      <TextField
-        label="Rechercher un nom"
-        labelHidden
-        autoComplete="off"
-        placeholder="Rechercher nom"
-        value={filters.name}
-        onChange={(value) => updateFilter("name", value)}
-      />
-    </div>,
-    <div key="reference" className="products-filter products-filter-reference">
-      <TextField
-        label="Rechercher une référence"
-        labelHidden
-        autoComplete="off"
-        placeholder="Rechercher réf."
-        value={filters.reference}
-        onChange={(value) => updateFilter("reference", value)}
-      />
-    </div>,
-    <div key="category" className="products-filter products-filter-category">
-      <TextField
-        label="Rechercher une catégorie"
-        labelHidden
-        autoComplete="off"
-        placeholder="Rechercher catégorie"
-        value={categorySearch}
-        onChange={(value) => {
-          setSelectedIds([]);
-          setCategorySearch(value);
-        }}
-      />
-    </div>,
-    "",
-    <div key="price" className="products-filter products-filter-range">
-      <TextField
-        label="Prix (HT) minimum"
-        labelHidden
-        autoComplete="off"
-        inputMode="decimal"
-        placeholder="Min"
-        value={filters.minPrice}
-        onChange={(value) => updateFilter("minPrice", value)}
-      />
-      <TextField
-        label="Prix (HT) maximum"
-        labelHidden
-        autoComplete="off"
-        inputMode="decimal"
-        placeholder="Max"
-        value={filters.maxPrice}
-        onChange={(value) => updateFilter("maxPrice", value)}
-      />
-    </div>,
-    "",
-    <div key="quantity" className="products-filter products-filter-range">
-      <TextField
-        label="Quantité minimum"
-        labelHidden
-        autoComplete="off"
-        inputMode="numeric"
-        placeholder="Min"
-        value={filters.minQuantity}
-        onChange={(value) => updateFilter("minQuantity", value)}
-      />
-      <TextField
-        label="Quantité maximum"
-        labelHidden
-        autoComplete="off"
-        inputMode="numeric"
-        placeholder="Max"
-        value={filters.maxQuantity}
-        onChange={(value) => updateFilter("maxQuantity", value)}
-      />
-    </div>,
-    <div key="status" className="products-filter products-filter-status">
-      <Select
-        label="Filtrer par statut"
-        labelHidden
-        options={[
-          { label: "Tous", value: "" },
-          { label: "En ligne", value: "PUBLIC" },
-          { label: "Hors ligne", value: "DRAFT" },
-        ]}
-        value={filters.status}
-        onChange={(value) => updateFilter("status", value as Filters["status"])}
-      />
-    </div>,
-    <Button key="search" icon={SearchIcon} onClick={refreshProducts} disabled={mutationBusy || loading}>
-      Rechercher
-    </Button>,
-  ];
+  const filtered = Object.values(filters).some((value) => value.trim()) || Boolean(categorySearch.trim());
+  const busy = loading || mutationBusy;
+  const selectionCount = selectedIds.length;
+  const plural = selectionCount > 1 ? "s" : "";
+  const count = (value: number) => value.toLocaleString("fr-FR");
 
-  // The Position heading says which category the numbers are for.
-  const headings = HEADINGS.map((heading, index) =>
-    index === 5 ? (
-      <span key="position-heading" title={positionCategoryTitle ? `Position dans « ${positionCategoryTitle} »` : "Position dans la catégorie principale du produit"}>
-        Position
-        <span style={{ display: "block", maxWidth: 140, fontWeight: 400, fontSize: 12, opacity: 0.7, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          {positionCategoryTitle || "catégorie principale"}
-        </span>
-      </span>
-    ) : (
-      heading
-    ),
+  const clearFilters = () => {
+    setLoading(true);
+    setSelectedIds([]);
+    setPage(1);
+    setFilters(parseListState(new URLSearchParams()).filters);
+    setCategorySearch("");
+  };
+
+  const copyReference = async (reference: string) => {
+    try {
+      await navigator.clipboard.writeText(reference);
+      toast.success(`Référence ${reference} copiée.`);
+    } catch {
+      toast.error("La référence n’a pas pu être copiée.");
+    }
+  };
+
+  const rangeField = (key: "minPrice" | "maxPrice" | "minQuantity" | "maxQuantity", label: string, placeholder: string) => (
+    <input
+      type="text"
+      inputMode={key.endsWith("Price") ? "decimal" : "numeric"}
+      className="pm-input"
+      aria-label={label}
+      placeholder={placeholder}
+      autoComplete="off"
+      value={filters[key]}
+      onChange={(event) => updateFilter(key, event.target.value)}
+    />
   );
 
-  const rows = visibleItems.map((product) => {
-    const productCategories = (product.categories ?? [])
-      .map((item) => item.category?.title)
-      .filter((title): title is string => Boolean(title));
-    const online = product.status === "PUBLIC";
-    const editUrl = `/admin_ben/products/add_product?id=${product.id}`;
-
-    return [
-      <Checkbox
-        key="select"
-        label={`Sélectionner ${product.title}`}
-        labelHidden
-        checked={selectedIds.includes(product.id)}
-        onChange={() => toggleSelected(product.id)}
-        disabled={loading || mutationBusy}
-      />,
-      <Thumbnail key="image" source={product.images?.[0] || ImageIcon} alt="" size="small" />,
-      <div key="name" className="products-cell-text products-cell-name">
-        <Link url={editUrl} removeUnderline>
-          {product.title}
-        </Link>
-      </div>,
-      product.reference || product.sku || "—",
-      <div key="category" className="products-cell-text products-cell-category">
-        {productCategories.join(", ") || "—"}
-      </div>,
-      <div
-        key="position"
-        className="products-position"
-        onKeyDown={(event) => {
-          if (event.key === "Enter") (event.target as HTMLInputElement).blur();
-        }}
-      >
-        <TextField
-          label={`Position de ${product.title}${positionCategoryTitle ? ` dans ${positionCategoryTitle}` : ""}`}
-          labelHidden
-          size="slim"
-          type="number"
-          min={0}
-          autoComplete="off"
-          placeholder="—"
-          value={positionDrafts[positionKey(product.id)] ?? (positionOf(product) === null ? "" : String(positionOf(product)))}
-          onChange={(value) => setPositionDrafts((current) => ({ ...current, [positionKey(product.id)]: value }))}
-          onBlur={() => void savePosition(product)}
-          disabled={mutationBusy || positionBusyId === product.id}
-        />
-      </div>,
-      money(Number(product.price) || 0),
-      money(priceWithTax(product)),
-      stockFor(product),
-      <Tooltip key="status" content={online ? "Cliquer pour mettre hors ligne" : "Cliquer pour mettre en ligne"}>
-        {/* The wrapper colours the icon: green tick when online, red cross when offline. */}
-        <span className={online ? "products-status is-online" : "products-status is-offline"}>
-          <Button
-            variant="tertiary"
-            icon={online ? CheckIcon : XIcon}
-            accessibilityLabel={`Passer ${product.title} ${online ? "hors ligne" : "en ligne"}`}
-            disabled={mutationBusy}
-            onClick={() => void toggleProductStatus(product)}
-          />
-        </span>
-      </Tooltip>,
-      <InlineStack key="actions" gap="100" wrap={false} align="center" blockAlign="center">
-        <Button
-          variant="tertiary"
-          icon={EditIcon}
-          url={editUrl}
-          accessibilityLabel={`Modifier ${product.title}`}
-        />
-        <Popover
-          active={openMenuId === product.id}
-          onClose={() => setOpenMenuId((current) => (current === product.id ? null : current))}
-          activator={
-            <Button
-              variant="tertiary"
-              icon={MenuHorizontalIcon}
-              accessibilityLabel={`Plus d’actions pour ${product.title}`}
-              disabled={mutationBusy}
-              onClick={() => setOpenMenuId((current) => (current === product.id ? null : product.id))}
-            />
-          }
-        >
-          <ActionList
-            actionRole="menuitem"
-            items={[
-              {
-                content: "Aperçu",
-                icon: ViewIcon,
-                url: productPreviewUrl(product),
-                external: true,
-                onAction: () => setOpenMenuId(null),
-              },
-              {
-                content: actionBusyId === product.id ? "Duplication…" : "Dupliquer",
-                icon: DuplicateIcon,
-                disabled: mutationBusy,
-                onAction: () => void duplicateProduct(product.id),
-              },
-              {
-                content: "Pièces de rechange",
-                icon: EditIcon,
-                disabled: mutationBusy,
-                onAction: () => void openSpareParts(product),
-              },
-              {
-                content: "Supprimer",
-                icon: DeleteIcon,
-                destructive: true,
-                disabled: mutationBusy,
-                onAction: () => void removeProduct(product),
-              },
-            ]}
-          />
-        </Popover>
-      </InlineStack>,
-    ];
-  });
-
   return (
-    <BlockStack gap="400">
-      {error ? <Banner tone="critical" title={error} /> : null}
-      {notice ? <Banner tone="success" title={notice} onDismiss={() => setNotice(null)} /> : null}
-      <Card padding="0">
-        <div className="admin-products-toolbar">
-          <div className="products-category-filter">
-            <CategoryFilterCombobox
-              categories={categories}
-              disabled={bulkDeleting}
-              value={filters.category}
-              onChange={(value) => updateFilter("category", value)}
-            />
-          </div>
-          <div className="products-bulk-controls">
-            <Select
-              label="Actions groupées"
-              labelHidden
-              disabled={mutationBusy}
-              options={[
-                { label: "Actions groupées", value: "" },
-                { label: "Mettre en ligne", value: "PUBLIC" },
-                { label: "Mettre hors ligne", value: "DRAFT" },
-              ]}
-              value={bulkAction}
-              onChange={(value) => setBulkAction(value as "" | "PUBLIC" | "DRAFT")}
-            />
-            <Button
-              variant="primary"
-              onClick={applyBulkAction}
-              loading={saving}
-              disabled={!bulkAction || selectedIds.length === 0 || mutationBusy || loading}
-            >
-              Appliquer
-            </Button>
-          </div>
-          <div className="products-settings-button">
-            <Button
-              pressed={sortByPosition}
-              onClick={() => {
-                setPage(1);
-                setSortByPosition((value) => !value);
-              }}
-              disabled={loading}
-            >
-              Trier par position
-            </Button>
-            <Button
-              variant="tertiary"
-              icon={RefreshIcon}
-              accessibilityLabel="Actualiser la liste"
-              onClick={refreshProducts}
-              disabled={mutationBusy || loading}
-            />
-          </div>
+    <div className={`pm ${pmFonts}`} ref={listTop}>
+      <header className="pm-mat">
+        <div className="pm-mat-title">
+          <h1>Produits</h1>
+          <p role="status">
+            {meta.total === 0 ? (
+              loading ? "Chargement…" : "Aucun produit"
+            ) : (
+              <>
+                <strong>{count(meta.total)}</strong>
+                <span>
+                  {`${count((meta.page - 1) * meta.limit + 1)} à ${count(Math.min(meta.page * meta.limit, meta.total))} affichés`}
+                </span>
+              </>
+            )}
+          </p>
         </div>
-        <div className="products-selection-bar">
-          <Checkbox
-            label="Tout sélectionner sur cette page"
-            checked={allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false}
-            onChange={toggleAllVisible}
-            disabled={loading || mutationBusy || visibleItems.length === 0}
+        <div className="pm-mat-actions">
+          <Link href="/admin_ben/products/add_product" className="pm-btn is-thread">
+            <Plus aria-hidden="true" />
+            Ajouter un produit
+          </Link>
+          <button
+            type="button"
+            className="pm-btn is-ghost"
+            disabled={busy || exporting || meta.total === 0 || selectionCount > 0}
+            onClick={() => void exportForMondialTissus()}
+          >
+            {exporting && !selectionCount ? <Loader2 className="pm-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
+            Exporter Mondial Tissus
+          </button>
+        </div>
+        <div className="pm-mat-tools">
+          <CategoryFilterCombobox
+            categories={categories}
+            disabled={bulkDeleting}
+            value={filters.category}
+            onChange={(value) => updateFilter("category", value)}
           />
-          <span className="products-selection-count" role="status">
-            {selectedIds.length} produit{selectedIds.length > 1 ? "s" : ""} sélectionné{selectedIds.length > 1 ? "s" : ""}
-          </span>
-          <div className="products-page-actions">
-            <Button
-              tone="critical"
-              icon={DeleteIcon}
-              disabled={selectedIds.length === 0 || loading || mutationBusy}
-              loading={bulkDeleting}
+          <button type="button" className="pm-btn is-ghost" disabled={busy} onClick={refreshProducts}>
+            <RefreshCw className={loading ? "pm-spin" : undefined} aria-hidden="true" />
+            Actualiser
+          </button>
+        </div>
+      </header>
+
+      {error ? (
+        <p className="pm-alert" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      <section className="pm-panel">
+        {filtered ? (
+          <div className="pm-filtered">
+            <span>
+              {visibleItems.length === items.length
+                ? "Liste filtrée"
+                : `${visibleItems.length} sur ${items.length} produits de cette page correspondent`}
+            </span>
+            <button type="button" className="pm-link" onClick={clearFilters}>
+              Effacer les filtres
+            </button>
+          </div>
+        ) : null}
+
+        <div className="pm-scroll">
+          <table className="pm-table" aria-busy={loading}>
+            <thead>
+              <tr>
+                <th scope="col" className="pm-col-check">
+                  <input
+                    type="checkbox"
+                    className="pm-check"
+                    aria-label="Tout sélectionner sur cette page"
+                    ref={(node) => {
+                      if (node) node.indeterminate = someVisibleSelected && !allVisibleSelected;
+                    }}
+                    checked={allVisibleSelected}
+                    disabled={busy || visibleItems.length === 0}
+                    onChange={toggleAllVisible}
+                  />
+                </th>
+                <th scope="col">Produit</th>
+                <th scope="col">Catégorie</th>
+                <th scope="col" className="pm-col-amount">Prix TTC</th>
+                <th scope="col" className="pm-col-amount">Stock</th>
+                <th scope="col">Statut</th>
+                <th scope="col" className="pm-col-actions">
+                  <span className="visually-hidden">Actions</span>
+                </th>
+              </tr>
+              <tr className="pm-filter-row">
+                <th className="pm-filter-empty" />
+                <th>
+                  <div className="pm-filter-pair is-product">
+                    <input
+                      ref={nameSearch}
+                      type="text"
+                      className="pm-input"
+                      aria-label="Rechercher un nom (raccourci : /)"
+                      placeholder="Rechercher nom   /"
+                      autoComplete="off"
+                      value={filters.name}
+                      onChange={(event) => updateFilter("name", event.target.value)}
+                    />
+                    <input
+                      type="text"
+                      className="pm-input"
+                      aria-label="Rechercher une référence"
+                      placeholder="Rechercher réf."
+                      autoComplete="off"
+                      value={filters.reference}
+                      onChange={(event) => updateFilter("reference", event.target.value)}
+                    />
+                  </div>
+                </th>
+                <th>
+                  <input
+                    type="text"
+                    className="pm-input"
+                    aria-label="Rechercher une catégorie"
+                    placeholder="Rechercher catégorie"
+                    autoComplete="off"
+                    value={categorySearch}
+                    onChange={(event) => {
+                      setSelectedIds([]);
+                      setCategorySearch(event.target.value);
+                    }}
+                  />
+                </th>
+                <th className="pm-col-amount">
+                  <div className="pm-filter-pair is-range" data-label="Prix HT">
+                    {rangeField("minPrice", "Prix HT minimum", "Min")}
+                    {rangeField("maxPrice", "Prix HT maximum", "Max")}
+                  </div>
+                </th>
+                <th className="pm-col-amount">
+                  <div className="pm-filter-pair is-range" data-label="Quantité">
+                    {rangeField("minQuantity", "Quantité minimum", "Min")}
+                    {rangeField("maxQuantity", "Quantité maximum", "Max")}
+                  </div>
+                </th>
+                <th>
+                  <select
+                    className="pm-input pm-status-select"
+                    aria-label="Filtrer par statut"
+                    value={filters.status}
+                    onChange={(event) => updateFilter("status", event.target.value as Filters["status"])}
+                  >
+                    {STATUS_FILTERS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </th>
+                <th className="pm-col-actions">
+                  <button type="button" className="pm-btn" disabled={busy} onClick={refreshProducts}>
+                    <Search aria-hidden="true" />
+                    Rechercher
+                  </button>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibleItems.map((product) => {
+                const categoryNames = (product.categories ?? [])
+                  .map((item) => item.category?.title)
+                  .filter(Boolean)
+                  .join(", ");
+                const online = product.status === "PUBLIC";
+                const stock = stockFor(product);
+                const reference = product.reference || product.sku;
+                const editUrl = `/admin_ben/products/add_product?id=${product.id}`;
+                const selected = selectedIds.includes(product.id);
+                return (
+                  <tr key={product.id} className={selected ? "is-selected" : undefined}>
+                    <td className="pm-col-check">
+                      <input
+                        type="checkbox"
+                        className="pm-check"
+                        aria-label={`Sélectionner ${product.title}`}
+                        checked={selected}
+                        disabled={busy}
+                        onChange={() => toggleSelected(product.id)}
+                      />
+                    </td>
+                    <td className="pm-col-product">
+                      <div className="pm-product">
+                        {product.images?.[0] ? (
+                          <button
+                            type="button"
+                            className="pm-photo"
+                            aria-label={`Agrandir la photo de ${product.title}`}
+                            onClick={() => setZoomed(product)}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element -- shop images come from any host */}
+                            <img src={product.images[0]} alt="" width={76} height={76} loading="lazy" />
+                          </button>
+                        ) : (
+                          <span className="pm-photo is-empty">
+                            <ImageIcon aria-hidden="true" />
+                          </span>
+                        )}
+                        <div>
+                          <Link href={editUrl}>{product.title}</Link>
+                          {reference ? (
+                            <button
+                              type="button"
+                              className="pm-ref"
+                              aria-label={`Copier la référence ${reference}`}
+                              title="Copier la référence"
+                              onClick={() => void copyReference(reference)}
+                            >
+                              {reference}
+                              <Copy aria-hidden="true" />
+                            </button>
+                          ) : (
+                            <span className="pm-muted">Sans référence</span>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+                    <td data-label="Catégorie" className="pm-col-category">
+                      {categoryNames || <span className="pm-muted">Aucune</span>}
+                    </td>
+                    <td data-label="Prix TTC" className="pm-col-amount">
+                      <strong>{money(priceWithTax(product))}</strong>
+                      <span className="pm-muted">{money(Number(product.price) || 0)} HT</span>
+                    </td>
+                    <td data-label="Stock" className="pm-col-amount">
+                      {stock > 0 ? <strong>{count(stock)}</strong> : <span className="pm-stock-out">Rupture</span>}
+                    </td>
+                    <td data-label="Statut">
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={online}
+                        aria-label={`${product.title} en ligne`}
+                        className="pm-switch"
+                        disabled={mutationBusy}
+                        onClick={() => void toggleProductStatus(product)}
+                      >
+                        <span aria-hidden="true" />
+                        {online ? "En ligne" : "Hors ligne"}
+                      </button>
+                    </td>
+                    <td className="pm-col-actions">
+                      <Link href={editUrl} className="pm-icon-btn" aria-label={`Modifier ${product.title}`} title="Modifier">
+                        <Pencil aria-hidden="true" />
+                      </Link>
+                      <DropdownMenu.Root modal={false}>
+                        <DropdownMenu.Trigger asChild>
+                          <button
+                            type="button"
+                            className="pm-icon-btn"
+                            aria-label={`Plus d’actions pour ${product.title}`}
+                            disabled={mutationBusy}
+                          >
+                            {actionBusyId === product.id ? (
+                              <Loader2 className="pm-spin" aria-hidden="true" />
+                            ) : (
+                              <MoreHorizontal aria-hidden="true" />
+                            )}
+                          </button>
+                        </DropdownMenu.Trigger>
+                        <DropdownMenu.Portal>
+                          <DropdownMenu.Content className={`pm pm-menu ${pmFonts}`} align="end" sideOffset={4}>
+                            <DropdownMenu.Item asChild>
+                              <a href={productPreviewUrl(product)} target="_blank" rel="noopener noreferrer">
+                                <Eye aria-hidden="true" />
+                                Aperçu
+                              </a>
+                            </DropdownMenu.Item>
+                            <DropdownMenu.Item onSelect={() => void duplicateProduct(product.id)}>
+                              <Copy aria-hidden="true" />
+                              Dupliquer
+                            </DropdownMenu.Item>
+                            <DropdownMenu.Item onSelect={() => setSparePartsTarget(product)}>
+                              <Wrench aria-hidden="true" />
+                              Pièces de rechange
+                            </DropdownMenu.Item>
+                            <DropdownMenu.Item className="is-danger" onSelect={() => setProductsToDelete([product])}>
+                              <Trash2 aria-hidden="true" />
+                              Supprimer
+                            </DropdownMenu.Item>
+                          </DropdownMenu.Content>
+                        </DropdownMenu.Portal>
+                      </DropdownMenu.Root>
+                    </td>
+                  </tr>
+                );
+              })}
+              {loading && visibleItems.length === 0
+                ? Array.from({ length: 8 }, (_, index) => (
+                    <tr key={index} className="pm-skeleton" aria-hidden="true">
+                      <td colSpan={7}>
+                        <span />
+                      </td>
+                    </tr>
+                  ))
+                : null}
+            </tbody>
+          </table>
+        </div>
+
+        {!loading && visibleItems.length === 0 ? (
+          <div className="pm-empty">
+            <p>{filtered ? "Aucun produit ne correspond à ces filtres." : "Aucun produit pour le moment."}</p>
+            {filtered ? (
+              <button type="button" className="pm-btn" onClick={clearFilters}>
+                Effacer les filtres
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        {selectionCount > 0 ? (
+          <div className="pm-selection">
+            <strong role="status">
+              {selectionCount} produit{plural} sélectionné{plural}
+            </strong>
+            <button type="button" className="pm-btn" disabled={busy} onClick={() => void applyBulkAction("PUBLIC")}>
+              Mettre en ligne
+            </button>
+            <button type="button" className="pm-btn" disabled={busy} onClick={() => void applyBulkAction("DRAFT")}>
+              Mettre hors ligne
+            </button>
+            <button type="button" className="pm-btn" disabled={busy || exporting} onClick={() => void exportForMondialTissus()}>
+              {exporting ? <Loader2 className="pm-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
+              Exporter
+            </button>
+            <button
+              type="button"
+              className="pm-btn is-danger"
+              disabled={busy}
               onClick={() => setProductsToDelete(items.filter((product) => selectedIds.includes(product.id)))}
             >
-              Supprimer la sélection
-            </Button>
-            <Button
-              icon={ExportIcon}
-              onClick={() => void exportForMondialTissus()}
-              disabled={loading || mutationBusy || meta.total === 0}
-              loading={exporting}
-            >
-              {selectedIds.length
-                ? `Exporter Mondial Tissus (${selectedIds.length})`
-                : "Exporter Mondial Tissus (tous)"}
-            </Button>
-            <Button url="/admin_ben/products/add_product" variant="primary">Ajouter un produit</Button>
+              <Trash2 aria-hidden="true" />
+              Supprimer
+            </button>
+            <button type="button" className="pm-link" onClick={() => setSelectedIds([])}>
+              Tout désélectionner
+            </button>
           </div>
-        </div>
+        ) : null}
 
-        <div className="products-datatable">
-          <DataTable
-            columnContentTypes={COLUMN_TYPES}
-            headings={headings}
-            totals={filterRow}
-            totalsName={{ singular: null, plural: null }}
-            rows={rows}
-            truncate={false}
-            verticalAlign="middle"
-          />
-          {visibleItems.length === 0 ? (
-            <div className="products-empty" role="status">
-              {loading ? (
-                <InlineStack gap="200" align="center" blockAlign="center">
-                  <Spinner size="small" accessibilityLabel="Chargement des produits" />
-                  <Text as="span" tone="subdued">Chargement des produits…</Text>
-                </InlineStack>
-              ) : (
-                <Text as="span" tone="subdued">Aucun produit trouvé.</Text>
-              )}
-            </div>
-          ) : null}
-        </div>
+        {meta.totalPages > 1 ? (
+          <TapePager page={meta.page} totalPages={meta.totalPages} disabled={busy} onChange={changePage} />
+        ) : null}
+      </section>
 
-        <div className="products-pagination">
-          <Text as="span" tone="subdued">
-            {`Page ${meta.page} / ${Math.max(1, meta.totalPages)} · ${meta.total} produits`}
-          </Text>
-          <Pagination
-            hasPrevious={meta.hasPreviousPage && !loading && !mutationBusy}
-            hasNext={meta.hasNextPage && !loading && !mutationBusy}
-            onPrevious={() => changePage(Math.max(1, page - 1))}
-            onNext={() => changePage(Math.min(Math.max(1, meta.totalPages), page + 1))}
-          />
-        </div>
-      </Card>
-      <Modal
-        open={productsToDelete.length > 0}
-        title={`Supprimer ${productsToDelete.length} produit${productsToDelete.length > 1 ? "s" : ""} ?`}
-        onClose={() => { if (!bulkDeleting) setProductsToDelete([]); }}
-        primaryAction={{
-          content: `Supprimer ${productsToDelete.length} produit${productsToDelete.length > 1 ? "s" : ""}`,
-          destructive: true,
-          loading: bulkDeleting,
-          onAction: () => { void removeSelectedProducts(); },
-        }}
-        secondaryActions={[{
-          content: "Annuler",
-          disabled: bulkDeleting,
-          onAction: () => setProductsToDelete([]),
-        }]}
-      >
-        <Modal.Section>
-          <Text as="p">
+      {productsToDelete.length > 0 ? (
+        <Modal
+          title={
+            productsToDelete.length === 1
+              ? "Supprimer ce produit ?"
+              : `Supprimer ${productsToDelete.length} produits ?`
+          }
+          busy={bulkDeleting}
+          onClose={() => setProductsToDelete([])}
+          footer={
+            <>
+              <button type="button" className="pm-btn" disabled={bulkDeleting} onClick={() => setProductsToDelete([])}>
+                Annuler
+              </button>
+              <button
+                type="button"
+                className="pm-btn is-destroy"
+                disabled={bulkDeleting}
+                onClick={() => void removeSelectedProducts()}
+              >
+                {bulkDeleting ? <Loader2 className="pm-spin" aria-hidden="true" /> : <Trash2 aria-hidden="true" />}
+                Supprimer
+              </button>
+            </>
+          }
+        >
+          <p>
             {productsToDelete.length === 1
-              ? "Le produit sélectionné sera supprimé définitivement. Cette action est irréversible."
+              ? `« ${productsToDelete[0].title} » sera supprimé définitivement. Cette action est irréversible.`
               : `Les ${productsToDelete.length} produits sélectionnés seront supprimés définitivement. Cette action est irréversible.`}
-          </Text>
-        </Modal.Section>
-      </Modal>
-      <Modal
-        open={sparePartsTarget !== null}
-        size="large"
-        title={`Pièces de rechange — ${sparePartsTarget?.title ?? ""}`}
-        onClose={() => { if (!sparePartsSaving) setSparePartsTarget(null); }}
-        primaryAction={{
-          content: "Enregistrer",
-          loading: sparePartsSaving,
-          disabled: sparePartsLoading,
-          onAction: () => { void saveSpareParts(); },
-        }}
-        secondaryActions={[{
-          content: "Annuler",
-          disabled: sparePartsSaving,
-          onAction: () => setSparePartsTarget(null),
-        }]}
-      >
-        <Modal.Section>
-          {sparePartsLoading ? (
-            <Spinner accessibilityLabel="Chargement" />
-          ) : (
-            <SparePartsPicker
-              value={sparePartsIds}
-              onChange={setSparePartsIds}
-              excludeId={sparePartsTarget?.id}
-            />
-          )}
-        </Modal.Section>
-      </Modal>
-    </BlockStack>
+          </p>
+        </Modal>
+      ) : null}
+
+      {zoomed ? (
+        <Modal
+          title={zoomed.title}
+          onClose={() => setZoomed(null)}
+          footer={
+            <Link href={`/admin_ben/products/add_product?id=${zoomed.id}`} className="pm-btn is-primary">
+              <Pencil aria-hidden="true" />
+              Modifier ce produit
+            </Link>
+          }
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- shop images come from any host */}
+          <img className="pm-zoom" src={zoomed.images[0]} alt={zoomed.title} />
+        </Modal>
+      ) : null}
+
+      {sparePartsTarget ? (
+        <SparePartsDialog
+          key={sparePartsTarget.id}
+          title={`Pièces de rechange de « ${sparePartsTarget.title} »`}
+          productId={sparePartsTarget.id}
+          categories={flattenTree(categories)}
+          onClose={() => setSparePartsTarget(null)}
+          onSave={async (ids) => {
+            await updateProduct(sparePartsTarget.id, { sparePartIds: ids });
+            toast.success(`Pièces de rechange de « ${sparePartsTarget.title} » enregistrées.`);
+            setSparePartsTarget(null);
+          }}
+        />
+      ) : null}
+    </div>
   );
 }

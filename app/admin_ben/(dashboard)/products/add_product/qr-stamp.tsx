@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BlockStack, Button, InlineStack, Modal, Text } from "@shopify/polaris";
+import { Loader2, QrCode } from "lucide-react";
 import QRCode from "qrcode";
 
 import { getImageUrl } from "@/lib/api";
@@ -57,6 +57,7 @@ async function stamp(imageUrl: string, productUrl: string): Promise<Blob> {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("L'image n'a pas pu être créée."))), "image/jpeg", 0.92),
   );
 }
+import { Modal } from "../modal";
 
 type Result = { source: string; blob: Blob; preview: string; fileName: string };
 
@@ -159,71 +160,62 @@ export function QrStamp({
   };
 
   return (
-    <BlockStack gap="100">
-      <InlineStack>
-        <Button onClick={() => void create()} loading={busy === "creating"} disabled={!ready}>
-          {several && todo.length > 0 ? `Ajouter QR code + adresse (${todo.length})` : "Ajouter QR code + adresse"}
-        </Button>
-      </InlineStack>
+    <div className="pe-qr">
+      <button type="button" className="pm-btn" onClick={() => void create()} disabled={!ready || busy === "creating"}>
+        {busy === "creating" ? <Loader2 className="pm-spin" aria-hidden="true" /> : <QrCode aria-hidden="true" />}
+        {several && todo.length > 0 ? `Ajouter QR code + adresse (${todo.length})` : "Ajouter QR code + adresse"}
+      </button>
       {!hasName ? (
-        <Text as="p" variant="bodySm" tone="subdued">
-          Saisissez d&apos;abord le titre et le slug du produit.
-        </Text>
+        <span className="pm-muted">Saisissez d&apos;abord le titre et le slug du produit.</span>
       ) : todo.length < imageUrls.length ? (
-        <Text as="p" variant="bodySm" tone="subdued">
+        <span className="pm-muted">
           {!several
             ? "Cette photo a déjà le QR code et l'adresse."
             : todo.length === 0
               ? "Ces photos ont déjà le QR code et l'adresse."
               : `${imageUrls.length - todo.length} photo(s) ont déjà le QR code : elles ne changent pas.`}
-        </Text>
+        </span>
       ) : null}
-      {error && results.length === 0 ? (
-        <Text as="p" variant="bodySm" tone="critical">
-          {error}
-        </Text>
-      ) : null}
+      {error && results.length === 0 ? <span role="alert">{error}</span> : null}
 
       {results.length > 0 ? (
         <Modal
-          open
-          onClose={close}
+          wide
+          busy={busy === "saving"}
           title={results.length > 1 ? `${results.length} photos avec QR code` : "Photo avec QR code"}
-          primaryAction={{
-            content: results.length > 1 ? `Remplacer les ${results.length} photos` : "Remplacer la photo",
-            onAction: () => void replace(),
-            loading: busy === "saving",
-          }}
-          secondaryActions={[{ content: "Télécharger", onAction: download }, { content: "Annuler", onAction: close }]}
+          onClose={close}
+          footer={
+            <>
+              <button type="button" className="pm-btn" disabled={busy === "saving"} onClick={close}>
+                Annuler
+              </button>
+              <button type="button" className="pm-btn" onClick={download}>
+                Télécharger
+              </button>
+              <button type="button" className="pm-btn is-primary" disabled={busy === "saving"} onClick={() => void replace()}>
+                {busy === "saving" ? <Loader2 className="pm-spin" aria-hidden="true" /> : null}
+                {results.length > 1 ? `Remplacer les ${results.length} photos` : "Remplacer la photo"}
+              </button>
+            </>
+          }
         >
-          <Modal.Section>
-            <BlockStack gap="200">
-              <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8 }}>
-                {results.map((result) => (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    key={result.source}
-                    src={result.preview}
-                    alt="Aperçu avec QR code"
-                    style={{ width: results.length > 1 ? 180 : "100%", maxWidth: 420, border: "1px solid var(--p-color-border)" }}
-                  />
-                ))}
-              </div>
-              <Text as="p" variant="bodySm" tone="subdued">
-                {`Le QR code ouvre : ${productUrl}`}
-              </Text>
-              <Text as="p" variant="bodySm" tone="caution">
-                Quand vous enregistrez le produit, la photo sans QR code est supprimée définitivement du stockage, sauf si elle sert ailleurs sur le site.
-              </Text>
-              {error ? (
-                <Text as="p" tone="critical">
-                  {error}
-                </Text>
-              ) : null}
-            </BlockStack>
-          </Modal.Section>
+          <div className="pe-qr-previews">
+            {results.map((result) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={result.source} src={result.preview} alt="Aperçu avec QR code" style={{ width: results.length > 1 ? 180 : "100%" }} />
+            ))}
+          </div>
+          <p className="pm-muted">{`Le QR code ouvre : ${productUrl}`}</p>
+          <p className="pm-alert">
+            Quand vous enregistrez le produit, la photo sans QR code est supprimée définitivement du stockage, sauf si elle sert ailleurs sur le site.
+          </p>
+          {error ? (
+            <p className="pm-alert" role="alert">
+              {error}
+            </p>
+          ) : null}
         </Modal>
       ) : null}
-    </BlockStack>
+    </div>
   );
 }
