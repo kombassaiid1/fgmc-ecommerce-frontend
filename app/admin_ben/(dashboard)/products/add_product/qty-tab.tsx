@@ -86,7 +86,7 @@ export function QtyTab({ form, onField }: { form: QtyFields; onField: (field: ke
           <span>
             {!orderable
               ? blocked
-                ? "« Plus livrable » bloque la commande, même avec du stock."
+                ? `« ${STOCK_STATUS_OPTIONS.find((o) => o.value === form.stockStatus)?.label} » bloque la commande, même avec du stock.`
                 : "Ajoutez du stock, ou acceptez les commandes sans stock."
               : low
                 ? "Le stock est bas."

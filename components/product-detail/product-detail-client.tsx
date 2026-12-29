@@ -527,6 +527,18 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
 
   const soldOut = maxPurchasableQty != null ? maxPurchasableQty <= 0 : isUnavailableStatus(displayedStockStatus);
   const unavailable = combinationMissing || soldOut;
+  // « Plus livrable » and « Plus fabriquée »: nothing to buy, the client asks for another product instead.
+  const blocked = isBlockedStatus(displayedStockStatus);
+  const askSimilar = (
+    <QuoteRequest
+      kind="similar"
+      className="pd-add pd-similar"
+      productTitle={resolved?.label ? `${product.title} (${resolved.label})` : product.title}
+      sku={displayedSku}
+      image={selectedImageUrl}
+      quantity={1}
+    />
+  );
 
   // Hover zoom, as on the big marketplaces: a square on the photo, and the enlarged area shown beside it.
   const ZOOM = 2.5;
@@ -789,47 +801,51 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
               {inStock && !onOrder ? <span>Expédié sous 48 à 72 h</span> : null}
             </p>
 
-            <div className="pd-buy">
-              <div className="pd-qty" role="group" aria-label="Quantité">
-                <button type="button" onClick={() => setQuantity((q) => Math.max(1, q - 1))} disabled={effectiveQuantity <= 1} aria-label="Diminuer la quantité">
-                  <Minus className="size-4" aria-hidden="true" />
-                </button>
-                <output aria-live="polite" aria-label="Quantité">{effectiveQuantity}</output>
+            {blocked ? askSimilar : (
+              <>
+                <div className="pd-buy">
+                  <div className="pd-qty" role="group" aria-label="Quantité">
+                    <button type="button" onClick={() => setQuantity((q) => Math.max(1, q - 1))} disabled={effectiveQuantity <= 1} aria-label="Diminuer la quantité">
+                      <Minus className="size-4" aria-hidden="true" />
+                    </button>
+                    <output aria-live="polite" aria-label="Quantité">{effectiveQuantity}</output>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuantity((q) => {
+                          const next = Math.max(1, q) + 1;
+                          if (maxPurchasableQty == null) return next;
+                          return Math.min(next, Math.max(1, maxPurchasableQty));
+                        });
+                      }}
+                      disabled={maxPurchasableQty != null && (maxPurchasableQty <= 0 || effectiveQuantity >= maxPurchasableQty)}
+                      aria-label="Augmenter la quantité">
+                      <Plus className="size-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                  <button type="button" className={cn("pd-add", justAdded && "is-done")} disabled={unavailable} onClick={handleAdd}>
+                    {justAdded ? <Check className="size-5" aria-hidden="true" /> : <ShoppingCart className="size-5" aria-hidden="true" />}
+                    {justAdded ? "Ajouté au panier" : "Ajouter au panier"}
+                  </button>
+                </div>
                 <button
                   type="button"
+                  className="pd-now"
+                  disabled={unavailable}
                   onClick={() => {
-                    setQuantity((q) => {
-                      const next = Math.max(1, q) + 1;
-                      if (maxPurchasableQty == null) return next;
-                      return Math.min(next, Math.max(1, maxPurchasableQty));
-                    });
-                  }}
-                  disabled={maxPurchasableQty != null && (maxPurchasableQty <= 0 || effectiveQuantity >= maxPurchasableQty)}
-                  aria-label="Augmenter la quantité">
-                  <Plus className="size-4" aria-hidden="true" />
+                    addToCart();
+                    router.push("/checkout");
+                  }}>
+                  Acheter maintenant
                 </button>
-              </div>
-              <button type="button" className={cn("pd-add", justAdded && "is-done")} disabled={unavailable} onClick={handleAdd}>
-                {justAdded ? <Check className="size-5" aria-hidden="true" /> : <ShoppingCart className="size-5" aria-hidden="true" />}
-                {justAdded ? "Ajouté au panier" : "Ajouter au panier"}
-              </button>
-            </div>
-            <button
-              type="button"
-              className="pd-now"
-              disabled={unavailable}
-              onClick={() => {
-                addToCart();
-                router.push("/checkout");
-              }}>
-              Acheter maintenant
-            </button>
+              </>
+            )}
             {/* In stock, on order or pre-order: a quote can be asked. Out of stock, restocking and discontinued products have none. */}
             {!soldOut ? (
               <QuoteRequest productTitle={product.title} sku={displayedSku} image={selectedImageUrl} quantity={effectiveQuantity} disabled={combinationMissing} />
             ) : null}
 
-            <FollowButton key={product.id} productId={product.id} variantId={resolved?.variantId ?? ""} disabled={combinationMissing} />
+            {blocked ? null : <FollowButton key={product.id} productId={product.id} variantId={resolved?.variantId ?? ""} disabled={combinationMissing} />}
 
             <ul className="pd-trust">
               <li><Truck className="size-5" aria-hidden="true" /><span><b>Livraison en France et en Europe</b> sous 48 à 72 h</span></li>
@@ -1086,10 +1102,12 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
           <strong>{formatEuroNumber(displayedTtc)} {"€"}</strong>
           <small>TTC</small>
         </div>
-        <button type="button" className="pd-add" disabled={unavailable} onClick={handleAdd}>
-          <ShoppingCart className="size-5" aria-hidden="true" />
-          Ajouter au panier
-        </button>
+        {blocked ? askSimilar : (
+          <button type="button" className="pd-add" disabled={unavailable} onClick={handleAdd}>
+            <ShoppingCart className="size-5" aria-hidden="true" />
+            Ajouter au panier
+          </button>
+        )}
       </div>
     </main>
   );

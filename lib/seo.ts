@@ -61,7 +61,7 @@ function availability(product: ProductDetailsResponse): string {
   if (status === "onbackorder") return "https://schema.org/BackOrder";
   if (status === "preorder") return "https://schema.org/PreOrder";
   const inStock = Number.isFinite(qty) ? qty > 0 : !isUnavailableStatus(status);
-  if (!inStock && (status === "discontinued" || status === "nolongermade")) return "https://schema.org/Discontinued";
+  if (status === "nolongermade" || (!inStock && status === "discontinued")) return "https://schema.org/Discontinued";
   return inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock";
 }
 

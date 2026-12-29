@@ -18,7 +18,8 @@ export function stockStatusLabel(value: string | null | undefined): string | und
 
 /** Can never be bought, even with pieces left or orders accepted without stock. */
 export function isBlockedStatus(value: string | null | undefined): boolean {
-  return clean(value) === "undeliverable";
+  const status = clean(value);
+  return status === "undeliverable" || status === "nolongermade";
 }
 
 /** Sold on order: can be bought whatever the quantity. */

@@ -163,6 +163,8 @@ a.pd-brand:hover { text-decoration: underline; }
 .pd-now { width: 100%; margin-top: 10px; border: 1px solid var(--pd-ink); background: #fff; color: var(--pd-ink); }
 .pd-now:hover:not(:disabled) { background: var(--pd-ink); color: #fff; }
 .pd-add:disabled, .pd-now:disabled { cursor: not-allowed; opacity: 0.5; }
+.pd-similar { width: 100%; margin-top: 12px; line-height: 1.25; text-align: center; }
+.pd-bar .pd-similar { width: auto; margin-top: 0; }
 
 .pd-follow {
   display: inline-flex; width: 100%; min-height: 44px; margin-top: 10px; cursor: pointer; align-items: center; justify-content: center; gap: 8px;

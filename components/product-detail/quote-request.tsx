@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
   PiCheckBold as Check,
   PiFileTextDuotone as FileText,
+  PiMagnifyingGlassBold as Search,
   PiMinusBold as Minus,
   PiPackageDuotone as Package,
   PiPlusBold as Plus,
@@ -26,11 +27,17 @@ type QuoteRequestProps = {
   image?: string | null;
   quantity: number;
   disabled?: boolean;
+  /** "similar": the product can no longer be ordered, the client asks for another one instead. */
+  kind?: "quote" | "similar";
+  className?: string;
 };
 
-/** « Demander un devis » for products sold « Sur commande »: sends the request through the shop's contact endpoint. */
-export function QuoteRequest({ productTitle, sku, image, quantity, disabled }: QuoteRequestProps) {
+/** « Demander un devis », or « Demander un produit similaire »: sends the request through the shop's contact endpoint. */
+export function QuoteRequest({ productTitle, sku, image, quantity, disabled, kind = "quote", className = "pd-quote" }: QuoteRequestProps) {
   const id = useId();
+  const similar = kind === "similar";
+  const openLabel = similar ? "Demander un produit similaire" : "Demander un devis";
+  const Icon = similar ? Search : FileText;
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState(EMPTY);
   const [qty, setQty] = useState(quantity);
@@ -84,9 +91,9 @@ export function QuoteRequest({ productTitle, sku, image, quantity, disabled }: Q
     if (Object.keys(next).length > 0 || phoneProblem) return;
 
     const message = [
-      `Demande de devis : ${productTitle}`,
+      `${similar ? "Recherche d’un produit similaire à" : "Demande de devis :"} ${productTitle}`,
       sku ? `Référence : ${sku}` : null,
-      `Quantité souhaitée : ${qty}`,
+      similar ? null : `Quantité souhaitée : ${qty}`,
       typeof window !== "undefined" ? `Page : ${window.location.href}` : null,
       values.note.trim() ? `\nMessage du client :\n${values.note.trim()}` : null,
     ].filter(Boolean).join("\n");
@@ -100,7 +107,7 @@ export function QuoteRequest({ productTitle, sku, image, quantity, disabled }: Q
           name: values.name.trim(),
           email: values.email.trim(),
           ...(values.phone.trim() ? { phone: values.phone.trim() } : {}),
-          subject: `Demande de devis - ${productTitle}`.slice(0, 160),
+          subject: `${similar ? "Produit similaire" : "Demande de devis"} - ${productTitle}`.slice(0, 160),
           message,
           website: values.website,
         }),
@@ -122,9 +129,9 @@ export function QuoteRequest({ productTitle, sku, image, quantity, disabled }: Q
 
   return (
     <>
-      <button type="button" className="pd-quote" disabled={disabled} onClick={openDialog}>
-        <FileText className="size-5" aria-hidden="true" />
-        Demander un devis
+      <button type="button" className={className} disabled={disabled} onClick={openDialog}>
+        <Icon className="size-5" aria-hidden="true" />
+        {openLabel}
       </button>
 
       <dialog
@@ -143,15 +150,17 @@ export function QuoteRequest({ productTitle, sku, image, quantity, disabled }: Q
               <span className="pd-quote-sent-icon"><Check className="size-8" aria-hidden="true" /></span>
               <h2 id={`${id}-title`}>Demande envoyée</h2>
               <p>
-                Nous préparons votre devis pour <b>{productTitle}</b> et vous répondons à <b>{sentTo}</b>.
+                {similar ? "Nous cherchons un produit proche de" : "Nous préparons votre devis pour"} <b>{productTitle}</b> et vous répondons à <b>{sentTo}</b>.
               </p>
               <button type="button" className="pd-quote-submit" onClick={dismiss}>Fermer</button>
             </div>
           ) : (
             <form onSubmit={submit} noValidate>
               <header className="pd-quote-head">
-                <h2 id={`${id}-title`}>Demander un devis</h2>
-                <p>Dites-nous qui vous êtes et la quantité qu’il vous faut : nous vous répondons avec un prix et un délai.</p>
+                <h2 id={`${id}-title`}>{openLabel}</h2>
+                <p>{similar
+                  ? "Ce produit ne peut plus être commandé. Laissez-nous vos coordonnées : nous vous dirons si nous avons un produit similaire."
+                  : "Dites-nous qui vous êtes et la quantité qu’il vous faut : nous vous répondons avec un prix et un délai."}</p>
               </header>
 
               <div className="pd-quote-item">
@@ -162,11 +171,11 @@ export function QuoteRequest({ productTitle, sku, image, quantity, disabled }: Q
                   <b>{productTitle}</b>
                   {sku ? <small>Réf. {sku}</small> : null}
                 </span>
-                <span className="pd-quote-qty" role="group" aria-label="Quantité souhaitée">
+                {similar ? null : <span className="pd-quote-qty" role="group" aria-label="Quantité souhaitée">
                   <button type="button" onClick={() => setQty((value) => Math.max(1, value - 1))} disabled={qty <= 1} aria-label="Diminuer la quantité"><Minus className="size-4" aria-hidden="true" /></button>
                   <output aria-live="polite">{qty}</output>
                   <button type="button" onClick={() => setQty((value) => Math.min(MAX_QUANTITY, value + 1))} disabled={qty >= MAX_QUANTITY} aria-label="Augmenter la quantité"><Plus className="size-4" aria-hidden="true" /></button>
-                </span>
+                </span>}
               </div>
 
               {/* The stitched seam: the one flourish, after the sewing theme of the shop. */}
@@ -189,7 +198,7 @@ export function QuoteRequest({ productTitle, sku, image, quantity, disabled }: Q
                 </div>
                 <label className="pd-quote-wide">
                   <span>Précisions <small>facultatif</small></span>
-                  <textarea rows={3} value={values.note} onChange={set("note")} maxLength={2000} placeholder="Livraison, accessoires, délai souhaité…" />
+                  <textarea rows={3} value={values.note} onChange={set("note")} maxLength={2000} placeholder={similar ? "Votre machine, votre usage, une référence…" : "Livraison, accessoires, délai souhaité…"} />
                 </label>
               </div>
               {/* Honeypot, left empty by people. */}
@@ -197,7 +206,7 @@ export function QuoteRequest({ productTitle, sku, image, quantity, disabled }: Q
 
               {failure ? <p role="alert" className="pd-quote-fail"><Warning className="size-5" aria-hidden="true" />{failure}</p> : null}
               <button type="submit" className="pd-quote-submit" disabled={sending}>
-                {sending ? <Spinner className="size-5 animate-spin" aria-hidden="true" /> : <FileText className="size-5" aria-hidden="true" />}
+                {sending ? <Spinner className="size-5 animate-spin" aria-hidden="true" /> : <Icon className="size-5" aria-hidden="true" />}
                 {sending ? "Envoi en cours…" : "Envoyer la demande"}
               </button>
               <p className="pd-quote-note">Vos informations ne servent qu’à vous répondre.</p>
