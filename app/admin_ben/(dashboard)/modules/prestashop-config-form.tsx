@@ -30,6 +30,7 @@ import {
 import { ProductPreview, formatPrice } from './prestashop/product-preview';
 import { ActionBar, EmptyState, ProductImage, Progress, SearchField, SectionHeader, Steps, Stock, type Step } from './prestashop/ui';
 import styles from './prestashop/prestashop.module.css';
+import { formatDuration, ImportTimer, type RunningImport } from './prestashop/import-timer';
 
 type StepId = 'connection' | 'taxes' | 'categories' | 'brands' | 'products' | 'positions';
 
@@ -59,6 +60,9 @@ export default function PrestashopConfigForm() {
   const [catalogImportResults, setCatalogImportResults] = useState<Record<string, string>>({});
   const [catalogScanned, setCatalogScanned] = useState(0);
   const [catalogImportProgress, setCatalogImportProgress] = useState({ done: 0, total: 0 });
+  const [importStartedAt, setImportStartedAt] = useState(0);
+  const [runningImports, setRunningImports] = useState<RunningImport[]>([]);
+  const [importDurations, setImportDurations] = useState<Record<string, number>>({});
   const [catalogFilter, setCatalogFilter] = useState<'all' | 'new' | 'duplicate' | 'offline'>('all');
   const [catalogSearch, setCatalogSearch] = useState('');
   const [catalogPage, setCatalogPage] = useState(0);
@@ -279,7 +283,7 @@ export default function PrestashopConfigForm() {
 
   async function scanProductCatalog() {
     setScanningCatalog(true); setError(''); setMessage(''); setCatalogScanned(0);
-    setCatalogCandidates([]); setSelectedProductIds([]); setCatalogImportResults({});
+    setCatalogCandidates([]); setSelectedProductIds([]); setCatalogImportResults({}); setImportDurations({});
     const collected: ImportCandidate[] = [];
     const pageSize = 100;
     const parallelPages = 4;
@@ -326,6 +330,14 @@ export default function PrestashopConfigForm() {
     // Importing again starts from a clean line.
     for (const id of ids) delete results[id];
     setCatalogImportResults({ ...results });
+    const durations = { ...importDurations };
+    for (const id of ids) delete durations[id];
+    setImportDurations({ ...durations });
+    const titles = new Map([...products, ...catalogCandidates].map((product) => [product.id, product.title]));
+    const running = new Map<string, RunningImport>();
+    const startedAt = Date.now();
+    let spent = 0;
+    setImportStartedAt(startedAt); setRunningImports([]);
     let imported = 0;
     let failed = 0;
     let finished = 0;
@@ -337,6 +349,9 @@ export default function PrestashopConfigForm() {
     const worker = async () => {
       while (nextIndex < ids.length && !stopRequested.current) {
         const id = ids[nextIndex++];
+        const productStartedAt = Date.now();
+        running.set(id, { id, title: titles.get(id) || `Produit ${id}`, startedAt: productStartedAt });
+        setRunningImports([...running.values()]);
         try {
           const response = await fetch(`/frontend-api/admin/prestashop-integration/products/${encodeURIComponent(id)}/import`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }),
@@ -350,10 +365,13 @@ export default function PrestashopConfigForm() {
           failed++;
         }
         finished++;
-        if (finished % 3 === 0 || finished === ids.length) {
-          setCatalogImportResults({ ...results });
-          setCatalogImportProgress({ done: finished, total: ids.length });
-        }
+        durations[id] = Date.now() - productStartedAt;
+        spent += durations[id];
+        running.delete(id);
+        setRunningImports([...running.values()]);
+        setImportDurations({ ...durations });
+        setCatalogImportResults({ ...results });
+        setCatalogImportProgress({ done: finished, total: ids.length });
       }
     };
     try {
@@ -364,7 +382,7 @@ export default function PrestashopConfigForm() {
       // What was just imported is now in the store: a second run must treat it as an update.
       setCatalogCandidates((current) => current.map((product) => results[product.id] === 'Importé' && !product.duplicate ? { ...product, duplicate: true, duplicateTitle: product.title } : product));
       const left = ids.length - finished;
-      setMessage(`Import ${left ? 'arrêté' : 'terminé'} : ${imported} produit(s) ${status === 'PUBLIC' ? 'publié(s)' : status === 'DRAFT' ? 'en brouillon' : 'importé(s)'}, ${failed} échec(s)${left ? `, ${left} non traité(s)` : ''}.`);
+      setMessage(`Import ${left ? 'arrêté' : 'terminé'} : ${imported} produit(s) ${status === 'PUBLIC' ? 'publié(s)' : status === 'DRAFT' ? 'en brouillon' : 'importé(s)'}, ${failed} échec(s)${left ? `, ${left} non traité(s)` : ''}. Durée : ${formatDuration(Date.now() - startedAt)}${finished ? ` (${formatDuration(spent / finished)} par produit en moyenne)` : ''}.`);
       // A single product has no line in the catalogue table to show why it failed.
       if (ids.length === 1 && failed) setError(results[ids[0]]);
     } finally { setImportingCatalog(false); }
@@ -596,7 +614,7 @@ export default function PrestashopConfigForm() {
 
           {step === 'products' && (
             <>
-              <SectionHeader title="Produits" description="Un produit déjà associé à son identifiant PrestaShop, ou à sa référence, est mis à jour au lieu d’être créé en double." />
+              <SectionHeader title="Produits" description="Un produit déjà associé à son identifiant PrestaShop est mis à jour. La référence sert seulement à relier un produit ajouté à la main." />
               <ButtonGroup variant="segmented">
                 <Button pressed={productMode === 'one'} onClick={() => setProductMode('one')}>Un seul produit</Button>
                 <Button pressed={productMode === 'catalog'} onClick={() => setProductMode('catalog')}>Tout le catalogue</Button>
@@ -610,6 +628,7 @@ export default function PrestashopConfigForm() {
                   onStop={stopping ? undefined : stopImport}
                 />
               )}
+              {importingCatalog && <ImportTimer startedAt={importStartedAt} running={runningImports} done={catalogImportProgress.done} total={catalogImportProgress.total} />}
 
               {!config.configured ? emptyList(ProductIcon, 'produits', false, () => {}) : productMode === 'one' ? (
                 <>
@@ -687,6 +706,8 @@ export default function PrestashopConfigForm() {
                           <td>
                             <InlineStack gap="100">
                               {catalogImportResults[product.id] === 'Importé' ? <Badge tone="success">Importé</Badge> : catalogImportResults[product.id] ? <Badge tone="critical">Échec</Badge> : null}
+                              {runningImports.some((item) => item.id === product.id) && <Badge progress="partiallyComplete">En cours</Badge>}
+                              {importDurations[product.id] !== undefined && <Text as="span" variant="bodySm" tone="subdued" numeric>{formatDuration(importDurations[product.id])}</Text>}
                               {product.duplicate ? <Badge tone="attention">Mise à jour</Badge> : <Badge tone="info">Nouveau</Badge>}
                               {!product.active && <Badge tone="warning">Inactif</Badge>}
                             </InlineStack>
