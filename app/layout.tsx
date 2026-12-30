@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { HydrationBoundary } from "@tanstack/react-query";
 import { Suspense } from "react";
 import { getSiteSeo } from "@/lib/site-seo";
 import { getAdminUserFromSession } from "@/lib/admin-auth";
@@ -23,6 +24,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { AgentThemeProvider } from "@/components/providers/agent-theme-provider";
 import { getAgentCommercialName } from "@/lib/agent-commercial-name";
 import { resolveAgentTheme } from "@/lib/agent-theme";
+import { prefetchHeaderSettings } from "@/lib/header-prefetch";
 
 const oswald = Oswald({
   variable: "--font-oswald",
@@ -80,6 +82,7 @@ export default async function RootLayout({
   // Only asks the API when the admin cookie is there; a visitor costs nothing.
   const admin = await getAdminUserFromSession().catch(() => null);
   const agentTheme = resolveAgentTheme(getAgentCommercialName());
+  const headerState = await prefetchHeaderSettings();
   const organizationLd =
     origin && seo.indexable
       ? buildOrganizationJsonLd({
@@ -111,7 +114,9 @@ export default async function RootLayout({
         <ReactQueryProvider>
           <AgentThemeProvider theme={agentTheme}>
             <main className="flex-1!">
-              <TopNavBar />
+              <HydrationBoundary state={headerState}>
+                <TopNavBar />
+              </HydrationBoundary>
               {children}
             </main>
             <SiteFooter />

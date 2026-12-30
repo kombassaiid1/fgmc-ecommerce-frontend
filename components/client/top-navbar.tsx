@@ -30,6 +30,7 @@ import {
 } from "react-icons/pi";
 
 import { NavbarSearch } from "@/components/client/navbar-search";
+import { OptimizedImage } from "@/components/shared/optimized-image";
 import { Button } from "@/components/ui/button";
 import { useFavorites } from "@/hooks/use-favorites";
 import { getImageUrl } from "@/lib/api";
@@ -324,15 +325,19 @@ function HeaderLogo({ config, compact = false }: { config: HeaderConfig; compact
       <Link
         href="/"
         className="flex items-center gap-2 text-xl font-bold text-[var(--header-text)]">
-        <img
-          src={resolveHeaderLogo(config.logoUrl)}
-          alt={config.logoAlt || SITE_SETTINGS.siteName}
-          className={cn("hidden h-auto w-[var(--header-logo-width)] object-contain transition-[max-height] duration-200 lg:block", compact ? "max-h-10" : "max-h-14")}
-        />
-        <img
+        {/* Resized by Next.js to the size it is shown at; one picture for phone and desktop, so it is downloaded once. */}
+        <OptimizedImage
           src={resolveHeaderLogo(config.logoUrl || SITE_SETTINGS.mobileLogo)}
           alt={config.logoAlt || SITE_SETTINGS.siteName}
-          className="h-auto max-h-12 w-[min(var(--header-logo-width),8rem)] object-contain lg:hidden"
+          width={1452}
+          height={460}
+          sizes={`(min-width: 1024px) ${config.logoWidth}px, 128px`}
+          loading="eager"
+          fetchPriority="high"
+          className={cn(
+            "h-auto max-h-12 w-[min(var(--header-logo-width),8rem)] object-contain transition-[max-height] duration-200 lg:w-[var(--header-logo-width)]",
+            compact ? "lg:max-h-10" : "lg:max-h-14",
+          )}
         />
       </Link>
     </div>
