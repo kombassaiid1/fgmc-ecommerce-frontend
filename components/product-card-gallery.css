@@ -1,0 +1,13 @@
+.story-fill {
+  transform-origin: left;
+  animation: story-fill 1.2s linear forwards;
+}
+
+@keyframes story-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}

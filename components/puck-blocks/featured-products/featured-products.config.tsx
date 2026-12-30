@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getCategories, type Category } from "@/lib/api/categories";
 
 import { colorField, yesNoOptions } from "../fields";
+import { mediaImageField } from "../media-image-field";
 import {
   FEATURED_PRODUCTS_DEFAULTS,
   FEATURED_PRODUCTS_FALLBACK_TITLE,
@@ -103,6 +104,9 @@ const FIELDS = {
     ],
   },
   categoryId: categorySelectField,
+  imageUrl: mediaImageField("Image au début du bloc (facultatif)", "Format vertical conseillé, environ 600 × 900 px (les bords sont rognés si besoin)."),
+  imageAlt: { type: "text", label: "Description de l’image" },
+  imageHref: { type: "text", label: "Lien de l’image (vide = page de la catégorie)" },
   maxProducts: { type: "number", label: "Nombre maximum de produits", min: 1, max: 100 },
   columns: {
     type: "select",
@@ -164,6 +168,9 @@ export const featuredProductsBlock: ComponentConfig<FeaturedProductsProps> = {
         title: FIELDS.title,
         source: FIELDS.source,
         mobileColumns: FIELDS.mobileColumns,
+        imageUrl: FIELDS.imageUrl,
+        imageAlt: FIELDS.imageAlt,
+        imageHref: FIELDS.imageHref,
         background: FIELDS.background,
         maxWidth: FIELDS.maxWidth,
       } as Fields<FeaturedProductsProps>;

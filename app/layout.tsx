@@ -18,6 +18,7 @@ import { CartTracker } from "@/components/providers/cart-tracker";
 import { RemoteAssistHost } from "@/components/providers/remote-assist-host";
 import { SiteFooter } from "@/components/footer/site-footer";
 import { SplashScreen } from "@/components/splash/splash-screen";
+import { SmoothScroll } from "@/components/providers/smooth-scroll";
 import { SnowEffect } from "@/components/snow/snow-effect";
 import { TopLoader } from "@/components/top-loader/top-loader";
 import { Toaster } from "@/components/ui/sonner";
@@ -121,6 +122,7 @@ export default async function RootLayout({
             </main>
             <SiteFooter />
             <Toaster />
+            <SmoothScroll />
             <RecoTracker />
             <CartTracker />
             <ClientVisitTracker />

@@ -12,6 +12,7 @@ import { isBlockedStatus, isOnOrderStatus, isUnavailableStatus, stockStatusLabel
 import { resolveSpecificPrice, type StorefrontSpecificPrice } from "@/lib/specific-pricing";
 import { cartItemKey, useCartStore } from "@/lib/stores/cart-store";
 import { cn } from "@/lib/utils";
+import { ProductCardGallery } from "@/components/product-card-gallery";
 
 /**
  * THE standard product card of the storefront (category, brand, search, home,
@@ -283,13 +284,20 @@ export function ProductCard({
         // White behind a photo, so one that is not square blends in instead of showing bands.
         style={{ background: image ? "#fff" : SURFACE }}>
         {image ? (
-          <OptimizedImage
-            src={image}
-            alt={product.title}
-            fill
-            sizes={isList ? "176px" : "(min-width: 1280px) 20vw, (min-width: 768px) 33vw, 50vw"}
-            // The whole machine is always shown, never cropped.
-            className="size-full object-contain transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+          <ProductCardGallery
+            images={product.images ?? []}
+            color={buttonColor}
+            render={(photo, index) => (
+              <OptimizedImage
+                src={getImageUrl(photo)}
+                alt={index === 0 ? product.title : ""}
+                fill
+                sizes={isList ? "176px" : "(min-width: 1280px) 20vw, (min-width: 768px) 33vw, 50vw"}
+                loading={index === 0 ? "lazy" : "eager"}
+                // The whole machine is always shown, never cropped.
+                className="size-full bg-white object-contain transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+              />
+            )}
           />
         ) : (
           <span className="grid size-full min-h-28 place-items-center" style={{ color: PLACEHOLDER }}>
@@ -300,7 +308,7 @@ export function ProductCard({
         {/* A discount is a label sewn onto the corner. */}
         {hasDiscount ? (
           <span
-            className="absolute left-0 top-3 p-[3px] pr-1.5 text-white sm:top-4"
+            className="pointer-events-none absolute left-0 top-3 z-[1] p-[3px] pr-1.5 text-white sm:top-4"
             style={{ background: accentColor, borderTopRightRadius: 3, borderBottomRightRadius: 3 }}>
             <span className="block border border-dashed border-white/70 px-2 py-0.5 text-base font-semibold leading-tight tabular-nums sm:px-2.5 sm:text-xl">
               −{percentOff}%

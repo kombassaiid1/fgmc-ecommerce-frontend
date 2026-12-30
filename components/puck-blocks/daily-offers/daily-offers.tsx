@@ -8,6 +8,7 @@ import useEmblaCarousel from "embla-carousel-react";
 import { ChevronLeft, ChevronRight, Minus, Package, Plus, ShoppingCart } from "lucide-react";
 import { toast } from "sonner";
 
+import { ProductCardGallery } from "@/components/product-card-gallery";
 import { getImageUrl } from "@/lib/api";
 import { offerCandidatesQuery } from "@/lib/api/featured-products";
 import { cartItemKey, useCartStore } from "@/lib/stores/cart-store";
@@ -516,11 +517,17 @@ function OfferCard({
         )}
       >
         {image ? (
-          <img
-            src={image}
-            alt=""
-            loading="lazy"
-            className="size-full object-contain transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+          <ProductCardGallery
+            images={product.images ?? []}
+            color={buttonColor}
+            render={(photo, index) => (
+              <img
+                src={getImageUrl(photo)}
+                alt=""
+                loading={index === 0 ? "lazy" : "eager"}
+                className="size-full bg-white object-contain transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+              />
+            )}
           />
         ) : (
           <span className="grid size-full place-items-center" style={{ color: "#9fb0cc" }}>
@@ -530,7 +537,7 @@ function OfferCard({
 
         {/* The discount is a label sewn onto the corner. */}
         <span
-          className={cn("absolute left-0 top-4 p-[3px] pr-1.5 text-white", compact && "max-sm:top-2")}
+          className={cn("pointer-events-none absolute left-0 top-4 z-[1] p-[3px] pr-1.5 text-white", compact && "max-sm:top-2")}
           style={{ background: accentColor, borderTopRightRadius: 3, borderBottomRightRadius: 3 }}
         >
           <span

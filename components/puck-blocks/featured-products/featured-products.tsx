@@ -7,6 +7,8 @@ import useEmblaCarousel from "embla-carousel-react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { fetchHomeRecommendations, impressionsSent } from "@/components/home/discover-products";
+import { OptimizedImage } from "@/components/shared/optimized-image";
+import { getImageUrl } from "@/lib/api";
 import { featuredProductsQuery } from "@/lib/api/featured-products";
 import { RECOMMENDATIONS_SECTION_TITLE } from "@/lib/header-config";
 import { rememberRecoAttribution, trackRecoClick, trackRecoImpressions } from "@/lib/reco/events";
@@ -44,6 +46,11 @@ export type FeaturedProductsProps = {
   cardRadius: number;
   background: string;
   maxWidth: number;
+
+  /** Optional picture before the first product; it stays in place while the products scroll. Empty = none. */
+  imageUrl: string;
+  imageAlt: string;
+  imageHref: string;
 };
 
 /** Shown when no title is typed and no category is selected. */
@@ -66,6 +73,9 @@ export const FEATURED_PRODUCTS_DEFAULTS: FeaturedProductsProps = {
   cardRadius: 4,
   background: "#f2f5fa",
   maxWidth: 1550,
+  imageUrl: "",
+  imageAlt: "",
+  imageHref: "",
 };
 
 // Literal class names so Tailwind can see them (same scale as « Offres du jour »).
@@ -81,6 +91,23 @@ const COLUMN_CLASS: Record<FeaturedProductsProps["columns"], string> = {
   // Five across needs about 1280px; on smaller desktops it falls back to four.
   5: "lg:basis-1/4 xl:basis-1/5",
   6: "lg:basis-1/4 xl:basis-1/6",
+};
+
+// With a picture, it takes the place of one card on desktop: the carousel next to it shows one card less.
+const IMAGE_GRID_CLASS: Record<FeaturedProductsProps["columns"], string> = {
+  2: "lg:grid-cols-[50%_minmax(0,1fr)]",
+  3: "lg:grid-cols-[33.333%_minmax(0,1fr)]",
+  4: "lg:grid-cols-[25%_minmax(0,1fr)]",
+  5: "lg:grid-cols-[25%_minmax(0,1fr)] xl:grid-cols-[20%_minmax(0,1fr)]",
+  6: "lg:grid-cols-[25%_minmax(0,1fr)] xl:grid-cols-[16.666%_minmax(0,1fr)]",
+};
+
+const COLUMN_CLASS_WITH_IMAGE: Record<FeaturedProductsProps["columns"], string> = {
+  2: "lg:basis-full",
+  3: "lg:basis-1/2",
+  4: "lg:basis-1/3",
+  5: "lg:basis-1/3 xl:basis-1/4",
+  6: "lg:basis-1/3 xl:basis-1/5",
 };
 
 const INK = "#0f1f45";
@@ -109,7 +136,12 @@ export function FeaturedProducts(props: Partial<FeaturedProductsProps> & { isEdi
     cardRadius,
     background,
     maxWidth,
+    imageUrl,
+    imageAlt,
+    imageHref,
   } = merged;
+  const image = imageUrl ? getImageUrl(imageUrl) : "";
+  const slideClass = cn(MOBILE_CLASS[mobileColumns], image ? COLUMN_CLASS_WITH_IMAGE[columns] : COLUMN_CLASS[columns]);
   const isEditing = Boolean(props.isEditing);
   const isRecommendations = source === "recommendations";
 
@@ -220,7 +252,7 @@ export function FeaturedProducts(props: Partial<FeaturedProductsProps> & { isEdi
       window.cancelAnimationFrame(frame);
       emblaApi.off("select", syncNav).off("reInit", syncNav);
     };
-  }, [emblaApi, syncNav, products.length, columns]);
+  }, [emblaApi, syncNav, products.length, columns, image]);
 
   // Optional autoplay (never when the visitor prefers reduced motion).
   useEffect(() => {
@@ -288,24 +320,39 @@ export function FeaturedProducts(props: Partial<FeaturedProductsProps> & { isEdi
           </div>
         </div>
 
+        <div className={cn(image && "grid gap-4", image && IMAGE_GRID_CLASS[columns])}>
+        {/* Not shown on phones. Above the products on a tablet; on desktop it takes the height of the cards without stretching them. */}
+        {image ? (
+          <div className="relative hidden overflow-hidden border bg-white sm:block sm:aspect-[21/9] lg:aspect-auto" style={{ borderColor: LINE, borderRadius: cardRadius }}>
+            {/* Goes to the block's category, unless another link was typed in the builder. */}
+            <Link
+              href={imageHref?.trim() || viewAllHref}
+              onClick={guardClick}
+              aria-label={imageAlt || title}
+              className="absolute inset-0 block cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px]">
+              <OptimizedImage src={image} alt={imageAlt} fill sizes="(min-width: 1024px) 25vw, 100vw" className="object-cover" />
+            </Link>
+          </div>
+        ) : null}
+
         {/* Carousel */}
         <div
           ref={emblaRef}
-          className="-mx-1 overflow-hidden px-1 pb-1"
+          className="-mx-1 min-w-0 overflow-hidden px-1 pb-1"
           role="region"
           aria-roledescription="carousel"
           aria-label={title}>
           <div className="-ml-4 flex">
             {isLoading
               ? [0, 1, 2, 3].map((item) => (
-                  <div key={item} className={cn("min-w-0 shrink-0 grow-0 pl-4", MOBILE_CLASS[mobileColumns], COLUMN_CLASS[columns])}>
+                  <div key={item} className={cn("min-w-0 shrink-0 grow-0 pl-4", slideClass)}>
                     <div className="h-[460px] animate-pulse border bg-white" style={{ borderColor: LINE, borderRadius: cardRadius }} />
                   </div>
                 ))
               : products.map((product) => (
                   <div
                     key={product.id}
-                    className={cn("flex min-w-0 shrink-0 grow-0 pl-4", MOBILE_CLASS[mobileColumns], COLUMN_CLASS[columns])}
+                    className={cn("flex min-w-0 shrink-0 grow-0 pl-4", slideClass)}
                     role="group"
                     aria-roledescription="slide"
                     aria-label={product.title}
@@ -319,6 +366,7 @@ export function FeaturedProducts(props: Partial<FeaturedProductsProps> & { isEdi
                   </div>
                 ))}
           </div>
+        </div>
         </div>
 
         {/* Footer: stitched page markers + link */}
