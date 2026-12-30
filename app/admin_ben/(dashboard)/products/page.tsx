@@ -24,6 +24,7 @@ import {
   createProduct,
   deleteProduct,
   exportMondialTissus,
+  getProductCreators,
   getProducts,
   getProductForAdmin,
   updateProduct,
@@ -239,6 +240,21 @@ function AdminProductsList({
     hasNextPage: false,
     hasPreviousPage: false,
   });
+
+  // Who added each product on screen. The list still works if this cannot be read.
+  const [creators, setCreators] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!items.length) return;
+    let active = true;
+    getProductCreators(items.map((item) => item.id))
+      .then((found) => {
+        if (active) setCreators(found);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [items]);
 
   useEffect(() => {
     getCategories()
@@ -795,6 +811,9 @@ function AdminProductsList({
                           ) : (
                             <span className="pm-muted">Sans référence</span>
                           )}
+                          {creators[product.id] ? (
+                            <span className="pm-muted">Créé par {creators[product.id]}</span>
+                          ) : null}
                         </div>
                       </div>
                     </td>

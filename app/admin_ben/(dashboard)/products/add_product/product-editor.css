@@ -1402,3 +1402,70 @@ div.pe-page {
 .pe-drop small {
   color: var(--pm-muted);
 }
+
+/* ------------------------------------------------------------- history */
+
+.pe-history ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pe-history li {
+  padding-block: 14px;
+  border-top: 1px solid var(--pm-line);
+}
+
+.pe-history p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+}
+
+.pe-history time {
+  margin-inline-start: auto;
+  color: var(--pm-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pe-history dl {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+}
+
+.pe-history dl > div {
+  display: grid;
+  grid-template-columns: minmax(120px, 200px) 1fr;
+  gap: 12px;
+}
+
+.pe-history dt {
+  color: var(--pm-muted);
+}
+
+.pe-history dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.pe-history del {
+  color: var(--pm-muted);
+}
+
+.pe-history ins {
+  color: var(--pm-green);
+  text-decoration: none;
+}
+
+@media (max-width: 600px) {
+  .pe-history dl > div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}

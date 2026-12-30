@@ -30,6 +30,7 @@ import { ProductAttributesTab } from "./product-attributes-tab";
 import { ProductPriceTab } from "./product-price-tab";
 import { ProductImages } from "./product-images";
 import { SeoTab } from "./seo-tab";
+import { HistoryTab } from "./history-tab";
 import { ensureOwnerFolder, type MediaOwner, deleteUnusedMedia } from "@/lib/api/media";
 import { createProduct, getProductForAdmin, updateProduct, type ProductAttachment, type SpecificPriceRule } from "@/lib/api/products";
 
@@ -442,10 +443,12 @@ export default function AdminProductsPage() {
         { id: "associated", content: "Associées" },
         { id: "attachments", content: "Pièces jointes" },
       );
+      // A product not saved yet has no history.
+      if (productId) base.push({ id: "history", content: "Historique" });
 
       return base;
     },
-    [combinationMode],
+    [combinationMode, productId],
   );
   useEffect(() => {
     const selectedTabId = tabs[selectedTabIndex]?.id ?? "basic";
@@ -1078,6 +1081,10 @@ export default function AdminProductsPage() {
         ) : selectedTabId === "attachments" ? (
           <div className={skin}>
             <AttachmentsEditor value={attachments} onChange={setAttachments} owner={mediaOwner} />
+          </div>
+        ) : selectedTabId === "history" && productId ? (
+          <div className={skin}>
+            <HistoryTab productId={productId} />
           </div>
         ) : selectedTabId === "qty" ? (
           <div className={skin}>

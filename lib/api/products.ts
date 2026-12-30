@@ -300,6 +300,31 @@ export async function getProducts(params?: {
   });
 }
 
+/** Who added each product, keyed by product id. Staff only. */
+export async function getProductCreators(ids: string[]) {
+  return apiRequest<Record<string, string>>({
+    path: `/products/creators?ids=${ids.map(encodeURIComponent).join(",")}`,
+    method: "GET",
+  });
+}
+
+export type ProductHistory = {
+  createdAt: string;
+  createdBy: string | null;
+  fromPrestashop: boolean;
+  entries: Array<{
+    id: string;
+    at: string;
+    user: string;
+    changes: Array<{ field: string; before: string; after: string }> | null;
+  }>;
+};
+
+/** Who created and changed one product. Staff only. */
+export async function getProductHistory(id: string) {
+  return apiRequest<ProductHistory>({ path: `/products/${encodeURIComponent(id)}/history`, method: "GET" });
+}
+
 /**
  * Mondial Tissus product sheet (.xlsx): the listed products, or every product matching the
  * filters when no id is given. Not through apiRequest, which only reads JSON.
