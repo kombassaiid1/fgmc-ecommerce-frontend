@@ -1,7 +1,10 @@
+import { HydrationBoundary } from "@tanstack/react-query";
+
 import { AdminEditTarget } from "@/components/admin-bar/admin-edit-target";
 import { BuilderHome } from "@/components/home/builder-home";
 import { getBuilderPage } from "@/lib/api/builder-page";
 import { SearchResultsPage } from "@/components/search/search-results-page";
+import { prefetchFeaturedProducts } from "@/lib/featured-products-prefetch";
 
 export default async function Home({
   searchParams,
@@ -18,7 +21,9 @@ export default async function Home({
     return (
       <main className="min-h-screen">
         <AdminEditTarget href="/admin_ben/page-builder?page=home" label="Modifier la page" permission="appearance.edit" />
-        <BuilderHome data={builderPage} />
+        <HydrationBoundary state={await prefetchFeaturedProducts(builderPage)}>
+          <BuilderHome data={builderPage} />
+        </HydrationBoundary>
       </main>
     );
 

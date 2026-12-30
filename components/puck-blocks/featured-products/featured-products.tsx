@@ -7,8 +7,7 @@ import useEmblaCarousel from "embla-carousel-react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { fetchHomeRecommendations, impressionsSent } from "@/components/home/discover-products";
-import { getCategories } from "@/lib/api/categories";
-import { getProducts } from "@/lib/api/products";
+import { featuredProductsQuery } from "@/lib/api/featured-products";
 import { RECOMMENDATIONS_SECTION_TITLE } from "@/lib/header-config";
 import { rememberRecoAttribution, trackRecoClick, trackRecoImpressions } from "@/lib/reco/events";
 import { cn } from "@/lib/utils";
@@ -114,26 +113,10 @@ export function FeaturedProducts(props: Partial<FeaturedProductsProps> & { isEdi
   const isEditing = Boolean(props.isEditing);
   const isRecommendations = source === "recommendations";
 
-  const categoriesQuery = useQuery({
-    queryKey: ["navbar-categories"],
-    queryFn: () => getCategories(),
-    staleTime: 60_000,
-  });
+  // One request with just what the cards show. On the home page the server already made it (see app/page.tsx).
   const productsQuery = useQuery({
-    queryKey: ["home-featured-products", "block", "ranked", categoryId],
-    queryFn: async () => {
-      if (!categoryId) return getProducts({ page: 1, limit: 100, status: "PUBLIC" });
-      // Products of the category itself, in the order set in « Classer les produits »,
-      // then the products of its sub-categories that are not linked to it directly.
-      const [ranked, all] = await Promise.all([
-        getProducts({ page: 1, limit: 100, status: "PUBLIC", categoryId, sort: "position" }),
-        getProducts({ page: 1, limit: 100, status: "PUBLIC", categoryId, includeDescendants: true }),
-      ]);
-      const seen = new Set(ranked.data.map((product) => product.id));
-      return { ...all, data: [...ranked.data, ...all.data.filter((product) => !seen.has(product.id))] };
-    },
+    ...featuredProductsQuery(categoryId, maxProducts),
     enabled: !isRecommendations,
-    staleTime: 60_000,
   });
 
   // « À découvrir »: one personalised call per display, same rules as the home block.
@@ -156,15 +139,15 @@ export function FeaturedProducts(props: Partial<FeaturedProductsProps> & { isEdi
     () =>
       isRecommendations
         ? recoItems.map((item) => item.product)
-        : (productsQuery.data?.data ?? []).slice(0, Math.max(1, maxProducts)),
-    [isRecommendations, recoItems, productsQuery.data, maxProducts],
+        : (productsQuery.data?.data ?? []),
+    [isRecommendations, recoItems, productsQuery.data],
   );
   const isLoading = isRecommendations ? recoQuery.isLoading : productsQuery.isLoading;
   const positionById = useMemo(
     () => new Map(recoItems.map((item) => [item.product.id, item.position])),
     [recoItems],
   );
-  const category = categoriesQuery.data?.find((item) => item.id === categoryId);
+  const category = productsQuery.data?.category;
   const viewAllHref = category?.slug ? `/${category.slug}` : "/categorie-produit";
 
   // A block saved while the title was inline-editable can hold a non-string value.

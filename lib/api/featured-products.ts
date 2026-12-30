@@ -1,0 +1,20 @@
+import { apiRequest } from "./http-client";
+import type { ProductListItem } from "./products";
+
+/** What one « Produits en vedette » block shows: only the fields its cards use. */
+export type FeaturedProductsResponse = {
+  data: ProductListItem[];
+  /** The selected category, for the block's title and link; null when the block covers all categories. */
+  category: { title: string; slug: string } | null;
+};
+
+/** Shared by the home page (server) and the block (browser), so that the browser reuses what the server fetched. */
+export function featuredProductsQuery(categoryId: string, maxProducts: number, timeoutMs?: number) {
+  const query = new URLSearchParams({ limit: String(Math.min(100, Math.max(1, Math.trunc(maxProducts) || 1))) });
+  if (categoryId) query.set("categoryId", categoryId);
+  return {
+    queryKey: ["home-featured-products", "cards", categoryId, query.get("limit")],
+    queryFn: () => apiRequest<FeaturedProductsResponse>({ path: `/products/featured?${query}`, method: "GET", timeoutMs }),
+    staleTime: 60_000,
+  };
+}
