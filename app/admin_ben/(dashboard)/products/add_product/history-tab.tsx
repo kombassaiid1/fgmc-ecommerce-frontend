@@ -6,6 +6,31 @@ import { getProductHistory, type ProductHistory } from "@/lib/api/products";
 const when = (value: string) =>
   new Date(value).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" });
 
+/** Above this a value is cut until « Voir plus » is pressed (the margin avoids hiding only a few letters). */
+const SHORT = 160;
+const isLong = (text: string) => text.length > SHORT + 20;
+
+function Change({ change }: { change: { field: string; before: string; after: string } }) {
+  const [open, setOpen] = useState(false);
+  const show = (text: string) => (open || !isLong(text) ? text : `${text.slice(0, SHORT)}…`);
+  return (
+    <div>
+      <dt>{change.field}</dt>
+      <dd>
+        <del>{show(change.before)}</del>
+        <span aria-hidden="true">→</span>
+        <span className="visually-hidden">devient</span>
+        <ins>{show(change.after)}</ins>
+        {isLong(change.before) || isLong(change.after) ? (
+          <button type="button" className="pm-link" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+            {open ? "Voir moins" : "Voir plus"}
+          </button>
+        ) : null}
+      </dd>
+    </div>
+  );
+}
+
 /** Who created the product, who changed it, and what they changed. */
 export function HistoryTab({ productId }: { productId: string }) {
   const [history, setHistory] = useState<ProductHistory | null>(null);
@@ -45,15 +70,7 @@ export function HistoryTab({ productId }: { productId: string }) {
             ) : (
               <dl>
                 {entry.changes.map((change) => (
-                  <div key={change.field}>
-                    <dt>{change.field}</dt>
-                    <dd>
-                      <del>{change.before}</del>
-                      <span aria-hidden="true">→</span>
-                      <span className="visually-hidden">devient</span>
-                      <ins>{change.after}</ins>
-                    </dd>
-                  </div>
+                  <Change key={change.field} change={change} />
                 ))}
               </dl>
             )}
