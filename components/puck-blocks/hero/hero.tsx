@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 
 import { getImageUrl } from "@/lib/api";
-import { getCategories, type Category } from "@/lib/api/categories";
+import { categoryMenuQuery, type MenuCategory } from "@/lib/api/category-menu";
 import { cn } from "@/lib/utils";
 
 import { normalizeSelection, type CategorySelection } from "../category-selection";
@@ -53,7 +53,7 @@ export type HeroProps = {
   followOffset: number;
 };
 
-type CategoryNode = Category & { children: CategoryNode[]; menuImage?: string };
+type CategoryNode = MenuCategory & { children: CategoryNode[]; menuImage?: string };
 type Slide = { key: string; imageUrl: string; altText: string; href: string };
 
 export const HERO_DEFAULTS: HeroProps = {
@@ -115,7 +115,7 @@ function normalize(value: string) {
   return value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
 
-export function buildCategoryTree(categories: Category[]): CategoryNode[] {
+export function buildCategoryTree(categories: MenuCategory[]): CategoryNode[] {
   const nodes = new Map<string, CategoryNode>();
   categories.forEach((category) => nodes.set(category.id, { ...category, children: [] }));
   const roots: CategoryNode[] = [];
@@ -207,11 +207,8 @@ export function Hero(props: Partial<HeroProps> & { isEditing?: boolean }) {
     setOpenPanel(null);
   }, [setOpenPanel, setPanelsPinned]);
 
-  const categoriesQuery = useQuery({
-    queryKey: ["navbar-categories"],
-    queryFn: () => getCategories(),
-    staleTime: 60_000,
-  });
+  // On the home page the server already sent this list (see lib/home-prefetch.ts).
+  const categoriesQuery = useQuery(categoryMenuQuery);
 
   const tree = useMemo(() => buildCategoryTree(categoriesQuery.data ?? []), [categoriesQuery.data]);
   const professionals = getAudienceCategories(tree, "professionnels", normalizeSelection(leftCategoryIds));

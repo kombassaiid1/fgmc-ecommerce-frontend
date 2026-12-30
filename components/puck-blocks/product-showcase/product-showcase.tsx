@@ -7,7 +7,7 @@ import { ImageIcon } from "lucide-react";
 
 import { ProductCard } from "@/components/product-card";
 import { getImageUrl } from "@/lib/api";
-import { getProducts } from "@/lib/api/products";
+import { featuredProductsQuery, offerCandidatesQuery } from "@/lib/api/featured-products";
 import { cn } from "@/lib/utils";
 
 import { getOffer, type OfferProduct } from "../daily-offers/offers";
@@ -60,24 +60,6 @@ const INK = "#0f1f45";
 const MUTED = "#5b6b8a";
 const LINE = "#d5deee";
 
-async function loadTab(tab: ShowcaseTab, count: number): Promise<OfferProduct[]> {
-  const base = { page: 1, status: "PUBLIC" as const };
-  if (tab.source === "offers") {
-    const { data } = await getProducts({ ...base, limit: 100 });
-    return (data as OfferProduct[]).filter((product) => getOffer(product)).slice(0, count);
-  }
-  if (tab.source === "category" && tab.categoryId) {
-    const [ranked, all] = await Promise.all([
-      getProducts({ ...base, limit: count, categoryId: tab.categoryId, sort: "position" }),
-      getProducts({ ...base, limit: count, categoryId: tab.categoryId, includeDescendants: true }),
-    ]);
-    const seen = new Set(ranked.data.map((product) => product.id));
-    return [...ranked.data, ...all.data.filter((product) => !seen.has(product.id))].slice(0, count) as OfferProduct[];
-  }
-  const { data } = await getProducts({ ...base, limit: count });
-  return data as OfferProduct[];
-}
-
 export function ProductShowcase(props: Partial<ProductShowcaseProps> & { isEditing?: boolean }) {
   const merged = { ...PRODUCT_SHOWCASE_DEFAULTS, ...props };
   const { bannerImage, bannerAlt, bannerHref, bannerSide, columns, rows, accentColor, background, maxWidth } = merged;
@@ -89,11 +71,16 @@ export function ProductShowcase(props: Partial<ProductShowcaseProps> & { isEditi
   const tab = tabs[active];
   const count = columns * rows;
 
-  const { data: products = [], isLoading, isError } = useQuery({
-    queryKey: ["product-showcase", tab.source, tab.source === "category" ? tab.categoryId : "", count],
-    queryFn: () => loadTab(tab, count),
-    staleTime: 60_000,
+  // Both requests are light and shared with the other blocks; the first tab's one is made by the server on the home page.
+  const isOffers = tab.source === "offers";
+  const cardsQuery = useQuery({
+    ...featuredProductsQuery(tab.source === "category" ? tab.categoryId : "", count),
+    enabled: !isOffers,
   });
+  const offersQuery = useQuery({ ...offerCandidatesQuery(), enabled: isOffers });
+  const { data, isLoading, isError } = isOffers ? offersQuery : cardsQuery;
+  const candidates = (data?.data ?? []) as OfferProduct[];
+  const products = isOffers ? candidates.filter((product) => getOffer(product)).slice(0, count) : candidates;
 
   const guard = (event: MouseEvent) => {
     if (isEditing) event.preventDefault();

@@ -9,7 +9,7 @@ import { ChevronLeft, ChevronRight, Minus, Package, Plus, ShoppingCart } from "l
 import { toast } from "sonner";
 
 import { getImageUrl } from "@/lib/api";
-import { getProducts } from "@/lib/api/products";
+import { offerCandidatesQuery } from "@/lib/api/featured-products";
 import { cartItemKey, useCartStore } from "@/lib/stores/cart-store";
 import { cn } from "@/lib/utils";
 
@@ -127,11 +127,8 @@ export function DailyOffers(props: Partial<DailyOffersProps> & { isEditing?: boo
   } = { ...DAILY_OFFERS_DEFAULTS, ...props };
   const isEditing = Boolean(props.isEditing);
 
-  const productsQuery = useQuery({
-    queryKey: ["daily-offer-products"],
-    queryFn: () => getProducts({ page: 1, limit: 100, status: "PUBLIC" }),
-    staleTime: 60_000,
-  });
+  // On the home page the server already made this request (see lib/home-prefetch.ts).
+  const productsQuery = useQuery(offerCandidatesQuery());
 
   const offers = useMemo(
     () =>

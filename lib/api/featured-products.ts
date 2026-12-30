@@ -18,3 +18,12 @@ export function featuredProductsQuery(categoryId: string, maxProducts: number, t
     staleTime: 60_000,
   };
 }
+
+/** Shared by « Offres du jour » and the offers tab of the showcase: one request for both. */
+export function offerCandidatesQuery(timeoutMs?: number) {
+  return {
+    queryKey: ["home-featured-products", "offers"],
+    queryFn: () => apiRequest<{ data: ProductListItem[] }>({ path: "/products/featured/offers", method: "GET", timeoutMs }),
+    staleTime: 60_000,
+  };
+}
