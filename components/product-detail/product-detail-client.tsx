@@ -31,6 +31,7 @@ import { canClientReviewProduct, fetchProductReviews, getAttachmentAccess, submi
 import { isBlockedStatus, isOnOrderStatus, isUnavailableStatus, stockStatusLabel } from "@/lib/stock-status";
 import { getImageUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { OfferCountdown } from "./offer-countdown";
 import { useCartStore } from "@/lib/stores/cart-store";
 import { useRecentlyViewedStore } from "@/lib/stores/recently-viewed-store";
 import { sendProductView } from "@/lib/api/reco";
@@ -436,7 +437,7 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
     : baseHt;
   const vat = rateToFraction(product.taxRelation?.rate);
   const originalTtc = originalHt * (1 + vat);
-  const displayedTtc = resolveSpecificPrice(product.specificPrices, originalHt, vat, quantity).saleTtc;
+  const { saleTtc: displayedTtc, rule: priceRule } = resolveSpecificPrice(product.specificPrices, originalHt, vat, quantity);
   const hasDiscount = displayedTtc < originalTtc;
   const displayedHt = displayedTtc / (1 + vat);
   const discountPercent = originalTtc > 0
@@ -717,12 +718,22 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
           </div>
 
           <div className="pd-info">
-            {product.brand?.title ? (
-              product.brand.slug
-                ? <Link href={`/b/${product.brand.slug}`} className="pd-brand" aria-label={`Voir tous les produits ${product.brand.title}`}>{product.brand.title}</Link>
-                : <p className="pd-brand">{product.brand.title}</p>
-            ) : null}
+            {product.brand?.title ? (() => {
+              const logo = getImageUrl(product.brand.image);
+              // The logo stands for the brand; its name is the fallback when none was uploaded.
+              const mark = logo
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <img src={logo} alt={product.brand.title} className="pd-brand-logo" />
+                : <span>{product.brand.title}</span>;
+              return product.brand.slug ? (
+                <Link href={`/b/${product.brand.slug}`} className={cn("pd-brand", logo && "has-logo")} aria-label={`Voir tous les produits ${product.brand.title}`}>{mark}</Link>
+              ) : (
+                <p className={cn("pd-brand", logo && "has-logo")}>{mark}</p>
+              );
+            })() : null}
             <h1 className="pd-title">{product.title}</h1>
+            {/* Only for an offer with an end date: no made-up deadline. */}
+            {hasDiscount && priceRule?.toDate ? <OfferCountdown startsAt={priceRule.fromDate ?? null} expiresAt={priceRule.toDate} /> : null}
 
             <div className="pd-meta">
               {product.reference || displayedSku ? (
@@ -748,18 +759,24 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
               </svg>
               <span className="pd-hole" aria-hidden="true" />
               <div className="pd-tag-body">
+                <div className="pd-price-row">
+                  <p className="pd-now-price">
+                    <strong>{formatEuroNumber(displayedTtc)} {"€"}</strong>
+                    <span>TTC</span>
+                  </p>
+                  {hasDiscount ? <span className="pd-off">-{discountPercent} %</span> : null}
+                </div>
                 {hasDiscount ? (
                   <p className="pd-was">
-                    <s>{formatEuroNumber(originalTtc)} {"€"}</s>
-                    <span className="pd-off">-{discountPercent} %</span>
+                    Au lieu de <s>{formatEuroNumber(originalTtc)} {"€"} TTC</s>
                   </p>
                 ) : null}
-                <p className="pd-now-price">
-                  <strong>{formatEuroNumber(displayedTtc)} {"€"}</strong>
-                  <span>TTC</span>
-                </p>
-                <p className="pd-ht">{formatEuroNumber(displayedHt)} {"€"} HT</p>
-                {hasDiscount ? <p className="pd-save">Vous économisez {formatEuroNumber(originalTtc - displayedTtc)} {"€"}</p> : null}
+                <p className="pd-ht"><b>{formatEuroNumber(displayedHt)} {"€"}</b> HT</p>
+                {hasDiscount ? (
+                  <div className="pd-deal">
+                    <p className="pd-save"><Check className="size-4" aria-hidden="true" />Vous économisez {formatEuroNumber(originalTtc - displayedTtc)} {"€"}</p>
+                  </div>
+                ) : null}
               </div>
             </div>
 
@@ -802,32 +819,35 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
             </p>
 
             {blocked ? askSimilar : (
-              <>
-                <div className="pd-buy">
-                  <div className="pd-qty" role="group" aria-label="Quantité">
-                    <button type="button" onClick={() => setQuantity((q) => Math.max(1, q - 1))} disabled={effectiveQuantity <= 1} aria-label="Diminuer la quantité">
-                      <Minus className="size-4" aria-hidden="true" />
-                    </button>
-                    <output aria-live="polite" aria-label="Quantité">{effectiveQuantity}</output>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setQuantity((q) => {
-                          const next = Math.max(1, q) + 1;
-                          if (maxPurchasableQty == null) return next;
-                          return Math.min(next, Math.max(1, maxPurchasableQty));
-                        });
-                      }}
-                      disabled={maxPurchasableQty != null && (maxPurchasableQty <= 0 || effectiveQuantity >= maxPurchasableQty)}
-                      aria-label="Augmenter la quantité">
-                      <Plus className="size-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                  <button type="button" className={cn("pd-add", justAdded && "is-done")} disabled={unavailable} onClick={handleAdd}>
-                    {justAdded ? <Check className="size-5" aria-hidden="true" /> : <ShoppingCart className="size-5" aria-hidden="true" />}
-                    {justAdded ? "Ajouté au panier" : "Ajouter au panier"}
+              <div className="pd-buy">
+                <div className="pd-qty" role="group" aria-label="Quantité">
+                  <button type="button" onClick={() => setQuantity((q) => Math.max(1, q - 1))} disabled={effectiveQuantity <= 1} aria-label="Diminuer la quantité">
+                    <Minus className="size-4" aria-hidden="true" />
+                  </button>
+                  <output aria-live="polite" aria-label="Quantité">{effectiveQuantity}</output>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuantity((q) => {
+                        const next = Math.max(1, q) + 1;
+                        if (maxPurchasableQty == null) return next;
+                        return Math.min(next, Math.max(1, maxPurchasableQty));
+                      });
+                    }}
+                    disabled={maxPurchasableQty != null && (maxPurchasableQty <= 0 || effectiveQuantity >= maxPurchasableQty)}
+                    aria-label="Augmenter la quantité">
+                    <Plus className="size-4" aria-hidden="true" />
                   </button>
                 </div>
+                <button type="button" className={cn("pd-add", justAdded && "is-done")} disabled={unavailable} onClick={handleAdd}>
+                  {justAdded ? <Check className="size-5" aria-hidden="true" /> : <ShoppingCart className="size-5" aria-hidden="true" />}
+                  {justAdded ? "Ajouté au panier" : "Ajouter au panier"}
+                </button>
+              </div>
+            )}
+            {/* The two other ways to buy share one row. In stock, on order or pre-order: a quote can be asked. */}
+            <div className="pd-more">
+              {blocked ? null : (
                 <button
                   type="button"
                   className="pd-now"
@@ -838,12 +858,11 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
                   }}>
                   Acheter maintenant
                 </button>
-              </>
-            )}
-            {/* In stock, on order or pre-order: a quote can be asked. Out of stock, restocking and discontinued products have none. */}
-            {!soldOut ? (
-              <QuoteRequest productTitle={product.title} sku={displayedSku} image={selectedImageUrl} quantity={effectiveQuantity} disabled={combinationMissing} />
-            ) : null}
+              )}
+              {!soldOut ? (
+                <QuoteRequest productTitle={product.title} sku={displayedSku} image={selectedImageUrl} quantity={effectiveQuantity} disabled={combinationMissing} />
+              ) : null}
+            </div>
 
             {blocked ? null : <FollowButton key={product.id} productId={product.id} variantId={resolved?.variantId ?? ""} disabled={combinationMissing} />}
 

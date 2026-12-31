@@ -30,7 +30,7 @@
 
 /* headings: the shop's Oswald, at a calm size */
 .pd .pd-title, .pd .pd-h2, .pd .pd-h3 { font-family: var(--pd-display) !important; letter-spacing: 0 !important; color: var(--pd-ink) !important; }
-.pd h1.pd-title { margin: 4px 0 0 !important; font-size: clamp(1.5rem, 1.15rem + 1.1vw, 2rem) !important; font-weight: 500 !important; line-height: 1.15 !important; overflow-wrap: anywhere; }
+.pd h1.pd-title { margin: 4px 0 0 !important; font-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem) !important; font-weight: 500 !important; line-height: 1.25 !important; overflow-wrap: anywhere; }
 .pd h2.pd-h2 { margin: 0 0 16px !important; font-size: 1.375rem !important; font-weight: 500 !important; line-height: 1.2 !important; }
 .pd h3.pd-h3 { margin: 0 0 10px !important; font-size: 1.0625rem !important; font-weight: 500 !important; line-height: 1.3 !important; }
 
@@ -92,10 +92,20 @@
 @media (hover: hover) and (pointer: fine) { .pd-hint-touch { display: none; } .pd-hint-mouse { display: inline; } }
 
 /* ---------------------------------------------------------- the details */
-.pd-info { min-width: 0; }
-.pd-brand { margin: 0; font-size: 0.875rem; font-weight: 700; color: var(--pd-blue); }
-a.pd-brand { display: inline-block; text-decoration: none; text-underline-offset: 3px; }
-a.pd-brand:hover { text-decoration: underline; }
+.pd-info { min-width: 0; max-width: 480px; }
+.pd-more { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.pd-more > .pd-now, .pd-more > .pd-quote { flex: 1 1 160px; width: auto; min-height: 44px; margin-top: 0; padding: 0 12px; border-radius: 10px; font-size: 0.875rem; white-space: nowrap; }
+@media (max-width: 420px) { .pd-more > .pd-now, .pd-more > .pd-quote { flex-basis: 140px; gap: 4px; padding: 0 6px; font-size: 0.8125rem; } }
+.pd-brand { display: inline-block; margin: 0; font-size: 0.875rem; font-weight: 700; color: var(--pd-blue); }
+a.pd-brand { text-decoration: none; text-underline-offset: 3px; }
+a.pd-brand:not(.has-logo):hover { text-decoration: underline; }
+.pd-brand.has-logo { display: inline-flex; align-items: center; justify-content: center; min-width: 72px; height: 40px; margin-bottom: 4px; padding: 4px 10px; border: 1px solid var(--pd-line); border-radius: 8px; background: #fff; transition: border-color 0.15s; }
+a.pd-brand.has-logo:hover { border-color: var(--pd-ink); }
+.pd-brand-logo { display: block; max-width: 100px; max-height: 100%; object-fit: contain; }
+.pd-countdown { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 8px; font-size: 0.8125rem; font-weight: 600; color: var(--pd-red-deep); }
+.pd-countdown-units { display: inline-flex; gap: 6px; font-weight: 400; color: var(--pd-muted); }
+.pd-countdown-units > span { border-radius: 6px; background: var(--pd-mist); padding: 2px 6px; }
+.pd-countdown-units b { font-weight: 700; color: var(--pd-ink); font-variant-numeric: tabular-nums; }
 .pd-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 8px; font-size: 0.875rem; color: var(--pd-muted); }
 .pd-rating { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--pd-ink); text-decoration: none; }
 .pd-rating span { font-weight: 400; color: var(--pd-muted); }
@@ -103,39 +113,44 @@ a.pd-brand:hover { text-decoration: underline; }
 .pd-rating:hover span { text-decoration: underline; text-underline-offset: 3px; }
 
 /* the short description keeps the colours, highlights and bold chosen in the back office; font and size stay the shop's */
-.pd-short { margin-top: 14px; max-width: 60ch; font-size: 0.9375rem; line-height: 1.55; color: var(--pd-muted); }
+.pd-short { margin-top: 8px; max-width: 60ch; font-size: 0.875rem; line-height: 1.45; color: var(--pd-muted); }
 .pd-short :where(*) { margin: 0 !important; font-family: inherit !important; font-size: inherit !important; line-height: inherit !important; text-transform: none; }
 .pd-short :where(*:not([style*="color"], font[color])) { color: inherit !important; }
 .pd-short :where(*:not([style*="background"])) { background: none !important; }
 .pd-short :where(h1, h2, h3, h4) + :where(h1, h2, h3, h4, p), .pd-short :where(p) + :where(h1, h2, h3, h4, p) { margin-top: 4px !important; }
 .pd-short :where(h1, h2, h3, h4, strong, b) { font-weight: 700 !important; }
 .pd-short :where(h1, h2, h3, h4):first-child:not([style*="color"]) { color: var(--pd-ink) !important; }
+/* bright colours picked in the back office (lime, light blue) are deepened so they can be read on white */
+.pd-short:not(:has(img, [style*="background"])) { filter: brightness(0.62); }
 .pd-short a { text-decoration: none; }
 .pd-short :where(img) { display: block; max-width: 100% !important; height: auto !important; margin-top: 10px !important; }
 
 /* the price tag, hung from a red thread */
-.pd-tag { position: relative; display: flex; align-items: center; margin-top: 22px; padding-left: 44px; }
-.pd-thread { position: absolute; left: 0; top: 50%; z-index: 3; width: 64px; height: 32px; transform: translateY(-50%); overflow: visible; }
+.pd-tag { position: relative; display: flex; align-items: center; margin-top: 14px; padding-left: 32px; }
+.pd-thread { position: absolute; left: 0; top: 50%; z-index: 3; width: 48px; height: 24px; transform: translateY(-50%); overflow: visible; }
 .pd-thread path { fill: none; stroke: var(--pd-red); stroke-width: 2; stroke-linecap: round; }
-.pd-hole { position: absolute; left: 58px; top: 50%; z-index: 2; width: 9px; height: 9px; transform: translateY(-50%); border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px var(--pd-ink); }
-.pd-tag-body { position: relative; min-width: 210px; padding: 12px 22px 12px 36px; background: #fff; border: 1.5px solid var(--pd-ink); border-radius: 6px 14px 14px 6px; }
+.pd-hole { position: absolute; left: 42px; top: 50%; z-index: 2; width: 8px; height: 8px; transform: translateY(-50%); border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px var(--pd-ink); }
+.pd-tag-body { position: relative; min-width: 0; padding: 8px 16px 8px 26px; background: #fff; border: 1.5px solid var(--pd-ink); border-radius: 6px 12px 12px 6px; }
 .pd-tag p { margin: 0; }
-.pd-was { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; color: var(--pd-muted); }
-.pd-off { border-radius: 4px; background: var(--pd-red); padding: 1px 6px; font-weight: 700; color: #fff; }
+.pd-price-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pd-was { margin-top: 0 !important; font-size: 0.8125rem; color: var(--pd-muted); font-variant-numeric: tabular-nums; }
+.pd-off { border-radius: 999px; background: var(--pd-red); padding: 0 8px; font-size: 0.8125rem; font-weight: 700; color: #fff; }
 .pd-now-price { display: flex; align-items: baseline; gap: 6px; }
-.pd-now-price strong { font-family: var(--pd-display); font-size: 2.25rem; font-weight: 500; line-height: 1.05; color: var(--pd-red); font-variant-numeric: tabular-nums; }
+.pd-now-price strong { font-family: var(--pd-display); font-size: 1.75rem; font-weight: 500; line-height: 1.1; color: var(--pd-red); font-variant-numeric: tabular-nums; }
 .pd-now-price span { font-size: 0.875rem; font-weight: 700; color: var(--pd-muted); }
-.pd-ht { font-size: 0.875rem; color: var(--pd-muted); font-variant-numeric: tabular-nums; }
-.pd-save { margin-top: 4px !important; font-size: 0.8125rem; font-weight: 700; color: var(--pd-ok); }
+.pd-ht { margin-top: 0 !important; font-size: 0.8125rem; color: var(--pd-muted); font-variant-numeric: tabular-nums; }
+.pd-ht b { color: var(--pd-ink); }
+.pd-deal { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--pd-line); }
+.pd-save { display: inline-flex; align-items: center; gap: 4px; font-size: 0.8125rem; font-weight: 700; color: var(--pd-ok); }
 
 /* options */
-.pd-opts { display: grid; gap: 16px; margin-top: 24px; }
+.pd-opts { display: grid; gap: 10px; margin-top: 14px; }
 .pd-opt { margin: 0; padding: 0; border: 0; min-width: 0; }
 .pd-opt legend { margin: 0 0 8px; padding: 0; font-size: 0.875rem; font-weight: 700; color: var(--pd-ink); }
 .pd-opt legend span { font-weight: 400; color: var(--pd-muted); }
 .pd-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .pd-chip {
-  min-height: 44px; cursor: pointer; border: 1px solid var(--pd-line); border-radius: 10px; background: #fff; padding: 0 14px;
+  min-height: 36px; cursor: pointer; border: 1px solid var(--pd-line); border-radius: 10px; background: #fff; padding: 0 14px;
   font-size: 0.9375rem; color: var(--pd-ink); transition: border-color 0.15s, box-shadow 0.15s;
 }
 .pd-chip:hover { border-color: #a3aec4; }
@@ -143,19 +158,19 @@ a.pd-brand:hover { text-decoration: underline; }
 .pd-opt-missing { margin: 0; border-radius: 8px; background: #fdecea; padding: 10px 12px; font-size: 0.875rem; color: #912018; }
 
 /* stock and buying */
-.pd-stock { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 22px 0 0; font-size: 0.875rem; }
+.pd-stock { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 14px 0 0; font-size: 0.875rem; }
 .pd-stock.is-in { color: var(--pd-ok); }
 .pd-stock.is-out { color: var(--pd-red-deep); }
 .pd-stock span { color: var(--pd-muted); }
 .pd-buy { display: flex; gap: 10px; margin-top: 12px; }
-.pd-qty { display: inline-flex; flex: none; height: 52px; align-items: center; border: 1px solid var(--pd-line); border-radius: 12px; background: #fff; }
+.pd-qty { display: inline-flex; flex: none; height: 44px; align-items: center; border: 1px solid var(--pd-line); border-radius: 10px; background: #fff; }
 .pd-qty button { display: grid; width: 44px; height: 100%; cursor: pointer; place-items: center; border: 0; background: transparent; color: var(--pd-ink); border-radius: 12px; transition: background 0.15s; }
 .pd-qty button:hover:not(:disabled) { background: var(--pd-mist); }
 .pd-qty button:disabled { cursor: not-allowed; opacity: 0.3; }
 .pd-qty output { min-width: 2.5ch; text-align: center; font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .pd-add, .pd-now {
-  display: inline-flex; min-height: 52px; cursor: pointer; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; padding: 0 20px;
-  font-size: 1rem; font-weight: 700; transition: background 0.15s, color 0.15s, border-color 0.15s;
+  display: inline-flex; min-height: 44px; cursor: pointer; align-items: center; justify-content: center; gap: 8px; border-radius: 10px; padding: 0 16px;
+  font-size: 0.9375rem; font-weight: 700; transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 .pd-add { flex: 1; min-width: 0; border: 0; background: var(--pd-red); color: #fff; }
 .pd-add:hover:not(:disabled) { background: var(--pd-red-deep); }
@@ -168,7 +183,7 @@ a.pd-brand:hover { text-decoration: underline; }
 
 .pd-follow {
   display: inline-flex; width: 100%; min-height: 44px; margin-top: 10px; cursor: pointer; align-items: center; justify-content: center; gap: 8px;
-  border: 1px dashed var(--pd-line); border-radius: 12px; background: transparent; color: var(--pd-ink); font-size: 0.9375rem; font-weight: 600;
+  border: 0; border-radius: 10px; background: transparent; color: var(--pd-ink); font-size: 0.875rem; font-weight: 600;
 }
 .pd-follow:hover:not(:disabled) { border-color: var(--pd-ink); background: var(--pd-mist); }
 .pd-follow[aria-pressed="true"] { border-style: solid; border-color: var(--pd-ink); background: var(--pd-mist); }
@@ -262,19 +277,20 @@ a.pd-brand:hover { text-decoration: underline; }
 .pd-section { padding: 36px 0; border-top: 1px solid var(--pd-line); }
 /* Description, Caractéristiques, Documents: one tab bar, the active tab marked by a red line like a stitch */
 .pd-info-tabs { border-top: 1px solid var(--pd-line); padding-top: 8px; }
-.pd-tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--pd-line); scrollbar-width: none; }
+/* A segmented bar: the open tab is a solid navy block, the others stay plain on the grey track. */
+.pd-tabs { display: flex; width: fit-content; max-width: 100%; gap: 4px; overflow-x: auto; padding: 4px; border-radius: 12px; background: var(--pd-mist); border: 1px solid var(--pd-line); scrollbar-width: none; }
 .pd-tabs::-webkit-scrollbar { display: none; }
 .pd-tab {
-  position: relative; display: inline-flex; flex: none; align-items: center; gap: 8px; min-height: 52px; cursor: pointer; border: 0; background: transparent; padding: 0 16px;
-  font-family: var(--pd-display); font-size: 1.125rem; font-weight: 500; color: var(--pd-muted); transition: color 0.15s;
+  display: inline-flex; flex: none; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; border: 0; border-radius: 8px; background: transparent; padding: 0 18px;
+  font-family: var(--pd-display); font-size: 1.0625rem; font-weight: 500; color: var(--pd-muted); transition: background 0.15s, color 0.15s;
 }
-.pd-tab:first-child { padding-left: 0; }
-.pd-tab::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: transparent; transition: background 0.15s; }
-.pd-tab:first-child::after { left: 0; }
-.pd-tab:hover { color: var(--pd-ink); }
-.pd-tab[aria-selected="true"] { color: var(--pd-ink); }
-.pd-tab[aria-selected="true"]::after { background: var(--pd-red); }
-.pd-tab-count { border-radius: 999px; background: var(--pd-mist); padding: 1px 8px; font-family: var(--pd-font), system-ui, sans-serif; font-size: 0.75rem; font-weight: 700; color: var(--pd-muted); }
+.pd-tab:hover { background: #fff; color: var(--pd-ink); }
+.pd-tab[aria-selected="true"] { background: var(--pd-ink); color: #fff; }
+/* inset, so the scrolling bar does not clip the focus ring */
+.pd .pd-tab:focus-visible { outline-offset: -2px; }
+.pd-tab-count { border-radius: 999px; background: #fff; padding: 1px 8px; font-family: var(--pd-font), system-ui, sans-serif; font-size: 0.75rem; font-weight: 700; color: var(--pd-muted); }
+.pd-tab[aria-selected="true"] .pd-tab-count { color: var(--pd-ink); }
+@media (max-width: 420px) { .pd-tabs { gap: 0; padding: 3px; } .pd-tab { gap: 4px; padding: 0 7px; font-size: 0.875rem; } .pd-tab-count { padding: 0 5px; } }
 .pd-panel { padding: 28px 0 40px; }
 .pd-panel:focus-visible { outline: 2px solid var(--pd-blue); outline-offset: 4px; border-radius: 8px; }
 .pd-panel .pd-spec { max-width: 640px; }
