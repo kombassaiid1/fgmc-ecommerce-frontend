@@ -23,6 +23,8 @@ import {
 import { getImageUrl } from "@/lib/api";
 import { getDefaultOgImageUrl, getSiteUrl, toOgSafeImageUrl } from "@/lib/metadata";
 import { fetchProductBySlugWithDebug } from "@/lib/product-details-api";
+import { fetchProductPreview } from "@/lib/product-preview";
+import { OfflinePreviewNotice } from "@/components/product-detail/offline-preview-notice";
 import { notFound, redirect } from "next/navigation";
 import { buildProductMetadata, ProductJsonLd } from "@/lib/product-seo";
 import { buildCategoryJsonLd, jsonLdString, stripHtml, truncateText } from "@/lib/seo";
@@ -148,7 +150,8 @@ export default async function CategoryProductPage({ params }: Props) {
   // A root-level .html URL is a product detail URL, not a category slug.
   if (slugTrim.toLowerCase().endsWith(".html")) {
     const productSlug = slugTrim.slice(0, -5);
-    const { product } = await fetchProductBySlugWithDebug(productSlug);
+    const { product: published } = await fetchProductBySlugWithDebug(productSlug);
+    const product = published ?? (await fetchProductPreview(productSlug));
     if (product) {
       const category = product.categories?.find(
         (item) => item.categoryId === product.mainCategoryId || item.category?.id === product.mainCategoryId,
@@ -156,7 +159,7 @@ export default async function CategoryProductPage({ params }: Props) {
       if (category?.slug) redirect(`/${category.slug}/${product.slug}.html`);
       return (
         <>
-          <ProductJsonLd product={product} />
+          {published ? <ProductJsonLd product={product} /> : <OfflinePreviewNotice />}
           <CatalogSidePanels><ProductDetailClient categorySlug="" product={product} /></CatalogSidePanels>
         </>
       );

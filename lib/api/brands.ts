@@ -83,6 +83,15 @@ export async function updateBrand(
   });
 }
 
+/** Gives a brand's products to another; `kept` counts those left behind because of a SKU clash. */
+export async function transferBrandProducts(id: string, targetId: string) {
+  return apiRequest<{ moved: number; kept: number }>({
+    path: `/brands/${id}/transfer`,
+    method: "POST",
+    body: JSON.stringify({ targetId }),
+  });
+}
+
 export async function deleteBrand(id: string): Promise<void> {
   await apiRequest<void>({
     path: `/brands/${id}`,

@@ -1,22 +1,31 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import {
   Banner,
-  BlockStack,
-  Box,
   Button,
-  DropZone,
-  Form,
+  ButtonGroup,
+  Checkbox,
   Icon,
   InlineStack,
   Modal,
-  Pagination,
-  Spinner,
+  ProgressBar,
+  SkeletonBodyText,
   Text,
   TextField,
 } from "@shopify/polaris";
-import { DeleteIcon, FileIcon, FolderAddIcon, FolderIcon, PlayIcon, SearchIcon } from "@shopify/polaris-icons";
+import {
+  ArrowUpIcon,
+  DeleteIcon,
+  ExternalIcon,
+  FileIcon,
+  FolderAddIcon,
+  FolderIcon,
+  ImageIcon,
+  PlayIcon,
+  SearchIcon,
+  UploadIcon,
+} from "@shopify/polaris-icons";
 
 import {
   createMediaFolder,
@@ -25,15 +34,33 @@ import {
   findOwnerImageFolder,
   listMedia,
   listMediaFolders,
-  uploadMedia,
+  moveMediaToFolder,
   type MediaFolder,
   type MediaFolderListing,
   type MediaItem,
+  type MediaListResponse,
   type MediaOwner,
 } from "@/lib/api/media";
-import folderStyles from "@/app/admin_ben/(dashboard)/apparence/media/folders.module.css";
-export type { MediaItem };
+import { ActionsMenu } from "@/app/admin_ben/(dashboard)/apparence/media/actions-menu";
+import { canDelete, FolderShape } from "@/app/admin_ben/(dashboard)/apparence/media/finder-items";
+import {
+  ACCEPT,
+  errorMessage,
+  extensionOf,
+  formatBytes,
+  isAccepted,
+  KIND_LABELS,
+  kindOf,
+  plural,
+  type MediaKind,
+} from "@/app/admin_ben/(dashboard)/apparence/media/media-utils";
+import { NumberedPager } from "@/app/admin_ben/(dashboard)/apparence/media/numbered-pager";
+import { useItemDrag, type DropTarget } from "@/app/admin_ben/(dashboard)/apparence/media/use-item-drag";
+import { useMediaUpload } from "@/app/admin_ben/(dashboard)/apparence/media/use-media-upload";
+import media from "@/app/admin_ben/(dashboard)/apparence/media/media.module.css";
 import styles from "./media-picker-dialog.module.css";
+
+export type { MediaItem };
 
 type MediaPickerDialogProps = {
   open: boolean;
@@ -49,19 +76,28 @@ type MediaPickerDialogProps = {
 };
 
 const LIMIT = 24;
-const EMPTY_SELECTED_URLS: string[] = [];
-const EMPTY_FOLDERS: MediaFolderListing = { folders: [], path: [] };
 
-function detectKind(item: MediaItem): "image" | "video" | "file" {
-  const type = (item.fileType ?? "").toLowerCase();
-  if (type.startsWith("image/")) return "image";
-  if (type.startsWith("video/")) return "video";
-  if (!type && /\.(?:avif|bmp|gif|ico|jpe?g|png|svg|tiff?|webp)(?:[?#]|$)/i.test(item.url)) return "image";
-  return "file";
+const FILTERS: { label: string; value: "all" | MediaKind }[] = [
+  { label: "Tous", value: "all" },
+  { label: "Images", value: "image" },
+  { label: "Vidéos", value: "video" },
+  { label: "Documents", value: "file" },
+];
+
+/** Some older files have no type recorded: their address then says whether they are pictures. */
+function detectKind(item: MediaItem): MediaKind {
+  if (!item.fileType && /\.(?:avif|bmp|gif|ico|jpe?g|png|svg|tiff?|webp)(?:[?#]|$)/i.test(item.url)) return "image";
+  return kindOf(item);
 }
 
-export function MediaPickerDialog({
-  open,
+/** Mounted only while open, so each opening starts with a fresh selection. */
+export function MediaPickerDialog(props: MediaPickerDialogProps) {
+  return props.open ? <Picker {...props} /> : null;
+}
+
+type PendingDelete = { type: "file"; item: MediaItem } | { type: "folder"; folder: MediaFolder };
+
+function Picker({
   selectedUrl,
   selectedUrls,
   multiple = false,
@@ -71,602 +107,692 @@ export function MediaPickerDialog({
   onSelect,
   onSelectMany,
 }: MediaPickerDialogProps) {
-  const safeSelectedUrls = selectedUrls ?? EMPTY_SELECTED_URLS;
+  // The files already in use when the dialog opens; each is ticked the first time it shows up.
+  const [inUse] = useState(() => new Set(multiple ? selectedUrls ?? [] : selectedUrl ? [selectedUrl] : []));
+  const unseen = useRef(new Set(inUse));
+  // Whole items, not just ids: a selection is kept while browsing from folder to folder.
+  const [selected, setSelected] = useState<ReadonlyMap<string, MediaItem>>(new Map());
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [filter, setFilter] = useState<"all" | MediaKind>("all");
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const [items, setItems] = useState<MediaItem[]>([]);
-  const [totalPages, setTotalPages] = useState(1);
-  const [selected, setSelected] = useState<MediaItem | null>(null);
-  // Whole items, not just ids: a selection is kept while browsing from folder to folder.
-  const [selectedItems, setSelectedItems] = useState<Map<string, MediaItem>>(new Map());
-  const seededUrls = useRef(new Set<string>());
-  const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
-  const [folderListing, setFolderListing] = useState<MediaFolderListing>(EMPTY_FOLDERS);
-  const [refreshKey, setRefreshKey] = useState(0);
   const [folderPage, setFolderPage] = useState(1);
-  const [recentUploads, setRecentUploads] = useState<MediaItem[]>([]);
+  const [version, setVersion] = useState(0);
+  const [folderId, setFolderId] = useState<string | null>(null);
   // For a product, brand...: the dialog opens in its images folder, so that folder is looked up before listing.
-  const [located, setLocated] = useState(false);
+  const [located, setLocated] = useState(!owner?.ownerType || !owner.ownerId);
   const [homeFolderId, setHomeFolderId] = useState<string | null>(null);
+  const [files, setFiles] = useState<{ key: string; response: MediaListResponse | null; error: string | null }>({ key: "", response: null, error: null });
+  const [folders, setFolders] = useState<{ key: string; listing: MediaFolderListing | null; error: string | null }>({ key: "", listing: null, error: null });
+  const [sidebar, setSidebar] = useState<MediaFolder[]>([]);
+  const [recentUploads, setRecentUploads] = useState<MediaItem[]>([]);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [problems, setProblems] = useState<string[]>([]);
   // null = the "new folder" form is closed.
   const [newFolderName, setNewFolderName] = useState<string | null>(null);
   const [newFolderError, setNewFolderError] = useState<string | null>(null);
   const [creatingFolder, setCreatingFolder] = useState(false);
-  // The id of the file or folder waiting for its deletion to be confirmed, inside its own card.
-  const [confirmingId, setConfirmingId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  // Confirmed inside the window: a second modal on top of this one would trap the focus badly.
+  const [pending, setPending] = useState<PendingDelete | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  // Where the last moved files were, to put them back.
+  const [undo, setUndo] = useState<MediaItem[] | null>(null);
+  const dragDepth = useRef(0);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const { upload, uploadFiles } = useMediaUpload();
+
   const ownerType = owner?.ownerType;
   const ownerId = owner?.ownerId;
-  const ready = !ownerType || !ownerId || located;
   // Searching looks through every folder; otherwise the dialog shows the folder being browsed.
   const searching = debouncedSearch.length > 0;
-  const availableItems = useMemo(() => {
-    // Files just uploaded stay visible, even when they were filed in another folder (the item's own).
-    const recentIds = new Set(recentUploads.map((item) => item.id));
-    const all = [...recentUploads, ...items.filter((item) => !recentIds.has(item.id))];
-    return imagesOnly ? all.filter((item) => detectKind(item) === "image") : all;
-  }, [imagesOnly, items, recentUploads]);
+  const filesKey = JSON.stringify([folderId, page, debouncedSearch]);
+  const foldersKey = JSON.stringify([folderId, folderPage, debouncedSearch]);
+  const loading = !located || files.key !== filesKey;
+  const response = loading ? null : files.response;
+  const listing = located && folders.key === foldersKey ? folders.listing : null;
 
   useEffect(() => {
-    if (!open) return;
+    const next = search.trim();
+    if (next === debouncedSearch) return;
     const timeout = setTimeout(() => {
       setPage(1);
       setFolderPage(1);
-      setDebouncedSearch(search.trim());
-    }, 220);
+      setDebouncedSearch(next);
+    }, 250);
     return () => clearTimeout(timeout);
-  }, [open, search]);
+  }, [search, debouncedSearch]);
 
   useEffect(() => {
-    if (!open || !ownerType || !ownerId) return;
-    let cancelled = false;
+    if (!ownerType || !ownerId) return;
+    let active = true;
     findOwnerImageFolder(ownerType, ownerId)
-      .then(({ folderId }) => {
-        if (cancelled || !folderId) return;
-        setHomeFolderId(folderId);
-        setCurrentFolderId(folderId);
+      .then((found) => {
+        if (!active || !found.folderId) return;
+        setHomeFolderId(found.folderId);
+        setFolderId(found.folderId);
       })
       // Not found: the dialog simply opens on the whole library.
       .catch(() => undefined)
       .finally(() => {
-        if (!cancelled) setLocated(true);
+        if (active) setLocated(true);
       });
     return () => {
-      cancelled = true;
+      active = false;
     };
-  }, [open, ownerId, ownerType]);
+  }, [ownerId, ownerType]);
 
   useEffect(() => {
-    if (!open || !ready) return;
-    let cancelled = false;
-    const load = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const response = await listMedia({
-          page,
-          limit: LIMIT,
-          search: debouncedSearch,
-          folderId: debouncedSearch ? undefined : currentFolderId ?? "root",
-        });
-        if (cancelled) return;
-        setItems(response.data);
-        setTotalPages(Math.max(1, response.meta.totalPages || 1));
-      } catch (loadError) {
-        if (cancelled) return;
-        setError(
-          loadError instanceof Error
-            ? loadError.message
-            : "Impossible de charger la mediatheque."
-        );
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [currentFolderId, debouncedSearch, open, page, ready, refreshKey]);
-
-  useEffect(() => {
-    if (!open || !ready) return;
-    let cancelled = false;
-    listMediaFolders(currentFolderId, folderPage, debouncedSearch)
-      .then((listing) => {
-        if (!cancelled) setFolderListing(listing);
+    if (!located) return;
+    // An answer for a folder or page already left is ignored.
+    let active = true;
+    listMedia({ page, limit: LIMIT, search: debouncedSearch, folderId: debouncedSearch ? undefined : folderId ?? "root" })
+      .then((data) => {
+        if (!active) return;
+        // The last page may have been emptied by a deletion.
+        if (data.data.length === 0 && page > 1) {
+          setPage(Math.max(1, Math.min(page - 1, data.meta.totalPages)));
+          return;
+        }
+        setFiles({ key: filesKey, response: data, error: null });
+        const found = data.data.filter((item) => unseen.current.delete(item.url));
+        if (found.length) {
+          setSelected((current) => {
+            if (!multiple && current.size) return current;
+            const next = new Map(current);
+            for (const item of multiple ? found : found.slice(0, 1)) next.set(item.id, item);
+            return next;
+          });
+        }
       })
-      .catch((folderError) => {
-        if (!cancelled) setError(folderError instanceof Error ? folderError.message : "Impossible de charger les dossiers.");
+      .catch((failure) => {
+        if (active) setFiles({ key: filesKey, response: null, error: errorMessage(failure, "Impossible de charger la médiathèque.") });
       });
     return () => {
-      cancelled = true;
+      active = false;
     };
-  }, [currentFolderId, debouncedSearch, folderPage, open, ready, refreshKey]);
-
-  // The next opening starts over, with a fresh selection.
-  const [wasOpen, setWasOpen] = useState(open);
-  if (wasOpen !== open) setWasOpen(open);
-  if (wasOpen && !open) {
-    setSelected(null);
-    setSelectedItems(new Map());
-    setCurrentFolderId(null);
-    setLocated(false);
-    setHomeFolderId(null);
-    setConfirmingId(null);
-    setNewFolderName(null);
-    setNewFolderError(null);
-    setFolderPage(1);
-    setFolderListing(EMPTY_FOLDERS);
-    setRecentUploads([]);
-    setItems([]);
-    setSearch("");
-    setDebouncedSearch("");
-    setPage(1);
-    setSuccess(null);
-  }
+  }, [located, folderId, page, debouncedSearch, version, filesKey, multiple]);
 
   useEffect(() => {
-    if (!open) seededUrls.current.clear();
-  }, [open]);
-
-  // Marks the files already in use as they show up, without dropping what was picked in other folders.
-  useEffect(() => {
-    if (!open) return;
-    const wanted = multiple ? safeSelectedUrls : selectedUrl ? [selectedUrl] : [];
-    const found = availableItems.filter((item) => wanted.includes(item.url) && !seededUrls.current.has(item.url));
-    if (found.length === 0) return;
-    for (const item of found) seededUrls.current.add(item.url);
-    if (multiple) {
-      setSelectedItems((prev) => {
-        const next = new Map(prev);
-        for (const item of found) next.set(item.id, item);
-        return next;
+    if (!located) return;
+    let active = true;
+    listMediaFolders(folderId, folderPage, debouncedSearch)
+      .then((data) => {
+        if (active) setFolders({ key: foldersKey, listing: data, error: null });
+      })
+      .catch((failure) => {
+        if (active) setFolders({ key: foldersKey, listing: null, error: errorMessage(failure, "Impossible de charger les dossiers.") });
       });
-      return;
-    }
-    setSelected((prev) => prev ?? found[0]);
-  }, [availableItems, multiple, open, safeSelectedUrls, selectedUrl]);
+    return () => {
+      active = false;
+    };
+  }, [located, folderId, folderPage, debouncedSearch, version, foldersKey]);
 
-  const openFolder = (folderId: string | null) => {
-    setPage(1);
+  useEffect(() => {
+    let active = true;
+    listMediaFolders(null, 1, "")
+      .then((data) => {
+        if (active) setSidebar(data.folders);
+      })
+      // The folders are also in the window itself, which reports loading failures.
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [version]);
+
+  const reload = () => setVersion((value) => value + 1);
+
+  const openFolder = (id: string | null) => {
     setSearch("");
     setDebouncedSearch("");
-    setItems([]);
-    setRecentUploads([]);
+    setPage(1);
     setFolderPage(1);
-    setFolderListing(EMPTY_FOLDERS);
+    setRecentUploads([]);
     setNewFolderName(null);
     setNewFolderError(null);
-    setConfirmingId(null);
-    setCurrentFolderId(folderId);
+    setPending(null);
+    setFolderId(id);
   };
 
-  const runDelete = async (id: string, remove: () => Promise<void>, done: string, onDeleted: () => void) => {
-    setDeletingId(id);
-    setError(null);
+  const addFiles = async (added: File[], target: string | null = folderId) => {
+    if (!located || upload) return;
+    const accepted = added.filter((file) => (imagesOnly ? file.type.startsWith("image/") : isAccepted(file)));
+    const rejected = added.filter((file) => !accepted.includes(file)).map((file) => `${file.name} : type de fichier non pris en charge.`);
+    setSuccess(null);
+    setUndo(null);
+    setProblems(rejected);
+    // At the top or in the item's starting folder, files are filed with the item by type;
+    // in any other folder, they go to the folder on screen.
+    const fileWithOwner = target === folderId && (folderId === null || folderId === homeFolderId);
+    const result = await uploadFiles(accepted, target, fileWithOwner ? owner : undefined);
+    if (!result) return;
+    setProblems([...rejected, ...result.failures.map((failure) => `${failure.name} : ${failure.reason}`)]);
+    if (result.uploaded === 0) return;
+    setSuccess(`${plural(result.uploaded, "fichier")} ajouté${result.uploaded > 1 ? "s" : ""}.`);
+    // They stay in view, even when filed in another folder (the item's own).
+    if (target === folderId) setRecentUploads((current) => [...result.items, ...current]);
+    if (!multiple) {
+      const last = result.items[result.items.length - 1];
+      setSelected(new Map([[last.id, last]]));
+    }
+    setPage(1);
+    reload();
+  };
+
+  /** Keeps the selection and the list right after files changed folder. */
+  const relocated = (moved: MediaItem[], target: (item: MediaItem) => string | null) => {
+    setSelected((current) => {
+      const next = new Map(current);
+      for (const item of moved) if (next.has(item.id)) next.set(item.id, { ...item, folderId: target(item) });
+      return next;
+    });
+    const ids = new Set(moved.map((item) => item.id));
+    setRecentUploads((current) => current.filter((item) => !ids.has(item.id)));
+  };
+
+  const moveItems = async (moved: MediaItem[], target: DropTarget) => {
+    if (moved.length === 0) return;
+    setSuccess(null);
+    setUndo(null);
+    setProblems([]);
+    try {
+      await moveMediaToFolder(moved.map((item) => item.id), target.id);
+      relocated(moved, () => target.id);
+      setUndo(moved);
+      setSuccess(`${moved.length === 1 ? `« ${moved[0].name} » déplacé` : `${plural(moved.length, "fichier")} déplacés`} vers ${target.name}.`);
+    } catch (failure) {
+      setProblems([errorMessage(failure, "Impossible de déplacer les fichiers.")]);
+    }
+    reload();
+  };
+
+  const undoMove = async () => {
+    if (!undo) return;
+    const moved = undo;
+    setUndo(null);
     setSuccess(null);
     try {
-      await remove();
-      onDeleted();
-      setSuccess(done);
-      setRefreshKey((key) => key + 1);
-    } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : "Suppression impossible.");
+      for (const origin of new Set(moved.map((item) => item.folderId ?? null))) {
+        await moveMediaToFolder(moved.filter((item) => (item.folderId ?? null) === origin).map((item) => item.id), origin);
+      }
+      relocated(moved, (item) => item.folderId ?? null);
+      setSuccess("Déplacement annulé.");
+    } catch (failure) {
+      setProblems([errorMessage(failure, "Impossible d’annuler le déplacement.")]);
+    }
+    reload();
+  };
+
+  const drag = useItemDrag({
+    disabled: upload !== null || pending !== null,
+    onMove: (moved, target) => void moveItems(moved, target),
+    onUpload: (added, target) => {
+      dragDepth.current = 0;
+      setDragging(false);
+      void addFiles(added, target.id);
+    },
+  });
+
+  const confirmDelete = async () => {
+    if (!pending) return;
+    setUndo(null);
+    setDeleting(true);
+    setSuccess(null);
+    setProblems([]);
+    try {
+      if (pending.type === "file") {
+        const { id, path } = pending.item;
+        await deleteMedia(path);
+        setSelected((current) => {
+          const next = new Map(current);
+          next.delete(id);
+          return next;
+        });
+        setRecentUploads((current) => current.filter((item) => item.id !== id));
+        setSuccess("Fichier supprimé.");
+      } else {
+        await deleteMediaFolder(pending.folder.id);
+        // Uploads must not target a folder that is gone.
+        if (homeFolderId === pending.folder.id) setHomeFolderId(null);
+        setSuccess("Dossier supprimé.");
+      }
+      reload();
+    } catch (failure) {
+      setProblems([errorMessage(failure, "Suppression impossible.")]);
     } finally {
-      setDeletingId(null);
-      setConfirmingId(null);
+      setDeleting(false);
+      setPending(null);
     }
   };
 
-  const deleteFile = (item: MediaItem) =>
-    runDelete(item.id, () => deleteMedia(item.path), "Fichier supprime.", () => {
-      setSelected((prev) => (prev?.id === item.id ? null : prev));
-      setSelectedItems((prev) => {
-        const next = new Map(prev);
-        next.delete(item.id);
-        return next;
-      });
-      setRecentUploads((prev) => prev.filter((entry) => entry.id !== item.id));
-      setItems((prev) => prev.filter((entry) => entry.id !== item.id));
-      // The last file of a page: show the page before.
-      if (availableItems.length === 1) setPage((prev) => Math.max(1, prev - 1));
-    });
-
-  const deleteFolder = (folder: MediaFolder) =>
-    runDelete(folder.id, () => deleteMediaFolder(folder.id), "Dossier supprime.", () => {
-      // Uploads must not target a folder that is gone.
-      if (homeFolderId === folder.id) setHomeFolderId(null);
-    });
-
-  const closeNewFolderForm = () => {
-    setNewFolderName(null);
-    setNewFolderError(null);
-  };
-
-  const submitNewFolder = async () => {
+  const submitNewFolder = async (event: FormEvent) => {
+    event.preventDefault();
     const name = newFolderName?.trim();
     if (!name || creatingFolder) return;
     setCreatingFolder(true);
     setNewFolderError(null);
     try {
-      const folder = await createMediaFolder(name, currentFolderId);
+      const folder = await createMediaFolder(name, folderId);
+      reload();
       // Straight into the new folder, ready for the upload.
       openFolder(folder.id);
-    } catch (createError) {
-      setNewFolderError(createError instanceof Error ? createError.message : "Impossible de creer le dossier.");
+    } catch (failure) {
+      setNewFolderError(errorMessage(failure, "Impossible de créer le dossier."));
     } finally {
       setCreatingFolder(false);
     }
   };
 
-  const selectedId = useMemo(() => selected?.id ?? null, [selected?.id]);
-
-  const uploadFromPicker = async (acceptedFiles: File[]) => {
-    if (acceptedFiles.length === 0) return;
-    setUploading(true);
-    setError(null);
-    setSuccess(null);
-
-    // At the top or in the item's starting folder, files are filed with the item by type;
-    // in any other folder, they go to the folder on screen.
-    const fileWithOwner = currentFolderId === null || currentFolderId === homeFolderId;
-    const results = await Promise.allSettled(
-      acceptedFiles.map((file) =>
-        uploadMedia({ file, owner: fileWithOwner ? owner : undefined, folderId: currentFolderId ?? undefined })
-      )
-    );
-    const fulfilled = results.filter(
-      (r): r is PromiseFulfilledResult<MediaItem> => r.status === "fulfilled"
-    );
-    const rejected = results.filter(
-      (r): r is PromiseRejectedResult => r.status === "rejected"
-    );
-
-    if (fulfilled.length > 0) {
-      setSuccess(
-        rejected.length > 0
-          ? `${fulfilled.length} fichier(s) televerse(s), ${rejected.length} echec(s).`
-          : `${fulfilled.length} fichier(s) televerse(s) avec succes.`
-      );
-    }
-    if (rejected.length > 0) {
-      const firstError = rejected[0].reason;
-      setError(
-        firstError instanceof Error
-          ? firstError.message
-          : "Certains fichiers n'ont pas pu etre televerses."
-      );
-    }
-
-    const uploaded = fulfilled.map((result) => result.value);
-    if (uploaded.length > 0) {
-      setRecentUploads((prev) => [...uploaded, ...prev]);
-      if (!multiple) setSelected(uploaded[uploaded.length - 1]);
-      setPage(1);
-      setRefreshKey((key) => key + 1);
-    }
-    setUploading(false);
+  const windowDrop = {
+    onDragEnter: (event: DragEvent) => {
+      if (!event.dataTransfer.types.includes("Files")) return;
+      event.preventDefault();
+      dragDepth.current += 1;
+      setDragging(true);
+    },
+    onDragOver: (event: DragEvent) => {
+      // A folder under the pointer has already answered.
+      if (!event.dataTransfer.types.includes("Files") || event.defaultPrevented) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = upload ? "none" : "copy";
+    },
+    onDragLeave: (event: DragEvent) => {
+      if (!event.dataTransfer.types.includes("Files")) return;
+      dragDepth.current = Math.max(0, dragDepth.current - 1);
+      if (dragDepth.current === 0) setDragging(false);
+    },
+    onDrop: (event: DragEvent) => {
+      if (!event.dataTransfer.types.includes("Files")) return;
+      dragDepth.current = 0;
+      setDragging(false);
+      drag.clearOver();
+      if (event.defaultPrevented) return;
+      event.preventDefault();
+      void addFiles(Array.from(event.dataTransfer.files));
+    },
   };
+
+  const recentIds = new Set(recentUploads.map((item) => item.id));
+  const pageItems = response
+    ? searching
+      ? response.data
+      : [...recentUploads, ...response.data.filter((item) => !recentIds.has(item.id))]
+    : [];
+  const items = imagesOnly ? pageItems.filter((item) => detectKind(item) === "image") : pageItems;
+  const visibleItems = filter === "all" ? items : items.filter((item) => detectKind(item) === filter);
+  const folderList = listing?.folders ?? [];
+  const folderMeta = listing?.meta;
+  const path = searching ? [] : listing?.path ?? [];
+  const title = searching ? "Recherche" : path.length ? path[path.length - 1].name : "Bibliothèque";
+  const parent = path.length > 1 ? path[path.length - 2].id : null;
+  const loadError = (loading ? null : files.error) ?? (folders.key === foldersKey ? folders.error : null);
+  const picked = Array.from(selected.values());
+
+  const confirm = (chosen: MediaItem[]) => {
+    if (chosen.length === 0) return;
+    if (multiple && onSelectMany) onSelectMany(chosen);
+    else onSelect(chosen[0]);
+  };
+
+  const toggle = (item: MediaItem) => {
+    if (!multiple) {
+      setSelected(new Map([[item.id, item]]));
+      return;
+    }
+    setSelected((current) => {
+      const next = new Map(current);
+      if (!next.delete(item.id)) next.set(item.id, item);
+      return next;
+    });
+  };
+
+  const sidebarEntry = (id: string | null, name: string, droppable = true) => (
+    <li key={id ?? "root"}>
+      <button
+        type="button"
+        className={media.sidebarEntry}
+        aria-current={!searching && folderId === id ? "page" : undefined}
+        onClick={() => openFolder(id)}
+        {...(droppable ? drag.dropProps(`side:${id}`, { id, name }) : {})}
+      >
+        <span className={media.sidebarIcon} aria-hidden="true">
+          <FolderShape />
+        </span>
+        <span className={media.truncate}>{name}</span>
+      </button>
+    </li>
+  );
 
   return (
     <Modal
-      open={open}
+      open
+      size="large"
       onClose={onClose}
-      title={imagesOnly ? "Choisir une image" : "Choisir un media"}
+      title={imagesOnly ? "Choisir une image" : "Choisir un média"}
       primaryAction={{
-        content: multiple ? "Utiliser les medias" : imagesOnly ? "Utiliser cette image" : "Utiliser ce media",
-        disabled: multiple ? selectedItems.size === 0 : !selected,
-        onAction: () => {
-          if (multiple) {
-            const picked = Array.from(selectedItems.values());
-            if (picked.length === 0) return;
-            if (onSelectMany) {
-              onSelectMany(picked);
-            } else {
-              onSelect(picked[0]);
-            }
-            return;
-          }
-          if (!selected) return;
-          onSelect(selected);
-        },
+        content: multiple
+          ? picked.length > 1 ? `Utiliser ${picked.length} médias` : "Utiliser le média"
+          : imagesOnly ? "Utiliser cette image" : "Utiliser ce média",
+        disabled: picked.length === 0,
+        onAction: () => confirm(picked),
       }}
       secondaryActions={[{ content: "Annuler", onAction: onClose }]}
-      size="large"
     >
-      <Modal.Section>
-        <BlockStack gap="300">
-          <DropZone
-            type="file"
-            allowMultiple
-            accept={imagesOnly ? "image/*" : "image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip"}
-            onDrop={(_, acceptedFiles) => {
-              void uploadFromPicker(acceptedFiles);
-            }}
-            disabled={uploading}
-          >
-            <DropZone.FileUpload
-              actionTitle={uploading ? "Televersement..." : "Televerser des fichiers"}
-              actionHint="Glissez-deposez ou cliquez pour ajouter"
-            />
-          </DropZone>
-
-          <TextField
-            label="Recherche"
-            value={search}
-            onChange={setSearch}
-            autoComplete="off"
-            placeholder="Fichier ou dossier..."
-            prefix={<Icon source={SearchIcon} />}
-          />
-          {error ? <Banner tone="critical" title={error} /> : null}
-          {success ? <Banner tone="success" title={success} /> : null}
-
-          {searching ? (
-            <Text as="p" tone="subdued">
-              Resultats de la recherche dans tous les dossiers.
-            </Text>
-          ) : (
-            <BlockStack gap="200">
-              <InlineStack align="space-between" blockAlign="center" gap="200">
-                <nav aria-label="Chemin du dossier" className={folderStyles.crumbs}>
-                  <Button variant="plain" onClick={() => openFolder(null)} disabled={currentFolderId === null}>
-                    Bibliotheque
-                  </Button>
-                  {folderListing.path.map((part, index) => (
-                    <span key={part.id} className={folderStyles.crumbs}>
-                      <Text as="span" tone="subdued">/</Text>
-                      <Button
-                        variant="plain"
-                        onClick={() => openFolder(part.id)}
-                        disabled={index === folderListing.path.length - 1}
-                      >
-                        {part.name}
-                      </Button>
-                    </span>
-                  ))}
-                </nav>
-                <Button
-                  icon={FolderAddIcon}
-                  disabled={!ready || newFolderName !== null}
-                  onClick={() => setNewFolderName("")}
-                >
+      <Modal.Section flush>
+        <div className={styles.frame} {...windowDrop}>
+          <div className={styles.window}>
+            <div className={styles.header}>
+              <Button
+                variant="tertiary"
+                icon={ArrowUpIcon}
+                accessibilityLabel="Dossier parent"
+                disabled={!folderId || searching}
+                onClick={() => openFolder(parent)}
+              />
+              <h2 className={media.windowTitle}>{title}</h2>
+              <InlineStack gap="200">
+                <Button icon={FolderAddIcon} disabled={!located || searching || newFolderName !== null} onClick={() => setNewFolderName("")}>
                   Nouveau dossier
                 </Button>
+                <Button variant="primary" icon={UploadIcon} loading={upload !== null} disabled={!located} onClick={() => fileInput.current?.click()}>
+                  Ajouter des fichiers
+                </Button>
               </InlineStack>
-              {newFolderName !== null ? (
-                <Form onSubmit={() => void submitNewFolder()}>
-                  <BlockStack gap="200">
-                    <TextField
-                      label="Nom du dossier"
-                      value={newFolderName}
-                      onChange={(value) => {
-                        setNewFolderName(value);
-                        setNewFolderError(null);
-                      }}
-                      error={newFolderError ?? undefined}
-                      autoComplete="off"
-                      maxLength={120}
-                      autoFocus
-                      disabled={creatingFolder}
-                      helpText={
-                        folderListing.path.length > 0
-                          ? `Sera cree dans ${folderListing.path.map((part) => part.name).join(" / ")}.`
-                          : "Sera cree dans la bibliotheque."
-                      }
-                    />
-                    <InlineStack gap="200">
-                      <Button submit variant="primary" loading={creatingFolder} disabled={!newFolderName.trim()}>
-                        Creer
+              <input
+                ref={fileInput}
+                type="file"
+                multiple
+                accept={imagesOnly ? "image/*" : ACCEPT}
+                hidden
+                onChange={(event) => {
+                  const added = Array.from(event.target.files ?? []);
+                  event.target.value = "";
+                  void addFiles(added);
+                }}
+              />
+            </div>
+
+            <div className={media.toolbar}>
+              <div className={media.search}>
+                <div className={media.searchField}>
+                  <TextField
+                    label="Rechercher un fichier ou un dossier"
+                    labelHidden
+                    value={search}
+                    onChange={setSearch}
+                    autoComplete="off"
+                    prefix={<Icon source={SearchIcon} />}
+                    placeholder="Rechercher partout"
+                    clearButton
+                    onClearButtonClick={() => setSearch("")}
+                  />
+                </div>
+              </div>
+              {imagesOnly ? null : (
+                <div className={media.filters} role="group" aria-label="Filtrer par type">
+                  <ButtonGroup variant="segmented">
+                    {FILTERS.map((option) => (
+                      <Button key={option.value} pressed={filter === option.value} onClick={() => setFilter(option.value)}>
+                        {option.label}
                       </Button>
-                      <Button disabled={creatingFolder} onClick={() => closeNewFolderForm()}>
-                        Annuler
-                      </Button>
+                    ))}
+                  </ButtonGroup>
+                </div>
+              )}
+            </div>
+
+            {newFolderName !== null ? (
+              <form className={styles.newFolder} onSubmit={(event) => void submitNewFolder(event)}>
+                <div className={styles.newFolderField}>
+                  <TextField
+                    label="Nom du dossier"
+                    labelHidden
+                    placeholder="Nom du dossier"
+                    value={newFolderName}
+                    onChange={(value) => {
+                      setNewFolderName(value);
+                      setNewFolderError(null);
+                    }}
+                    error={newFolderError ?? undefined}
+                    helpText={`Sera créé dans ${path.length ? path.map((part) => part.name).join(" / ") : "la bibliothèque"}.`}
+                    autoComplete="off"
+                    maxLength={120}
+                    autoFocus
+                    disabled={creatingFolder}
+                  />
+                </div>
+                <Button submit variant="primary" loading={creatingFolder} disabled={!newFolderName.trim()}>Créer</Button>
+                <Button disabled={creatingFolder} onClick={() => setNewFolderName(null)}>Annuler</Button>
+              </form>
+            ) : null}
+
+            <div className={styles.body}>
+              <nav className={styles.sidebar} aria-label="Dossiers principaux">
+                <p className={media.sidebarTitle}>Emplacements</p>
+                <ul>
+                  {sidebarEntry(null, "Bibliothèque")}
+                  {sidebar.map((folder) => sidebarEntry(folder.id, folder.name, folder.kind !== "container"))}
+                </ul>
+              </nav>
+
+              <div className={styles.content}>
+                {pending ? (
+                  <Banner
+                    tone="critical"
+                    title={pending.type === "file" ? `Supprimer « ${pending.item.name} » ?` : `Supprimer le dossier « ${pending.folder.name} » ?`}
+                    action={{ content: "Supprimer", loading: deleting, onAction: () => void confirmDelete() }}
+                    secondaryAction={{ content: "Annuler", onAction: () => { if (!deleting) setPending(null); } }}
+                  >
+                    <p>
+                      {pending.type === "folder"
+                        ? "Le dossier et ses sous-dossiers vides seront supprimés."
+                        : inUse.has(pending.item.url)
+                          ? "Ce fichier est utilisé ici. La suppression est définitive."
+                          : "La suppression est définitive : les pages et produits qui utilisent ce fichier ne l’afficheront plus."}
+                    </p>
+                  </Banner>
+                ) : null}
+
+                {upload ? (
+                  <div className={media.uploadPanel}>
+                    <InlineStack align="space-between" blockAlign="center" gap="200" wrap={false}>
+                      <div className={media.truncate} role="status">
+                        <Text as="span" fontWeight="medium">{`Envoi ${upload.index} sur ${upload.count} : ${upload.name}`}</Text>
+                      </div>
+                      <Text as="span" variant="bodySm" tone="subdued" numeric>{`${upload.percent} %`}</Text>
                     </InlineStack>
-                  </BlockStack>
-                </Form>
-              ) : null}
-            </BlockStack>
-          )}
-          {folderListing.folders.length > 0 ? (
-            <div className={folderStyles.folderGrid}>
-              {folderListing.folders.map((folder) => (
-                <div key={folder.id} className={folderStyles.folderCard} style={{ flexWrap: "wrap" }}>
-                  <button type="button" className={folderStyles.folderOpen} onClick={() => openFolder(folder.id)}>
-                    <Icon source={FolderIcon} tone="subdued" />
-                    <span style={{ minWidth: 0 }}>
-                      <Text as="p" variant="bodyMd" fontWeight="medium">
-                        <span className={folderStyles.folderName}>{folder.name}</span>
-                      </Text>
-                      <Text as="p" variant="bodySm" tone="subdued">
-                        {folder.folderCount > 0
-                          ? `${folder.folderCount} dossier(s)`
-                          : `${folder.mediaCount} fichier(s)`}
-                      </Text>
-                    </span>
-                  </button>
-                  {folder.kind !== "container" && confirmingId !== folder.id ? (
-                    <Button
-                      icon={DeleteIcon}
-                      variant="tertiary"
-                      tone="critical"
-                      accessibilityLabel={`Supprimer le dossier ${folder.name}`}
-                      disabled={deletingId !== null}
-                      onClick={() => setConfirmingId(folder.id)}
+                    <ProgressBar progress={upload.percent} tone="highlight" size="small" />
+                  </div>
+                ) : null}
+
+                <div aria-live="polite">
+                  {success ? (
+                    <Banner
+                      tone="success"
+                      title={success}
+                      action={undo ? { content: "Annuler le déplacement", onAction: () => void undoMove() } : undefined}
+                      onDismiss={() => {
+                        setSuccess(null);
+                        setUndo(null);
+                      }}
                     />
-                  ) : null}
-                  {confirmingId === folder.id ? (
-                    <div style={{ flexBasis: "100%" }}>
-                      <BlockStack gap="100">
-                        <Text as="p" variant="bodySm">
-                          Supprimer ce dossier et ses sous-dossiers vides ?
-                        </Text>
-                        <InlineStack gap="200">
-                          <Button
-                            size="slim"
-                            variant="primary"
-                            tone="critical"
-                            loading={deletingId === folder.id}
-                            onClick={() => void deleteFolder(folder)}
-                          >
-                            Supprimer
-                          </Button>
-                          <Button size="slim" disabled={deletingId === folder.id} onClick={() => setConfirmingId(null)}>
-                            Annuler
-                          </Button>
-                        </InlineStack>
-                      </BlockStack>
-                    </div>
                   ) : null}
                 </div>
-              ))}
-            </div>
-          ) : null}
-          {(folderListing.meta?.totalPages ?? 1) > 1 ? (
-            <InlineStack align="space-between" blockAlign="center">
-              <Text as="p" tone="subdued">
-                {`Dossiers : page ${folderListing.meta?.page} / ${folderListing.meta?.totalPages} - ${folderListing.meta?.total} dossier(s)`}
-              </Text>
-              <Pagination
-                type="table"
-                accessibilityLabel="Pages de dossiers"
-                hasPrevious={(folderListing.meta?.page ?? 1) > 1}
-                hasNext={(folderListing.meta?.page ?? 1) < (folderListing.meta?.totalPages ?? 1)}
-                onPrevious={() => setFolderPage((folderListing.meta?.page ?? 1) - 1)}
-                onNext={() => setFolderPage((folderListing.meta?.page ?? 1) + 1)}
-              />
-            </InlineStack>
-          ) : null}
+                {problems.length ? (
+                  <Banner tone="critical" onDismiss={() => setProblems([])}>
+                    <ul className={media.problemList}>
+                      {problems.map((problem, index) => <li key={index}>{problem}</li>)}
+                    </ul>
+                  </Banner>
+                ) : null}
+                {loadError ? <Banner tone="critical" title={loadError} action={{ content: "Réessayer", onAction: reload }} /> : null}
 
-          {loading || !ready ? (
-            <Box padding="400">
-              <InlineStack align="center">
-                <Spinner accessibilityLabel="Chargement des medias" />
-              </InlineStack>
-            </Box>
-          ) : availableItems.length === 0 ? (
-            <Text as="p" tone="subdued">
-              {!searching && folderListing.folders.length > 0
-                ? "Ouvrez un dossier pour voir ses fichiers."
-                : imagesOnly ? "Aucune image trouvée sur cette page." : "Aucun media trouve."}
-            </Text>
-          ) : (
-            <div className={styles.grid}>
-              {availableItems.map((item) => {
-                const kind = detectKind(item);
-                const selectedCard = multiple
-                  ? selectedItems.has(item.id)
-                  : selectedId === item.id;
-
-                return (
-                  <div key={item.id}>
-                    <button
-                      type="button"
-                      aria-pressed={selectedCard}
-                      className={`${styles.cardButton} ${
-                        selectedCard ? styles.cardButtonSelected : ""
-                      }`}
-                      onClick={() => {
-                        if (multiple) {
-                          setSelectedItems((prev) => {
-                            const next = new Map(prev);
-                            if (next.has(item.id)) {
-                              next.delete(item.id);
-                            } else {
-                              next.set(item.id, item);
-                            }
-                            return next;
-                          });
-                          return;
-                        }
-                        setSelected(item);
-                      }}
-                    >
-                      {kind === "image" ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={item.url}
-                          alt={item.altText ?? item.name}
-                          className={styles.preview}
-                          loading="lazy"
-                        />
-                      ) : (
-                        <Box
-                          minHeight="120px"
-                          background="bg-surface-secondary"
-                          borderColor="border"
-                        >
-                          <InlineStack align="center" blockAlign="center">
-                            <Box padding="400">
-                              <Icon source={kind === "video" ? PlayIcon : FileIcon} />
-                            </Box>
-                          </InlineStack>
-                        </Box>
-                      )}
-                      <div className={styles.meta}>
-                        <Text as="p" variant="bodySm" fontWeight="medium">
-                          <span className={styles.name}>{item.name}</span>
-                        </Text>
-                      </div>
-                    </button>
-                    <Box paddingBlockStart="100">
-                      {confirmingId === item.id ? (
-                        <BlockStack gap="100">
-                          <Text as="p" variant="bodySm">
-                            {safeSelectedUrls.includes(item.url) || selectedUrl === item.url
-                              ? "Ce fichier est utilise ici. Le supprimer definitivement ?"
-                              : "Supprimer definitivement ? Les pages et produits qui l'utilisent ne l'afficheront plus."}
-                          </Text>
-                          <InlineStack gap="200">
-                            <Button
-                              size="slim"
-                              variant="primary"
-                              tone="critical"
-                              loading={deletingId === item.id}
-                              onClick={() => void deleteFile(item)}
+                <section aria-label="Contenu du dossier" aria-busy={loading}>
+                  {loading ? <span className={media.srOnly} role="status">Chargement des médias</span> : null}
+                  {!listing && folders.key !== foldersKey ? <SkeletonBodyText lines={2} /> : null}
+                  <ul className={media.icons}>
+                    {folderList.map((folder) => (
+                      <li
+                        key={folder.id}
+                        className={media.item}
+                        {...(folder.kind === "container" ? {} : drag.dropProps(`grid:${folder.id}`, { id: folder.id, name: folder.name }))}
+                      >
+                        <button type="button" className={media.itemButton} title={folder.name} onClick={() => openFolder(folder.id)}>
+                          <span className={media.art}>
+                            <FolderShape />
+                          </span>
+                          <span className={media.name}>{folder.name}</span>
+                          <span className={media.info}>
+                            {folder.folderCount > 0
+                              ? plural(folder.folderCount, "dossier")
+                              : folder.mediaCount > 0 ? plural(folder.mediaCount, "fichier") : "Vide"}
+                          </span>
+                        </button>
+                        {canDelete(folder) ? (
+                          <span className={media.menu}>
+                            <ActionsMenu
+                              label={`Actions du dossier ${folder.name}`}
+                              items={[
+                                { content: "Ouvrir", icon: FolderIcon, onAction: () => openFolder(folder.id) },
+                                { content: "Supprimer", icon: DeleteIcon, destructive: true, onAction: () => setPending({ type: "folder", folder }) },
+                              ]}
+                            />
+                          </span>
+                        ) : null}
+                      </li>
+                    ))}
+                    {loading
+                      ? Array.from({ length: 8 }, (_, index) => <li key={index} className={media.skeleton} aria-hidden="true" />)
+                      : visibleItems.map((item) => {
+                          const kind = detectKind(item);
+                          const chosen = selected.has(item.id);
+                          return (
+                            <li
+                              key={item.id}
+                              className={`${media.item} ${chosen ? media.itemSelected : ""} ${drag.dragging.has(item.id) ? media.itemDragged : ""}`}
+                              // A ticked file takes the other ticked ones along.
+                              {...drag.dragProps(() => (chosen ? visibleItems.filter((entry) => selected.has(entry.id)) : [item]))}
                             >
-                              Supprimer
-                            </Button>
-                            <Button size="slim" disabled={deletingId === item.id} onClick={() => setConfirmingId(null)}>
-                              Annuler
-                            </Button>
-                          </InlineStack>
-                        </BlockStack>
-                      ) : (
-                        <Button
-                          icon={DeleteIcon}
-                          variant="tertiary"
-                          tone="critical"
-                          accessibilityLabel={`Supprimer ${item.name}`}
-                          disabled={deletingId !== null}
-                          onClick={() => setConfirmingId(item.id)}
-                        >
-                          Supprimer
-                        </Button>
-                      )}
-                    </Box>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                              <button
+                                type="button"
+                                className={media.itemButton}
+                                title={item.name}
+                                aria-pressed={chosen}
+                                aria-label={`${item.name}, ${KIND_LABELS[kind]}, ${formatBytes(item.fileSize)}`}
+                                onClick={() => toggle(item)}
+                                // A double-click picks the file at once when only one is wanted.
+                                onDoubleClick={multiple ? undefined : () => confirm([item])}
+                              >
+                                <span className={media.art}>
+                                  {kind === "image" ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img src={item.url} alt="" className={media.thumb} loading="lazy" draggable={false} />
+                                  ) : (
+                                    <span className={media.document}>
+                                      <Icon source={kind === "video" ? PlayIcon : FileIcon} />
+                                      <span>{extensionOf(item)}</span>
+                                    </span>
+                                  )}
+                                </span>
+                                <span className={media.name}>{item.name}</span>
+                                <span className={media.info}>{formatBytes(item.fileSize)}</span>
+                              </button>
+                              {multiple ? (
+                                <span className={media.check}>
+                                  <Checkbox label={`Sélectionner ${item.name}`} labelHidden checked={chosen} onChange={() => toggle(item)} />
+                                </span>
+                              ) : null}
+                              <span className={media.menu}>
+                                <ActionsMenu
+                                  label={`Actions du fichier ${item.name}`}
+                                  items={[
+                                    { content: "Ouvrir dans un nouvel onglet", icon: ExternalIcon, url: item.url, external: true, target: "_blank" },
+                                    { content: "Supprimer", icon: DeleteIcon, destructive: true, onAction: () => setPending({ type: "file", item }) },
+                                  ]}
+                                />
+                              </span>
+                            </li>
+                          );
+                        })}
+                  </ul>
 
-          <InlineStack align="end">
-            <Pagination
-              type="table"
-              hasPrevious={page > 1}
-              hasNext={page < totalPages}
-              onPrevious={() => setPage((prev) => Math.max(1, prev - 1))}
-              onNext={() => setPage((prev) => Math.min(totalPages, prev + 1))}
-            />
-          </InlineStack>
-        </BlockStack>
+                  {response && !visibleItems.length && !folderList.length ? (
+                    <div className={media.empty}>
+                      <span className={media.emptyIcon} aria-hidden="true">
+                        <Icon source={searching ? SearchIcon : ImageIcon} />
+                      </span>
+                      <Text as="p" variant="headingSm">
+                        {items.length
+                          ? "Aucun fichier de ce type sur cette page"
+                          : searching ? "Aucun résultat" : folderId ? "Ce dossier est vide" : "La bibliothèque est vide"}
+                      </Text>
+                      <Text as="p" tone="subdued">
+                        {items.length ? "Choisissez un autre type." : searching ? "Essayez un autre nom." : "Glissez des fichiers ici pour les ajouter."}
+                      </Text>
+                    </div>
+                  ) : null}
+
+                  {folderMeta && folderMeta.totalPages > 1 ? (
+                    <div className={media.pager}>
+                      <NumberedPager label="Dossiers" page={folderMeta.page} totalPages={folderMeta.totalPages} onChange={setFolderPage} />
+                    </div>
+                  ) : null}
+                  {response && response.meta.totalPages > 1 ? (
+                    <div className={media.pager}>
+                      <NumberedPager label="Fichiers" page={response.meta.page} totalPages={response.meta.totalPages} onChange={setPage} />
+                    </div>
+                  ) : null}
+                </section>
+              </div>
+            </div>
+
+            {searching ? (
+              <p className={media.pathBar}>{`Résultats pour « ${debouncedSearch} » dans tous les dossiers.`}</p>
+            ) : (
+              <nav aria-label="Chemin du dossier" className={media.pathBar}>
+                <ol className={media.crumbs}>
+                  {[{ id: null as string | null, name: "Bibliothèque" }, ...path].map((part, index) => (
+                    <li key={part.id ?? "root"}>
+                      <button
+                        type="button"
+                        className={media.crumb}
+                        aria-current={index === path.length ? "page" : undefined}
+                        onClick={() => openFolder(part.id)}
+                        {...drag.dropProps(`path:${part.id}`, { id: part.id, name: part.name })}
+                      >
+                        {part.name}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </nav>
+            )}
+
+            <div className={styles.statusBar}>
+              <span role="status">
+                {[
+                  folderMeta?.total ? plural(folderMeta.total, "dossier") : null,
+                  response ? plural(response.meta.total, "fichier") : null,
+                  picked.length ? `${picked.length} sélectionné${picked.length > 1 ? "s" : ""}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+              </span>
+              {multiple && picked.length ? (
+                <Button variant="plain" onClick={() => setSelected(new Map())}>Tout désélectionner</Button>
+              ) : (
+                <span className={media.hint}>Glissez des fichiers sur un dossier pour les déplacer</span>
+              )}
+            </div>
+          </div>
+
+          {dragging ? (
+            <div className={media.dropOverlay} aria-hidden="true">
+              <p>{`Déposez pour ajouter à ${drag.over?.name ?? (path.length ? path[path.length - 1].name : "la bibliothèque")}`}</p>
+            </div>
+          ) : null}
+        </div>
       </Modal.Section>
     </Modal>
   );

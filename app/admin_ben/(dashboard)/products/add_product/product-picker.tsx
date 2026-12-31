@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { LoaderCircle, X } from "lucide-react";
 
-import { getProductById, getProducts, type ProductListItem } from "@/lib/api/products";
+import { getProductForAdmin, getProducts, type ProductListItem } from "@/lib/api/products";
 
 const PAGE_SIZE = 30;
 
@@ -67,7 +67,7 @@ export function ProductPicker({ title, helpText, value, onChange, excludeId, cat
     const missing = value.filter((id) => !(id in names));
     if (missing.length === 0) return;
     let active = true;
-    void Promise.allSettled(missing.map((id) => getProductById(id))).then((settled) => {
+    void Promise.allSettled(missing.map((id) => getProductForAdmin(id))).then((settled) => {
       if (!active) return;
       setNames((current) => {
         const next = { ...current };

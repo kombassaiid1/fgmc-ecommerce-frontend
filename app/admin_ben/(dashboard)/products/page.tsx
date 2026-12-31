@@ -546,7 +546,8 @@ function AdminProductsList({
       (entry) => (entry.categoryId ?? entry.category?.id) === product.mainCategoryId,
     )?.category;
     const category = mainCategory ?? product.categories?.[0]?.category;
-    return category?.slug ? `/${category.slug}/${product.slug}` : `/${product.slug}`;
+    // ".html" tells a product without category (/name.html) from a category (/name).
+    return category?.slug ? `/${category.slug}/${product.slug}.html` : `/${product.slug}.html`;
   };
 
   /* ---------------------------------------------------------------------- */

@@ -14,7 +14,7 @@ import {
 } from "@shopify/polaris";
 import { getCategories, type Category } from "@/lib/api/categories";
 import {
-  getProductById,
+  getProductForAdmin,
   getProducts,
   type ProductListItem,
 } from "@/lib/api/products";
@@ -134,7 +134,7 @@ export function SparePartsPicker({ value, onChange, excludeId, selectionLabel }:
     const missing = value.filter((id) => !known.has(id));
     if (missing.length === 0) return;
     let active = true;
-    Promise.allSettled(missing.map((id) => getProductById(id))).then((settled) => {
+    Promise.allSettled(missing.map((id) => getProductForAdmin(id))).then((settled) => {
       if (!active) return;
       const found: KnownProduct[] = [];
       settled.forEach((entry, index) => {

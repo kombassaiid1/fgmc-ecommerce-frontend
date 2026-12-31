@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Plus, X } from "lucide-react";
 
 import { SparePartsDialog } from "@/app/admin_ben/(dashboard)/products/spare-parts-dialog";
-import { getProductById } from "@/lib/api/products";
+import { getProductForAdmin } from "@/lib/api/products";
 
 type Props = {
   label: string;
@@ -26,7 +26,7 @@ export function ProductLinkTargets({ label, helpText, value, onChange, excludeId
     const missing = value.filter((id) => !(id in titles));
     if (missing.length === 0) return;
     let active = true;
-    void Promise.allSettled(missing.map((id) => getProductById(id))).then((settled) => {
+    void Promise.allSettled(missing.map((id) => getProductForAdmin(id))).then((settled) => {
       if (!active) return;
       setTitles((current) => {
         const next = { ...current };

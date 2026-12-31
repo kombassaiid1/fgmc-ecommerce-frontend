@@ -7,6 +7,7 @@ import { X } from "lucide-react";
 export function Modal({
   title,
   wide,
+  className,
   busy,
   onClose,
   footer,
@@ -14,6 +15,7 @@ export function Modal({
 }: {
   title: string;
   wide?: boolean;
+  className?: string;
   /** While true the dialog cannot be closed. */
   busy?: boolean;
   onClose: () => void;
@@ -32,7 +34,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className={wide ? "pm pm-dialog is-wide" : "pm pm-dialog"}
+      className={["pm pm-dialog", wide && "is-wide", className].filter(Boolean).join(" ")}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();

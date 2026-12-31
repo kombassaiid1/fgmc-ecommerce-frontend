@@ -20,7 +20,7 @@ export function relayedPath(method: string | undefined, path: string): string | 
   if (verb === "DELETE" && isMediaRelayPath(path)) return `/frontend-api/admin/backend/${path.replace(/^\/+/, "")}`;
   if (!ADMIN_RELAY_ROOTS.includes(root)) return null;
   // Reading goes direct, except for the areas whose lists need the admin's session.
-  const privateRead = PRIVATE_READ_ROOTS.includes(root) || /^\/?products\/(creators\?|[^/?]+\/history$)/.test(path);
+  const privateRead = PRIVATE_READ_ROOTS.includes(root) || /^\/?products\/(creators\?|[^/?]+\/(history|admin)$)/.test(path);
   if (!WRITES.includes(verb) && !(verb === "GET" && privateRead)) return null;
   // The storefront's coupon check is public and stays direct.
   if (root === "coupons" && /^\/?coupons\/validate/.test(path)) return null;

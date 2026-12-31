@@ -14,7 +14,6 @@ export const brandsBlock: ComponentConfig<BrandsProps> = {
   fields: {
     // ---- Content
     title: { type: "text", label: "Titre de la section (vide = aucun)" },
-    captionPrefix: { type: "text", label: "Texte avant le nom de la marque (vide = le nom seul)" },
     maxBrands: { type: "number", label: "Nombre maximum de marques", min: 1, max: 100 },
     sort: {
       type: "radio",
@@ -24,7 +23,6 @@ export const brandsBlock: ComponentConfig<BrandsProps> = {
         { label: "Les plus fournies", value: "products" },
       ],
     },
-    hideWithoutLogo: { type: "radio", label: "Masquer les marques sans logo", options: yesNoOptions },
     columns: {
       type: "select",
       label: "Logos visibles (ordinateur)",
@@ -43,15 +41,6 @@ export const brandsBlock: ComponentConfig<BrandsProps> = {
     showProgress: { type: "radio", label: "Ligne de progression", options: yesNoOptions },
 
     // ---- Style
-    shape: {
-      type: "radio",
-      label: "Forme des logos",
-      options: [
-        { label: "Ronds", value: "round" },
-        { label: "Simples", value: "plain" },
-      ],
-    },
-    circleSize: { type: "number", label: "Taille des cercles (px)", min: 64, max: 200 },
     greyLogos: {
       type: "radio",
       label: "Logos en gris jusqu’au survol",

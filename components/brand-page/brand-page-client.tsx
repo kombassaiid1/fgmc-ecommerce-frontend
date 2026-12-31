@@ -700,9 +700,9 @@ export function BrandPageClient({ slug }: { slug: string }) {
           </div>
           {/* The brand's logo, on a white label like the ones sewn into garments. */}
           {brandLogo ? (
-            <span className="hidden h-24 w-44 shrink-0 place-items-center rounded-[4px] bg-white p-3 sm:grid lg:h-28 lg:w-52">
+            <span className="relative hidden shrink-0 rounded-xl bg-white p-5 shadow-[0_18px_30px_-14px_rgba(0,0,0,0.55)] after:pointer-events-none after:absolute after:inset-1.5 after:rounded-lg after:border after:border-dashed after:border-[var(--cat-ink)]/25 sm:block">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={getImageUrl(brandLogo)} alt={`Logo ${brandTitle}`} className="max-h-full max-w-full object-contain" />
+              <img src={getImageUrl(brandLogo)} alt={`Logo ${brandTitle}`} className="block h-16 w-auto min-w-16 max-w-44 object-contain lg:h-20 lg:max-w-52" />
             </span>
           ) : null}
         </div>

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Loader2, X } from "lucide-react";
 
-import { getProductById, getProducts, type ProductListItem } from "@/lib/api/products";
+import { getProductForAdmin, getProducts, type ProductListItem } from "@/lib/api/products";
 import { Modal } from "./modal";
 
 const PAGE_SIZE = 30;
@@ -51,12 +51,12 @@ export function SparePartsDialog({
     let active = true;
     const current = startIds
       ? Promise.resolve(startIds)
-      : getProductById(productId ?? "").then((details) => details.sparePartIds ?? []);
+      : getProductForAdmin(productId ?? "").then((details) => details.sparePartIds ?? []);
     current
       .then(async (ids) => {
         if (!active) return;
         setValue(ids);
-        const settled = await Promise.allSettled(ids.map((id) => getProductById(id)));
+        const settled = await Promise.allSettled(ids.map((id) => getProductForAdmin(id)));
         if (!active) return;
         setNames((known) => ({
           ...known,

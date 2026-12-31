@@ -8,7 +8,6 @@ import {
   ButtonGroup,
   Icon,
   InlineStack,
-  Pagination,
   ProgressBar,
   SkeletonBodyText,
   Text,
@@ -34,6 +33,7 @@ import {
 } from "@/lib/api/media";
 import { canDelete, canRename, FileItem, FolderItem, FolderShape, hasContent } from "./finder-items";
 import { MediaDialogs, type MediaDialog } from "./media-dialogs";
+import { NumberedPager } from "./numbered-pager";
 import { ACCEPT, errorMessage, isAccepted, kindOf, plural, type MediaKind } from "./media-utils";
 import { useItemDrag, type DropTarget } from "./use-item-drag";
 import { useMediaUpload } from "./use-media-upload";
@@ -569,26 +569,12 @@ function MediaLibrary() {
 
               {folderMeta && folderMeta.totalPages > 1 ? (
                 <div className={styles.pager}>
-                  <Pagination
-                    accessibilityLabel="Pages de dossiers"
-                    label={`Dossiers : page ${folderMeta.page} sur ${folderMeta.totalPages}`}
-                    hasPrevious={folderMeta.page > 1}
-                    hasNext={folderMeta.page < folderMeta.totalPages}
-                    onPrevious={() => setFolderPage(folderMeta.page - 1)}
-                    onNext={() => setFolderPage(folderMeta.page + 1)}
-                  />
+                  <NumberedPager label="Dossiers" page={folderMeta.page} totalPages={folderMeta.totalPages} onChange={setFolderPage} />
                 </div>
               ) : null}
               {response && response.meta.totalPages > 1 ? (
                 <div className={styles.pager}>
-                  <Pagination
-                    accessibilityLabel="Pages de fichiers"
-                    label={`Fichiers : page ${response.meta.page} sur ${response.meta.totalPages}`}
-                    hasPrevious={response.meta.hasPreviousPage}
-                    hasNext={response.meta.hasNextPage}
-                    onPrevious={() => goToPage(Math.max(1, page - 1))}
-                    onNext={() => goToPage(page + 1)}
-                  />
+                  <NumberedPager label="Fichiers" page={response.meta.page} totalPages={response.meta.totalPages} onChange={goToPage} />
                 </div>
               ) : null}
             </section>

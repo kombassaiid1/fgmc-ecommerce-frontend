@@ -27,7 +27,7 @@ import { DateTimeField } from "@/components/admin/date-time-field";
 import { CouponTicket, TiltStage } from "@/components/admin/coupon-ticket";
 import { createCoupon, createCouponsInBulk, updateCoupon, type Coupon, type CouponType } from "@/lib/api/coupons";
 import { ApiError } from "@/lib/api/http-client";
-import { getProductById, getProducts } from "@/lib/api/products";
+import { getProductForAdmin, getProducts } from "@/lib/api/products";
 import {
   EMPTY_FORM,
   conditionsOf,
@@ -168,7 +168,7 @@ export function CouponEditor({ mode, coupon, template }: Props) {
     const missing = chosenProducts.filter((id) => !(id in productNames));
     if (missing.length === 0) return;
     let cancelled = false;
-    void Promise.allSettled(missing.map((id) => getProductById(id))).then((results) => {
+    void Promise.allSettled(missing.map((id) => getProductForAdmin(id))).then((results) => {
       if (cancelled) return;
       setProductNames((previous) => {
         const next = { ...previous };

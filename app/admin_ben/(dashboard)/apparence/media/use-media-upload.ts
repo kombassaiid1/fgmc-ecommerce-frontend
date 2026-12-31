@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
 
-import { getMediaUploadProgress, uploadMedia } from "@/lib/api/media";
+import { getMediaUploadProgress, uploadMedia, type MediaItem, type MediaOwner } from "@/lib/api/media";
 import { errorMessage } from "./media-utils";
 
 export type UploadState = { percent: number; index: number; count: number; name: string; message: string };
-export type UploadResult = { uploaded: number; failures: { name: string; reason: string }[] };
+export type UploadResult = { uploaded: number; items: MediaItem[]; failures: { name: string; reason: string }[] };
 
 function createUploadId() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
@@ -16,13 +16,13 @@ export function useMediaUpload() {
   const [upload, setUpload] = useState<UploadState | null>(null);
   const running = useRef(false);
 
-  const uploadFiles = async (files: File[], folderId: string | null): Promise<UploadResult | null> => {
+  const uploadFiles = async (files: File[], folderId: string | null, owner?: MediaOwner): Promise<UploadResult | null> => {
     if (files.length === 0 || running.current) return null;
     running.current = true;
 
     const totalBytes = files.reduce((sum, file) => sum + Math.max(file.size, 1), 0);
     let doneBytes = 0;
-    const result: UploadResult = { uploaded: 0, failures: [] };
+    const result: UploadResult = { uploaded: 0, items: [], failures: [] };
 
     try {
       for (let index = 0; index < files.length; index += 1) {
@@ -55,7 +55,7 @@ export function useMediaUpload() {
         })();
 
         try {
-          await uploadMedia({ file, folderId: folderId ?? undefined }, { uploadId, fileSize });
+          result.items.push(await uploadMedia({ file, owner, folderId: folderId ?? undefined }, { uploadId, fileSize }));
           result.uploaded += 1;
         } catch (uploadError) {
           result.failures.push({ name: file.name, reason: errorMessage(uploadError, "Envoi impossible.") });
