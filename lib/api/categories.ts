@@ -204,6 +204,15 @@ export async function updateCategory(
   });
 }
 
+/** Saves the order of the categories that share a parent (null for the main ones). */
+export async function reorderCategories(parentId: string | null, ids: string[]): Promise<void> {
+  await apiRequest<{ count: number }>({
+    path: "/categories/reorder",
+    method: "POST",
+    body: JSON.stringify({ parentId, ids }),
+  });
+}
+
 export async function deleteCategory(id: string): Promise<void> {
   await apiRequest<void>({
     path: `/categories/${id}`,

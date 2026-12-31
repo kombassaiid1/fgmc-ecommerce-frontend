@@ -1,7 +1,35 @@
 "use client";
 
-import { AlertCircle, CheckCircle2, Info, Loader2, TriangleAlert } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { AlertCircle, Check, CheckCircle2, Info, Loader2, TriangleAlert, X } from "lucide-react";
 import { Toaster as Sonner } from "sonner";
+
+/**
+ * The back office's notifications: a navy patch with a running stitch, at the bottom centre. The icon's disc
+ * carries the kind of message: yellow tape for a success, red thread for an error.
+ */
+const ADMIN_TOASTS = {
+  unstyled: true,
+  classNames: {
+    toast:
+      "flex w-full items-center gap-3 rounded-2xl bg-[#102a5c] py-3 pl-3 pr-2.5 text-white shadow-[0_18px_36px_-16px_rgba(15,31,69,0.75)] outline-1 -outline-offset-[5px] outline-dashed outline-white/30",
+    success: "[&_[data-icon]]:bg-[#ffd23f] [&_[data-icon]]:text-[#102a5c]",
+    error: "[&_[data-icon]]:bg-[#d6202e] [&_[data-icon]]:text-white",
+    warning: "[&_[data-icon]]:bg-[#ffd23f] [&_[data-icon]]:text-[#102a5c]",
+    info: "[&_[data-icon]]:bg-white/15 [&_[data-icon]]:text-white",
+    loading: "[&_[data-icon]]:bg-white/15 [&_[data-icon]]:text-white",
+    icon: "relative grid size-9 shrink-0 place-items-center rounded-full bg-white/15",
+    content: "flex min-w-0 flex-1 flex-col gap-0.5",
+    title: "text-sm font-semibold leading-snug",
+    description: "text-[13px] leading-snug text-white/75",
+    actionButton:
+      "inline-flex min-h-9 shrink-0 cursor-pointer items-center rounded-full bg-white px-4 text-[13px] font-semibold text-[#102a5c] focus-visible:outline-2 focus-visible:outline-[#ffd23f]",
+    cancelButton:
+      "inline-flex min-h-9 shrink-0 cursor-pointer items-center rounded-full px-3 text-[13px] font-medium text-white/75 hover:bg-white/10",
+    closeButton:
+      "!static order-last grid !size-8 shrink-0 !transform-none cursor-pointer place-items-center !rounded-full !border-0 !bg-transparent !text-white/60 transition-colors duration-200 hover:!bg-white/10 hover:!text-white focus-visible:outline-2 focus-visible:outline-[#ffd23f]",
+  },
+};
 
 /**
  * The shop's notifications: a small white ticket with a coloured edge, in the same blue, red and
@@ -9,19 +37,22 @@ import { Toaster as Sonner } from "sonner";
  * or the cart button, and on a phone they take the width of the screen.
  */
 export function Toaster() {
+  const admin = /(^|\/)admin_ben(\/|$)/.test(usePathname() ?? "");
+
   return (
     <Sonner
-      position="bottom-right"
+      position={admin ? "bottom-center" : "bottom-right"}
       closeButton
       visibleToasts={3}
       icons={{
-        success: <CheckCircle2 className="size-5" aria-hidden="true" />,
+        success: admin ? <Check className="size-5" strokeWidth={3} aria-hidden="true" /> : <CheckCircle2 className="size-5" aria-hidden="true" />,
         error: <AlertCircle className="size-5" aria-hidden="true" />,
         warning: <TriangleAlert className="size-5" aria-hidden="true" />,
         info: <Info className="size-5" aria-hidden="true" />,
         loading: <Loader2 className="size-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />,
+        close: <X className="size-4" aria-hidden="true" />,
       }}
-      toastOptions={{
+      toastOptions={admin ? ADMIN_TOASTS : {
         unstyled: true,
         classNames: {
           toast:

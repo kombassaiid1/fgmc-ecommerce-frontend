@@ -1,72 +1,147 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
-  Badge,
-  Banner,
-  BlockStack,
-  Box,
-  Button,
-  Card,
-  InlineStack,
-  Link,
-  ProgressBar,
-  Select,
-  Spinner,
-  Text,
-  TextField,
-} from "@shopify/polaris";
-import { ArrowDownIcon, ArrowUpIcon, RefreshIcon } from "@shopify/polaris-icons";
-import { GripVertical } from "lucide-react";
+  ArrowDownToLine,
+  ArrowUpToLine,
+  Check,
+  ChevronsUpDown,
+  GripVertical,
+  LayoutGrid,
+  List,
+  Loader2,
+  RefreshCw,
+  Search,
+  X,
+} from "lucide-react";
+import { Popover } from "radix-ui";
+import { toast } from "sonner";
 
 import { getCategories, type Category } from "@/lib/api/categories";
 import { getCategoryOrder, saveCategoryOrder, type CategoryOrderItem } from "@/lib/api/products";
-import styles from "./classer.module.css";
+import { pmFonts } from "../fonts";
+import { Modal } from "../modal";
+import "../products-table.css";
+import "../marques/brands.css";
+import "../categories/categories.css";
+import "./classer.css";
 
-/** Category options in tree order, children indented under their parent. */
-function categoryOptions(categories: Category[]) {
-  const byParent = new Map<string, Category[]>();
-  for (const category of categories) {
-    const key = category.parentCategoryId ?? "";
-    byParent.set(key, [...(byParent.get(key) ?? []), category]);
-  }
-  const rank = (category: Category) => category.position ?? Number.MAX_SAFE_INTEGER;
-  const sort = (list: Category[]) =>
-    [...list].sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title, "fr", { sensitivity: "base" }));
-  const options: { label: string; value: string }[] = [];
-  const walk = (parentId: string, depth: number, seen: Set<string>) => {
-    for (const category of sort(byParent.get(parentId) ?? [])) {
-      if (seen.has(category.id)) continue;
-      options.push({
-        label: `${depth > 0 ? `${"   ".repeat(depth)}↳ ` : ""}${category.title} (${category._count?.products ?? 0})`,
-        value: category.id,
-      });
-      walk(category.id, depth + 1, new Set([...seen, category.id]));
-    }
-  };
-  walk("", 0, new Set());
-  return options;
-}
+type Choice = { category: Category; depth: number; path: string };
+type View = "list" | "grid";
+/** An action that would throw away the unsaved order, waiting for a yes. */
+type Pending = { kind: "open"; id: string } | { kind: "sync" } | null;
 
-function pathOf(categoryId: string, byId: Map<string, Category>) {
-  const parts: string[] = [];
-  const seen = new Set<string>();
-  let cursor: string | null | undefined = categoryId;
-  while (cursor && !seen.has(cursor)) {
-    seen.add(cursor);
-    const category = byId.get(cursor);
-    if (!category) break;
-    parts.unshift(category.title);
-    cursor = category.parentCategoryId;
-  }
-  return parts.join(" \\ ");
-}
+const plain = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const many = (count: number, word: string) => `${count.toLocaleString("fr-FR")} ${word}${count > 1 ? "s" : ""}`;
+const messageOf = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
 
 function money(value: string) {
   const number = Number(value);
   return Number.isFinite(number)
     ? `${number.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
     : "—";
+}
+
+/** Every category in the shop's order, children after their parent, each with the path leading to it. */
+function inTreeOrder(categories: Category[]): Choice[] {
+  const byParent = new Map<string, Category[]>();
+  for (const category of categories) {
+    const key = category.parentCategoryId ?? "";
+    byParent.set(key, [...(byParent.get(key) ?? []), category]);
+  }
+  const last = Number.MAX_SAFE_INTEGER;
+  const seen = new Set<string>();
+  const walk = (parent: string, depth: number, path: string): Choice[] =>
+    [...(byParent.get(parent) ?? [])]
+      .sort((a, b) => (a.position ?? last) - (b.position ?? last) || a.title.localeCompare(b.title, "fr"))
+      .flatMap((category) => {
+        if (seen.has(category.id)) return [];
+        seen.add(category.id);
+        return [
+          { category, depth, path },
+          ...walk(category.id, depth + 1, path ? `${path} › ${category.title}` : category.title),
+        ];
+      });
+  return walk("", 0, "");
+}
+
+function Thumb({ image }: { image: string | null | undefined }) {
+  const [broken, setBroken] = useState<string | null>(null);
+  return (
+    <span className="cl-thumb" aria-hidden="true">
+      {image && broken !== image ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={image} alt="" loading="lazy" draggable={false} onError={() => setBroken(image)} />
+      ) : null}
+    </span>
+  );
+}
+
+function CategoryPicker({ choices, value, disabled, onChoose }: { choices: Choice[]; value: string; disabled: boolean; onChoose: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const current = choices.find((choice) => choice.category.id === value);
+  const wanted = plain(query.trim());
+  const results = wanted ? choices.filter((choice) => plain(`${choice.path} ${choice.category.title}`).includes(wanted)) : choices;
+
+  const choose = (id: string) => {
+    setOpen(false);
+    setQuery("");
+    onChoose(id);
+  };
+
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>
+        <button type="button" className="cl-picker" disabled={disabled}>
+          <span>
+            <small>{current ? current.path || "Rayon principal" : "Catégorie à classer"}</small>
+            <strong>{current ? current.category.title : "Choisir une catégorie"}</strong>
+          </span>
+          <ChevronsUpDown aria-hidden="true" />
+        </button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content className={`pm cl-pop ${pmFonts}`} align="start" sideOffset={6}>
+          <label className="br-search">
+            <span className="visually-hidden">Rechercher une catégorie</span>
+            <Search aria-hidden="true" />
+            <input
+              type="search"
+              className="pm-input"
+              placeholder="Rechercher une catégorie"
+              autoComplete="off"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && results[0]) choose(results[0].category.id);
+              }}
+            />
+          </label>
+          <ul>
+            {results.map(({ category, depth, path }) => (
+              <li key={category.id}>
+                <button
+                  type="button"
+                  aria-current={category.id === value}
+                  style={{ paddingLeft: wanted ? 10 : 10 + depth * 16 }}
+                  onClick={() => choose(category.id)}
+                >
+                  <span>
+                    {category.title}
+                    {wanted && path ? <small>{path}</small> : null}
+                  </span>
+                  <em>{(category._count?.products ?? 0).toLocaleString("fr-FR")}</em>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {results.length === 0 ? <p role="status">Aucune catégorie ne correspond.</p> : null}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
 }
 
 export default function ClassProductsPage() {
@@ -80,11 +155,16 @@ export default function ClassProductsPage() {
   const [syncing, setSyncing] = useState(false);
   const [syncProgress, setSyncProgress] = useState({ done: 0, total: 0 });
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [positionDrafts, setPositionDrafts] = useState<Record<string, string>>({});
-  const [dragId, setDragId] = useState<string | null>(null);
-  const [dropTarget, setDropTarget] = useState<{ id: string; after: boolean } | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [filter, setFilter] = useState("");
+  const [view, setView] = useState<View>("list");
+  const [pending, setPending] = useState<Pending>(null);
+  // The product being dragged, and where it would land.
+  const [drag, setDrag] = useState<string | null>(null);
+  const [drop, setDrop] = useState<{ id: string; after: boolean } | null>(null);
+  const pointerY = useRef(0);
+  // Only the category asked for last may fill the list.
+  const request = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -92,8 +172,8 @@ export default function ClassProductsPage() {
       .then((data) => {
         if (active) setCategories(data);
       })
-      .catch((loadError: unknown) => {
-        if (active) setError(loadError instanceof Error ? loadError.message : "Impossible de charger les categories.");
+      .catch((failure) => {
+        if (active) setError(messageOf(failure, "Impossible de charger les catégories."));
       })
       .finally(() => {
         if (active) setLoadingCategories(false);
@@ -103,108 +183,149 @@ export default function ClassProductsPage() {
     };
   }, []);
 
-  const byId = useMemo(() => new Map(categories.map((category) => [category.id, category])), [categories]);
-  const options = useMemo(
-    () => [{ label: "Choisir une categorie", value: "" }, ...categoryOptions(categories)],
-    [categories],
-  );
+  const choices = useMemo(() => inTreeOrder(categories), [categories]);
 
-  // The order as it will be saved: the row's place in the list is its position.
-  const orderChanged = rows.some((row, index) => row.id !== original[index]?.id);
+  // The order as it will be saved: a product's place in the list is its position.
+  const moved = useMemo(() => {
+    const before = new Map(original.map((row, index) => [row.id, index]));
+    return new Set(rows.filter((row, index) => before.get(row.id) !== index).map((row) => row.id));
+  }, [original, rows]);
+  const orderChanged = moved.size > 0;
   // Saving also tidies positions that have gaps or were never set, even when the order was not changed.
   const needsSave = orderChanged || rows.some((row, index) => row.position !== index);
-  const movedIds = useMemo(() => {
-    const originalIndex = new Map(original.map((row, index) => [row.id, index]));
-    return new Set(rows.filter((row, index) => originalIndex.get(row.id) !== index).map((row) => row.id));
-  }, [original, rows]);
+  const busy = saving || syncing || loadingRows;
+
+  // Leaving or reloading the page with an unsaved order asks first.
+  useEffect(() => {
+    if (!orderChanged) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [orderChanged]);
+
+  // Scrolls while a product is held near the top or bottom of the window; Escape lets go.
+  useEffect(() => {
+    if (!drag) return;
+    let frame = 0;
+    const scroll = () => {
+      const y = pointerY.current;
+      if (y < 90) window.scrollBy(0, -12);
+      else if (y > window.innerHeight - 90) window.scrollBy(0, 12);
+      frame = requestAnimationFrame(scroll);
+    };
+    frame = requestAnimationFrame(scroll);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setDrag(null);
+        setDrop(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [drag]);
 
   const load = async (id: string) => {
-    if (!id) {
-      setOriginal([]);
-      setRows([]);
-      return;
-    }
+    const mine = ++request.current;
     setLoadingRows(true);
     setError(null);
+    setDrafts({});
     try {
       const data = await getCategoryOrder(id);
+      if (mine !== request.current) return;
       setOriginal(data.items);
       // Saved order first; products never ranked follow, in the order the server gave them.
       setRows(data.items);
-      setPositionDrafts({});
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Impossible de charger les produits.");
+    } catch (failure) {
+      if (mine !== request.current) return;
+      setError(messageOf(failure, "Impossible de charger les produits."));
       setOriginal([]);
       setRows([]);
     } finally {
-      setLoadingRows(false);
+      if (mine === request.current) setLoadingRows(false);
     }
   };
 
-  const chooseCategory = (id: string) => {
-    if (orderChanged && !window.confirm("Les changements d'ordre non enregistres seront perdus. Continuer ?")) return;
+  const openCategory = (id: string) => {
+    setPending(null);
     setCategoryId(id);
-    setNotice(null);
     setFilter("");
+    setOriginal([]);
+    setRows([]);
     void load(id);
   };
 
-  const move = (fromIndex: number, toIndex: number) => {
-    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0 || fromIndex >= rows.length || toIndex >= rows.length) return;
-    setRows((current) => {
-      const next = [...current];
-      const [item] = next.splice(fromIndex, 1);
-      next.splice(toIndex, 0, item);
+  const choose = (id: string) => {
+    if (id === categoryId) return;
+    if (orderChanged) setPending({ kind: "open", id });
+    else openCategory(id);
+  };
+
+  const move = (from: number, to: number) => {
+    const target = Math.max(0, Math.min(rows.length - 1, to));
+    if (from < 0 || from === target) return;
+    const next = [...rows];
+    const [item] = next.splice(from, 1);
+    next.splice(target, 0, item);
+    setRows(next);
+  };
+
+  const commitPosition = (id: string, index: number) => {
+    const draft = drafts[id];
+    if (draft === undefined) return;
+    setDrafts((current) => {
+      const next = { ...current };
+      delete next[id];
       return next;
     });
+    if (/^\d+$/.test(draft.trim())) move(index, Number(draft) - 1);
   };
 
-  const commitPosition = (row: CategoryOrderItem, index: number) => {
-    const draft = positionDrafts[row.id];
-    if (draft === undefined) return;
-    setPositionDrafts((current) => {
-      const { [row.id]: _removed, ...rest } = current;
-      void _removed;
-      return rest;
-    });
-    const text = draft.trim();
-    if (!/^\d+$/.test(text)) return;
-    move(index, Math.min(Number(text), rows.length - 1));
+  const dropAt = (x: number, y: number, id: string) => {
+    const item = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-product]");
+    const target = item?.dataset.product;
+    if (!item || !target || target === id) return null;
+    const box = item.getBoundingClientRect();
+    // Rows stack downwards; cards run from left to right.
+    return { id: target, after: view === "list" ? y > box.top + box.height / 2 : x > box.left + box.width / 2 };
   };
 
-  const onDrop = (targetId: string, after: boolean) => {
-    if (!dragId || dragId === targetId) return;
-    const from = rows.findIndex((row) => row.id === dragId);
-    const targetIndex = rows.findIndex((row) => row.id === targetId);
-    if (from < 0 || targetIndex < 0) return;
-    // Index the dragged row ends up at once it is taken out of the list.
-    let to = targetIndex + (after ? 1 : 0);
-    if (from < to) to -= 1;
-    move(from, to);
+  const endDrag = () => {
+    setDrag(null);
+    setDrop(null);
+  };
+
+  const finishDrag = () => {
+    if (drag && drop) {
+      const from = rows.findIndex((row) => row.id === drag);
+      let to = rows.findIndex((row) => row.id === drop.id) + (drop.after ? 1 : 0);
+      // The index it ends up at once it is taken out of the list.
+      if (from < to) to -= 1;
+      move(from, to);
+    }
+    endDrag();
   };
 
   const save = async () => {
-    if (!categoryId || saving || !needsSave) return;
+    if (!categoryId || busy || !needsSave) return;
     setSaving(true);
-    setError(null);
-    setNotice(null);
     try {
       await saveCategoryOrder(categoryId, rows.map((row) => row.id));
-      setNotice(`Ordre enregistre pour ${rows.length} produit${rows.length > 1 ? "s" : ""}.`);
+      toast.success(`Ordre enregistré pour ${many(rows.length, "produit")}.`);
       await load(categoryId);
-    } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "L'ordre n'a pas pu etre enregistre.");
+    } catch (failure) {
+      toast.error(messageOf(failure, "L’ordre n’a pas pu être enregistré."));
     } finally {
       setSaving(false);
     }
   };
 
   const syncFromPrestaShop = async () => {
+    setPending(null);
     if (!categoryId || syncing) return;
-    if (orderChanged && !window.confirm("Les changements d'ordre non enregistres seront remplaces par ceux de PrestaShop. Continuer ?")) return;
     setSyncing(true);
-    setError(null);
-    setNotice(null);
     setSyncProgress({ done: 0, total: 0 });
     let offset = 0;
     let updated = 0;
@@ -222,226 +343,248 @@ export default function ClassProductsPage() {
         setSyncProgress({ done: offset, total: data.total });
         if (!data.hasMore || data.processed === 0) break;
       }
-      setNotice(`Positions PrestaShop synchronisees : ${updated} produit(s) mis a jour sur ${offset}.`);
+      toast.success(`Positions PrestaShop synchronisées : ${updated} produit(s) mis à jour sur ${offset}.`);
       await load(categoryId);
-    } catch (syncError) {
-      setError(syncError instanceof Error ? syncError.message : "Synchronisation impossible.");
+    } catch (failure) {
+      toast.error(messageOf(failure, "Synchronisation impossible."));
     } finally {
       setSyncing(false);
     }
   };
 
-  const search = filter.trim().toLocaleLowerCase("fr");
-  const busy = saving || syncing || loadingRows;
+  const wanted = plain(filter.trim());
+  const shown = rows
+    .map((row, index) => ({ row, index }))
+    .filter(({ row }) => !wanted || plain(`${row.title} ${row.reference}`).includes(wanted));
+  const offline = rows.filter((row) => row.status !== "PUBLIC").length;
+
+  const itemClass = (base: string, id: string) =>
+    [
+      base,
+      moved.has(id) && "is-moved",
+      drag === id && "is-dragged",
+      drop?.id === id && (drop.after ? "is-drop-after" : "is-drop-before"),
+    ].filter(Boolean).join(" ");
+
+  const grip = (row: CategoryOrderItem, index: number) => (
+    <button
+      type="button"
+      className="ct-grip"
+      disabled={busy}
+      aria-label={`Déplacer ${row.title} (flèches)`}
+      title="Glisser pour changer la position"
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.currentTarget.focus();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        pointerY.current = event.clientY;
+        setDrag(row.id);
+      }}
+      onPointerMove={(event) => {
+        if (drag !== row.id) return;
+        pointerY.current = event.clientY;
+        setDrop(dropAt(event.clientX, event.clientY, drag));
+      }}
+      onPointerUp={finishDrag}
+      onPointerCancel={endDrag}
+      onKeyDown={(event) => {
+        const step = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[event.key];
+        if (!step) return;
+        event.preventDefault();
+        move(index, index + step);
+      }}
+    >
+      <GripVertical aria-hidden="true" />
+    </button>
+  );
+
+  const position = (row: CategoryOrderItem, index: number) => (
+    <input
+      className="cl-pos"
+      inputMode="numeric"
+      aria-label={`Position de ${row.title}`}
+      value={drafts[row.id] ?? String(index + 1)}
+      disabled={busy}
+      onFocus={(event) => event.target.select()}
+      onChange={(event) => setDrafts((current) => ({ ...current, [row.id]: event.target.value }))}
+      onBlur={() => commitPosition(row.id, index)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.currentTarget.blur();
+      }}
+    />
+  );
+
+  const jumps = (row: CategoryOrderItem, index: number) => (
+    <span className="cl-jumps">
+      <button type="button" className="pm-icon-btn" aria-label={`Mettre ${row.title} en premier`} title="En premier" disabled={busy || index === 0} onClick={() => move(index, 0)}>
+        <ArrowUpToLine aria-hidden="true" />
+      </button>
+      <button type="button" className="pm-icon-btn" aria-label={`Mettre ${row.title} en dernier`} title="En dernier" disabled={busy || index === rows.length - 1} onClick={() => move(index, rows.length - 1)}>
+        <ArrowDownToLine aria-hidden="true" />
+      </button>
+    </span>
+  );
+
+  const name = (row: CategoryOrderItem) => (
+    <Link className="cl-name" href={`/admin_ben/products/add_product?id=${row.id}`} title={row.title}>
+      {row.title}
+    </Link>
+  );
 
   return (
-    <BlockStack gap="400">
-      <Card>
-        <BlockStack gap="300">
-          <BlockStack gap="100">
-            <Text as="h2" variant="headingLg">
-              Classer les produits
-            </Text>
-            <Text as="p" tone="subdued">
-              Choisissez une categorie, puis glissez les produits (ou utilisez les fleches, ou tapez une position) pour definir leur ordre d&apos;affichage.
-            </Text>
-          </BlockStack>
-          <InlineStack gap="300" blockAlign="end" align="space-between">
-            <Box minWidth="320px" width="50%">
-              <Select
-                label="Selectionnez une categorie"
-                options={options}
-                value={categoryId}
-                onChange={chooseCategory}
-                disabled={loadingCategories || busy}
-              />
-            </Box>
-            <InlineStack gap="200">
-              <Button icon={RefreshIcon} onClick={syncFromPrestaShop} disabled={!categoryId || busy} loading={syncing}>
-                Synchroniser depuis PrestaShop
-              </Button>
-              <Button onClick={() => void load(categoryId)} disabled={!categoryId || busy || !orderChanged}>
-                Annuler les changements
-              </Button>
-              <Button variant="primary" onClick={save} disabled={!categoryId || busy || !needsSave} loading={saving}>
-                Enregistrer l&apos;ordre
-              </Button>
-            </InlineStack>
-          </InlineStack>
-          {categoryId ? (
-            <InlineStack gap="300" blockAlign="center">
-              <Text as="span" tone="subdued">
-                {pathOf(categoryId, byId)}
-              </Text>
-              <Badge tone="info">{`${rows.length} produit${rows.length > 1 ? "s" : ""}`}</Badge>
-              {orderChanged ? <Badge tone="attention">Modifications non enregistrees</Badge> : null}
-            </InlineStack>
-          ) : null}
-          {syncing && syncProgress.total > 0 ? (
-            <ProgressBar progress={Math.round((syncProgress.done / syncProgress.total) * 100)} size="small" />
-          ) : null}
-        </BlockStack>
-      </Card>
+    <div className={`pm br cl ${pmFonts}`}>
+      <header className="br-head">
+        <div>
+          <h1>Classer les produits</h1>
+          <p>L’ordre choisi ici est celui de la boutique.</p>
+        </div>
+        {categoryId ? (
+          <button type="button" className="ct-quiet" disabled={busy} onClick={() => setPending({ kind: "sync" })}>
+            <RefreshCw className={syncing ? "pm-spin" : undefined} aria-hidden="true" />
+            {syncing && syncProgress.total > 0 ? `${syncProgress.done} / ${syncProgress.total}` : "Reprendre l’ordre PrestaShop"}
+          </button>
+        ) : null}
+      </header>
 
-      {error ? <Banner tone="critical" title={error} /> : null}
-      {notice ? <Banner tone="success" title={notice} onDismiss={() => setNotice(null)} /> : null}
+      <div className="br-bar">
+        <CategoryPicker choices={choices} value={categoryId} disabled={loadingCategories || saving || syncing} onChoose={choose} />
+        {categoryId ? (
+          <>
+            <label className="br-search">
+              <span className="visually-hidden">Trouver un produit</span>
+              <Search aria-hidden="true" />
+              <input type="search" className="pm-input" placeholder="Trouver un nom ou une référence" value={filter} onChange={(event) => setFilter(event.target.value)} />
+              {filter ? (
+                <button type="button" className="br-search-clear" aria-label="Effacer la recherche" onClick={() => setFilter("")}>
+                  <X aria-hidden="true" />
+                </button>
+              ) : null}
+            </label>
+            <div className="br-filters cl-views" role="group" aria-label="Affichage">
+              <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>
+                <List aria-hidden="true" /> Liste
+              </button>
+              <button type="button" aria-pressed={view === "grid"} onClick={() => setView("grid")}>
+                <LayoutGrid aria-hidden="true" /> Vitrine
+              </button>
+            </div>
+          </>
+        ) : null}
+      </div>
 
-      {categoryId ? (
-        <Card padding="400">
-          <BlockStack gap="300">
-            <Box maxWidth="360px">
-              <TextField
-                label="Filtrer la liste"
-                labelHidden
-                placeholder="Filtrer par nom ou reference"
-                value={filter}
-                onChange={setFilter}
-                autoComplete="off"
-                clearButton
-                onClearButtonClick={() => setFilter("")}
-              />
-            </Box>
-            {loadingRows ? (
-              <Box padding="600">
-                <InlineStack align="center">
-                  <Spinner accessibilityLabel="Chargement des produits" size="large" />
-                </InlineStack>
-              </Box>
-            ) : rows.length === 0 ? (
-              <Box padding="500">
-                <Text as="p" tone="subdued">
-                  Cette categorie ne contient aucun produit.
-                </Text>
-              </Box>
-            ) : (
-              <div className={styles.tableWrap}>
-                <table className={styles.table}>
-                  <thead>
-                    <tr>
-                      <th aria-label="Deplacer" />
-                      <th>Position</th>
-                      <th>Image</th>
-                      <th>Nom</th>
-                      <th>Reference</th>
-                      <th>Prix (HT)</th>
-                      <th>Statut</th>
-                      <th>Deplacer</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((row, index) => {
-                      const hidden =
-                        search.length > 0 &&
-                        !row.title.toLocaleLowerCase("fr").includes(search) &&
-                        !row.reference.toLocaleLowerCase("fr").includes(search);
-                      if (hidden) return null;
-                      const dropClass =
-                        dropTarget?.id === row.id ? (dropTarget.after ? styles.dropAfter : styles.dropBefore) : "";
-                      return (
-                        <tr
-                          key={row.id}
-                          className={[styles.row, dragId === row.id ? styles.dragging : "", movedIds.has(row.id) ? styles.moved : "", dropClass].join(" ")}
-                          onDragOver={(event) => {
-                            if (!dragId) return;
-                            event.preventDefault();
-                            const box = event.currentTarget.getBoundingClientRect();
-                            setDropTarget({ id: row.id, after: event.clientY > box.top + box.height / 2 });
-                          }}
-                          onDrop={(event) => {
-                            event.preventDefault();
-                            if (dropTarget) onDrop(row.id, dropTarget.after);
-                            setDragId(null);
-                            setDropTarget(null);
-                          }}
-                        >
-                          <td>
-                            <span
-                              className={styles.handle}
-                              draggable={!busy}
-                              role="img"
-                              aria-label={`Glisser ${row.title}`}
-                              onDragStart={(event) => {
-                                event.dataTransfer.effectAllowed = "move";
-                                event.dataTransfer.setData("text/plain", row.id);
-                                setDragId(row.id);
-                              }}
-                              onDragEnd={() => {
-                                setDragId(null);
-                                setDropTarget(null);
-                              }}
-                            >
-                              <GripVertical size={18} aria-hidden="true" />
-                            </span>
-                          </td>
-                          <td>
-                            <div
-                              className={styles.position}
-                              onKeyDown={(event) => {
-                                if (event.key === "Enter") (event.target as HTMLInputElement).blur();
-                              }}
-                            >
-                              <TextField
-                                label={`Position de ${row.title}`}
-                                labelHidden
-                                size="slim"
-                                type="number"
-                                min={0}
-                                autoComplete="off"
-                                value={positionDrafts[row.id] ?? String(index)}
-                                onChange={(value) => setPositionDrafts((current) => ({ ...current, [row.id]: value }))}
-                                onBlur={() => commitPosition(row, index)}
-                                disabled={busy}
-                              />
-                            </div>
-                          </td>
-                          <td>
-                            {row.image ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img className={styles.thumb} src={row.image} alt="" loading="lazy" />
-                            ) : (
-                              <span className={styles.thumb} />
-                            )}
-                          </td>
-                          <td>
-                            <div className={styles.title} title={row.title}>
-                              <Link url={`/admin_ben/products/add_product?id=${row.id}`} removeUnderline>
-                                {row.title}
-                              </Link>
-                            </div>
-                          </td>
-                          <td>{row.reference || "—"}</td>
-                          <td>{money(row.price)}</td>
-                          <td>
-                            <Badge tone={row.status === "PUBLIC" ? "success" : undefined}>
-                              {row.status === "PUBLIC" ? "En ligne" : "Hors ligne"}
-                            </Badge>
-                          </td>
-                          <td>
-                            <InlineStack gap="100" wrap={false}>
-                              <Button
-                                icon={ArrowUpIcon}
-                                accessibilityLabel={`Monter ${row.title}`}
-                                disabled={busy || index === 0}
-                                onClick={() => move(index, index - 1)}
-                              />
-                              <Button
-                                icon={ArrowDownIcon}
-                                accessibilityLabel={`Descendre ${row.title}`}
-                                disabled={busy || index === rows.length - 1}
-                                onClick={() => move(index, index + 1)}
-                              />
-                            </InlineStack>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </BlockStack>
-        </Card>
+      {error ? <p className="pm-alert" role="alert">{error}</p> : null}
+
+      {!categoryId ? (
+        <section className="cl-start" aria-label="Rayons principaux">
+          {loadingCategories ? <p role="status">Chargement…</p> : null}
+          {choices.filter((choice) => choice.depth === 0).map(({ category }) => (
+            <button key={category.id} type="button" onClick={() => choose(category.id)}>
+              <strong>{category.title}</strong>
+              <small>{many(category._count?.products ?? 0, "produit")}</small>
+            </button>
+          ))}
+        </section>
+      ) : loadingRows && rows.length === 0 ? (
+        <section className="ct-sheet" aria-busy="true" aria-label="Chargement des produits">
+          <ul>
+            {Array.from({ length: 6 }, (_, index) => (
+              <li key={index} className="ct-row is-skeleton" />
+            ))}
+          </ul>
+        </section>
+      ) : (
+        <>
+          <p className="cl-summary" aria-live="polite">
+            {many(rows.length, "produit")}
+            {offline > 0 ? ` · ${offline.toLocaleString("fr-FR")} hors ligne` : ""}
+            {wanted ? ` · ${many(shown.length, "trouvé")}` : ""}
+          </p>
+
+          {shown.length === 0 ? (
+            <p className="ct-none ct-sheet" role="status">
+              {rows.length === 0 ? "Cette catégorie ne contient aucun produit." : "Aucun produit ne correspond."}
+            </p>
+          ) : view === "list" ? (
+            <section className="ct-sheet" aria-label="Produits">
+              <ul>
+                {shown.map(({ row, index }) => (
+                  <li key={row.id} data-product={row.id} className={itemClass("ct-row cl-row", row.id)}>
+                    {grip(row, index)}
+                    {position(row, index)}
+                    <Thumb image={row.image} />
+                    <span className="cl-what">
+                      {name(row)}
+                      <small>{row.reference || "Sans référence"}</small>
+                    </span>
+                    {row.status === "PUBLIC" ? null : <em className="cl-off">Hors ligne</em>}
+                    <span className="cl-price">{money(row.price)}</span>
+                    {jumps(row, index)}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : (
+            <ul className="cl-grid" aria-label="Produits">
+              {shown.map(({ row, index }) => (
+                <li key={row.id} data-product={row.id} className={itemClass("cl-card", row.id)}>
+                  <div className="cl-card-top">
+                    {grip(row, index)}
+                    {position(row, index)}
+                    {jumps(row, index)}
+                  </div>
+                  <Thumb image={row.image} />
+                  {name(row)}
+                  <span className="cl-price">
+                    {money(row.price)}
+                    {row.status === "PUBLIC" ? null : <em className="cl-off">Hors ligne</em>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+
+      {/* Stays in reach however far down the list you are. */}
+      {categoryId && needsSave && !loadingRows && rows.length > 0 ? (
+        <div className="cl-savebar" role="region" aria-label="Enregistrer l’ordre">
+          <span aria-live="polite">
+            {orderChanged ? many(moved.size, "position") + " à enregistrer" : "Positions à remettre en ordre"}
+          </span>
+          {orderChanged ? (
+            <button type="button" className="cl-undo" disabled={busy} onClick={() => { setRows(original); setDrafts({}); }}>
+              Annuler
+            </button>
+          ) : null}
+          <button type="button" className="cl-save" disabled={busy} onClick={() => void save()}>
+            {saving ? <Loader2 className="pm-spin" aria-hidden="true" /> : <Check aria-hidden="true" />}
+            Enregistrer l’ordre
+          </button>
+        </div>
       ) : null}
-    </BlockStack>
+
+      {pending ? (
+        <Modal
+          title={pending.kind === "sync" ? "Reprendre l’ordre de PrestaShop ?" : "Quitter sans enregistrer ?"}
+          className="br-xfer"
+          onClose={() => setPending(null)}
+          footer={
+            <>
+              <button type="button" className="pm-btn br-cancel" onClick={() => setPending(null)}>Rester</button>
+              <button type="button" className="pm-btn br-save" onClick={() => (pending.kind === "sync" ? void syncFromPrestaShop() : openCategory(pending.id))}>
+                {pending.kind === "sync" ? "Synchroniser" : "Abandonner l’ordre"}
+              </button>
+            </>
+          }
+        >
+          <p>
+            {pending.kind === "sync"
+              ? "L’ordre de PrestaShop remplacera celui de cette catégorie, y compris vos changements non enregistrés."
+              : "Les changements d’ordre de cette catégorie seront perdus."}
+          </p>
+        </Modal>
+      ) : null}
+    </div>
   );
 }

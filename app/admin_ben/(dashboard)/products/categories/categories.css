@@ -1,0 +1,532 @@
+/* Categories: the shop's aisles as one indented sheet. Shares its controls with the brands page. */
+
+.ct-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+  color: var(--pm-muted);
+  font-size: 12px;
+}
+
+.ct-crumbs span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ct-crumbs a:hover {
+  color: var(--pm-blue);
+}
+
+.ct-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pm .ct-quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--pm-line);
+  border-radius: 999px;
+  background: var(--pm-paper);
+  color: var(--pm-ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pm .ct-quiet:hover:not(:disabled) {
+  border-color: var(--pm-mat);
+}
+
+.pm .ct-fold {
+  margin-left: auto;
+}
+
+.ct-sheet {
+  overflow: hidden;
+  border: 1px solid var(--pm-line);
+  border-radius: 14px;
+  background: var(--pm-paper);
+}
+
+.ct-sheet ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ct-sheet input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--pm-mat);
+  cursor: pointer;
+}
+
+.ct-top,
+.ct-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+}
+
+.ct-top {
+  min-height: 44px;
+  border-bottom: 1px dashed var(--pm-line-strong);
+  background: var(--pm-wash);
+  color: var(--pm-muted);
+  font-size: 12px;
+}
+
+.ct-top strong {
+  color: var(--pm-ink);
+}
+
+.ct-col {
+  width: 58px;
+  margin-left: auto;
+  text-align: right;
+}
+
+.ct-col-count {
+  width: 58px;
+  text-align: right;
+}
+
+.pm .ct-remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  margin-left: auto;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pm-red-wash);
+  color: var(--pm-red);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.ct-row {
+  min-height: 54px;
+}
+
+.ct-row + .ct-row {
+  border-top: 1px solid var(--pm-line);
+}
+
+.ct-row:hover {
+  background: var(--pm-wash);
+}
+
+.ct-row.is-picked {
+  background: var(--pm-blue-wash);
+}
+
+/* One dashed thread per level, like a seam down the branch. */
+.ct-indent {
+  flex: none;
+  align-self: stretch;
+  width: calc(var(--depth, 0) * 26px);
+  background: repeating-linear-gradient(90deg, transparent 0 12px, var(--pm-line-strong) 12px 13px, transparent 13px 26px);
+  -webkit-mask: repeating-linear-gradient(180deg, #000 0 4px, transparent 4px 8px);
+  mask: repeating-linear-gradient(180deg, #000 0 4px, transparent 4px 8px);
+}
+
+.pm .ct-twist {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pm-muted);
+}
+
+.pm button.ct-twist {
+  cursor: pointer;
+}
+
+.pm button.ct-twist:hover {
+  background: var(--pm-line);
+}
+
+.ct-twist svg {
+  transition: transform 160ms;
+}
+
+.ct-twist[aria-expanded="true"] svg {
+  color: var(--pm-thread);
+  transform: rotate(90deg);
+}
+
+.pm .ct-name {
+  color: inherit;
+  text-decoration: none;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ct-name > span:last-child {
+  min-width: 0;
+}
+
+.ct-name strong,
+.ct-name small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ct-name strong {
+  color: var(--pm-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ct-name:hover strong {
+  color: var(--pm-blue);
+}
+
+.ct-name small {
+  color: var(--pm-muted);
+  font-size: 11.5px;
+}
+
+.ct-thumb {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border: 1px solid var(--pm-line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--pm-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ct-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ct-tags {
+  display: flex;
+  gap: 4px;
+}
+
+.ct-tags em {
+  padding: 1px 8px;
+  border: 1px dashed var(--pm-line-strong);
+  border-radius: 999px;
+  color: var(--pm-muted);
+  font-size: 11px;
+  font-style: normal;
+}
+
+.ct-actions {
+  display: flex;
+  justify-content: flex-end;
+  width: 180px;
+  opacity: 0;
+}
+
+.ct-row:hover .ct-actions,
+.ct-row:focus-within .ct-actions {
+  opacity: 1;
+}
+
+.pm .ct-actions .pm-icon-btn {
+  width: 34px;
+  min-height: 34px;
+}
+
+.pm .ct-actions .ct-bin:hover {
+  background: var(--pm-red-wash);
+  color: var(--pm-red);
+}
+
+.ct-place {
+  width: 58px;
+  color: var(--pm-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.ct-count {
+  width: 58px;
+  color: var(--pm-ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.ct-count.is-none {
+  color: var(--pm-line-strong);
+}
+
+.ct-row.is-skeleton {
+  animation: ct-wait 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes ct-wait {
+  to {
+    background: var(--pm-wash);
+  }
+}
+
+.ct-none {
+  margin: 0;
+  padding: 40px 16px;
+  color: var(--pm-muted);
+  text-align: center;
+}
+
+.pm .ct-more {
+  display: flex;
+  margin: 12px auto;
+}
+
+/* ----------------------------------------------------------- reordering */
+
+.pm .ct-grip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 34px;
+  margin-left: -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pm-line-strong);
+  cursor: grab;
+  touch-action: none;
+}
+
+.pm .ct-row:hover .ct-grip,
+.pm .ct-grip:focus-visible {
+  color: var(--pm-muted);
+}
+
+.ct-row {
+  position: relative;
+}
+
+.ct-row.is-dragged {
+  background: var(--pm-blue-wash);
+  opacity: 0.55;
+}
+
+.pm .ct-row.is-dragged .ct-grip {
+  cursor: grabbing;
+}
+
+/* A red thread shows where the row will land. */
+.ct-row.is-drop-before::before,
+.ct-row.is-drop-after::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  border-top: 2px solid var(--pm-thread);
+}
+
+.ct-row.is-drop-before::before {
+  top: -1px;
+}
+
+.ct-row.is-drop-after::after {
+  bottom: -1px;
+}
+
+/* ------------------------------------------------------------- editor */
+
+.ct-cover {
+  position: relative;
+  margin-bottom: 18px;
+}
+
+.pm .ct-cover > button:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 150px;
+  overflow: hidden;
+  border: 1px dashed var(--pm-line-strong);
+  border-radius: 12px;
+  background: var(--pm-wash);
+  color: var(--pm-muted);
+  cursor: pointer;
+}
+
+.ct-cover img {
+  width: 100%;
+  height: 100%;
+  background: #fff;
+  object-fit: contain;
+}
+
+.ct-cover > button span {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+.pm .ct-cover .pm-icon-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: var(--pm-paper);
+}
+
+.ct-cover p {
+  margin: 8px 0 0;
+  color: var(--pm-muted);
+  font-size: 12px;
+}
+
+.ct-cover p strong {
+  display: block;
+  color: var(--pm-ink);
+  font-family: var(--pm-display);
+  font-size: 16px;
+}
+
+.pm .ct-parent {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ct-parent svg {
+  color: var(--pm-muted);
+}
+
+.pm .ct-parents button {
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pm .ct-parents button:hover {
+  background: var(--pm-wash);
+}
+
+.pm .ct-parents button[aria-pressed="true"] {
+  background: var(--pm-blue-wash);
+  font-weight: 650;
+}
+
+.ct-parents small {
+  display: block;
+  color: var(--pm-muted);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+
+.ct-toggles {
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+
+.ct-toggles legend {
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.ct-toggles > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px dashed var(--pm-line);
+}
+
+.ct-toggles strong,
+.ct-toggles small {
+  display: block;
+}
+
+.ct-toggles strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ct-toggles small {
+  color: var(--pm-muted);
+  font-size: 12px;
+}
+
+@media (max-width: 860px) {
+  .ct-tags {
+    display: none;
+  }
+}
+
+/* Touch screens have no hover: the actions stay visible, on their own line. */
+@media (hover: none), (max-width: 640px) {
+  .ct-row {
+    flex-wrap: wrap;
+  }
+
+  .ct-actions {
+    order: 1;
+    width: 100%;
+    opacity: 1;
+  }
+
+  .pm .ct-actions .pm-icon-btn {
+    width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ct-twist svg,
+  .ct-row.is-skeleton {
+    animation: none;
+    transition: none;
+  }
+}
