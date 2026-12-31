@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bell, BellRing, FileText, Mail, MessageSquare, ShoppingBag, Volume2, VolumeX } from "lucide-react";
+import { Bell, BellRing, CheckCheck, ChevronRight, FileText, Mail, MessageSquare, ShoppingBag, Volume2, VolumeX } from "lucide-react";
 import { toast } from "sonner";
 
+import { pmFonts } from "@/app/admin_ben/(dashboard)/products/fonts";
 import { can } from "@/lib/permissions";
+import "./notification-bell.css";
 
 type OrderItem = { id: string; total: number; createdAt: string; customerName: string };
 type MessageItem = { id: string; name: string; subject: string | null; isQuote: boolean; createdAt: string };
@@ -330,7 +332,6 @@ export function NotificationBell({ permissions }: { permissions: string[] }) {
   const Icon = total > 0 ? BellRing : Bell;
   const messageItems = (summary?.messages?.recent ?? []).slice(0, unreadMessages);
   const empty = newOrders.length === 0 && unreadMessages === 0 && newMails === 0;
-  const row = "flex w-full items-start gap-3 px-4 py-3 text-left no-underline transition-colors hover:bg-[#f6f8fb] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#2456a6]";
 
   return (
     <div ref={root} className="relative">
@@ -348,34 +349,46 @@ export function NotificationBell({ permissions }: { permissions: string[] }) {
       </button>
 
       {open ? (
-        <div role="dialog" aria-label="Notifications" className="absolute right-0 top-12 z-50 w-[min(24rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-[#dce4ea] bg-white text-[#1d2433] shadow-xl">
-          <header className="flex items-center justify-between gap-3 border-b border-[#edf0f3] px-4 py-3">
-            <h2 className="text-base font-bold text-[#0b1f4d]">Notifications</h2>
-            <div className="flex items-center gap-1">
-              <button type="button" onClick={() => update({ sound: !seen.sound })} aria-pressed={seen.sound} aria-label={seen.sound ? "Couper le son" : "Activer le son"} title={seen.sound ? "Couper le son" : "Activer le son"} className="grid size-9 cursor-pointer place-items-center rounded-lg text-[#667085] hover:bg-[#f2f4f7] focus-visible:outline-2 focus-visible:outline-[#2456a6]">
-                {seen.sound ? <Volume2 className="size-[18px]" aria-hidden="true" /> : <VolumeX className="size-[18px]" aria-hidden="true" />}
+        <div role="dialog" aria-label="Notifications" className={`nb-panel ${pmFonts}`}>
+          <header className="nb-head">
+            <h2>
+              Notifications
+              {total > 0 ? <span>{total > 99 ? "99+" : total}</span> : null}
+            </h2>
+            <button type="button" className="nb-sound" onClick={() => update({ sound: !seen.sound })} aria-pressed={seen.sound} aria-label={seen.sound ? "Couper le son" : "Activer le son"} title={seen.sound ? "Couper le son" : "Activer le son"}>
+              {seen.sound ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
+            </button>
+            {!empty ? (
+              <button type="button" className="nb-all" onClick={markAllSeen}>
+                <CheckCheck aria-hidden="true" />
+                Tout marquer comme vu
               </button>
-              {!empty ? <button type="button" onClick={markAllSeen} className="min-h-9 cursor-pointer rounded-lg px-2.5 text-sm font-semibold text-[#2456a6] hover:bg-[#eef4fc] focus-visible:outline-2 focus-visible:outline-[#2456a6]">Tout marquer comme vu</button> : null}
-            </div>
+            ) : null}
           </header>
 
-          <div className="max-h-[26rem] overflow-y-auto">
+          <div className="nb-body">
             {empty ? (
-              <p className="px-4 py-10 text-center text-sm text-[#667085]">Rien de nouveau. Les commandes, messages et e-mails arriveront ici.</p>
+              <div className="nb-empty">
+                <span aria-hidden="true"><Bell /></span>
+                <strong>Rien de nouveau</strong>
+                <p>Les commandes, messages et e-mails arriveront ici.</p>
+              </div>
             ) : (
               <>
                 {newOrders.length > 0 ? (
                   <section aria-label="Commandes">
-                    <h3 className="bg-[#f9fafb] px-4 py-1.5 text-xs font-semibold text-[#667085]">Commandes · {newOrders.length}</h3>
+                    <h3>Commandes · {newOrders.length}</h3>
                     <ul>
                       {newOrders.map((order) => (
-                        <li key={order.id} className="border-b border-[#edf0f3]">
-                          <Link href={`/admin_ben/orders/${order.id}`} onClick={() => { setOpen(false); update({ ordersAt: order.createdAt > (seen.ordersAt ?? "") ? order.createdAt : seen.ordersAt }); }} className={row}>
-                            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#e6f4ee] text-[#1b6b4a]"><ShoppingBag className="size-[18px]" aria-hidden="true" /></span>
-                            <span className="min-w-0 flex-1">
-                              <span className="flex items-baseline justify-between gap-2"><b className="truncate text-sm text-[#0b1f4d]">{order.customerName}</b><span className="shrink-0 text-xs text-[#98a2b3]">{ago(order.createdAt)}</span></span>
-                              <span className="text-sm text-[#475467]">Nouvelle commande · <b className="tabular-nums">{euro(order.total)}</b></span>
+                        <li key={order.id}>
+                          <Link href={`/admin_ben/orders/${order.id}`} onClick={() => { setOpen(false); update({ ordersAt: order.createdAt > (seen.ordersAt ?? "") ? order.createdAt : seen.ordersAt }); }} className="nb-row">
+                            <span className="nb-icon is-order"><ShoppingBag aria-hidden="true" /></span>
+                            <span className="nb-text">
+                              <strong>{order.customerName}</strong>
+                              <span>Nouvelle commande · <b>{euro(order.total)}</b></span>
+                              <small>{ago(order.createdAt)}</small>
                             </span>
+                            <ChevronRight className="nb-go" aria-hidden="true" />
                           </Link>
                         </li>
                       ))}
@@ -385,32 +398,38 @@ export function NotificationBell({ permissions }: { permissions: string[] }) {
 
                 {unreadMessages > 0 ? (
                   <section aria-label="Messages">
-                    <h3 className="bg-[#f9fafb] px-4 py-1.5 text-xs font-semibold text-[#667085]">Messages non lus · {unreadMessages}</h3>
+                    <h3>Messages non lus · {unreadMessages}</h3>
                     <ul>
                       {messageItems.map((message) => (
-                        <li key={message.id} className="border-b border-[#edf0f3]">
-                          <Link href="/admin_ben/messages" onClick={() => setOpen(false)} className={row}>
-                            <span className={`grid size-9 shrink-0 place-items-center rounded-full ${message.isQuote ? "bg-[#e3ecfa] text-[#153675]" : "bg-[#fdeceb] text-[#a3202a]"}`}>
-                              {message.isQuote ? <FileText className="size-[18px]" aria-hidden="true" /> : <MessageSquare className="size-[18px]" aria-hidden="true" />}
+                        <li key={message.id}>
+                          <Link href="/admin_ben/messages" onClick={() => setOpen(false)} className="nb-row">
+                            <span className={message.isQuote ? "nb-icon is-quote" : "nb-icon is-message"}>
+                              {message.isQuote ? <FileText aria-hidden="true" /> : <MessageSquare aria-hidden="true" />}
                             </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="flex items-baseline justify-between gap-2"><b className="truncate text-sm text-[#0b1f4d]">{message.name}</b><span className="shrink-0 text-xs text-[#98a2b3]">{ago(message.createdAt)}</span></span>
-                              <span className="line-clamp-1 text-sm text-[#475467]">{message.isQuote ? "Demande de devis" : message.subject || "Message du formulaire de contact"}</span>
+                            <span className="nb-text">
+                              <strong>{message.name}</strong>
+                              <span className="nb-clip">{message.isQuote ? "Demande de devis" : message.subject || "Message du formulaire de contact"}</span>
+                              <small>{ago(message.createdAt)}</small>
                             </span>
+                            <ChevronRight className="nb-go" aria-hidden="true" />
                           </Link>
                         </li>
                       ))}
-                      {unreadMessages > messageItems.length ? <li className="px-4 py-2.5 text-sm text-[#667085]">et {unreadMessages - messageItems.length} autres non lus</li> : null}
+                      {unreadMessages > messageItems.length ? <li className="nb-more">et {unreadMessages - messageItems.length} autres non lus</li> : null}
                     </ul>
                   </section>
                 ) : null}
 
                 {newMails > 0 ? (
                   <section aria-label="E-mails">
-                    <h3 className="bg-[#f9fafb] px-4 py-1.5 text-xs font-semibold text-[#667085]">E-mails</h3>
-                    <Link href="/admin_ben/email" onClick={() => { setOpen(false); markMailSeen(); }} className={row}>
-                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#fdf1dd] text-[#8a5a00]"><Mail className="size-[18px]" aria-hidden="true" /></span>
-                      <span className="text-sm text-[#475467]"><b className="text-[#0b1f4d]">{newMails === 1 ? "1 nouvel e-mail" : `${newMails} nouveaux e-mails`}</b> dans la boîte de réception</span>
+                    <h3>E-mails</h3>
+                    <Link href="/admin_ben/email" onClick={() => { setOpen(false); markMailSeen(); }} className="nb-row">
+                      <span className="nb-icon is-mail"><Mail aria-hidden="true" /></span>
+                      <span className="nb-text">
+                        <strong>{newMails === 1 ? "1 nouvel e-mail" : `${newMails} nouveaux e-mails`}</strong>
+                        <span>dans la boîte de réception</span>
+                      </span>
+                      <ChevronRight className="nb-go" aria-hidden="true" />
                     </Link>
                   </section>
                 ) : null}
@@ -419,18 +438,19 @@ export function NotificationBell({ permissions }: { permissions: string[] }) {
           </div>
 
           {push !== "unsupported" ? (
-            <footer className="flex items-center justify-between gap-3 border-t border-[#edf0f3] bg-[#fafbfc] px-4 py-3 text-sm">
+            <footer className="nb-foot">
               {push === "on" ? (
                 <>
-                  <p className="text-[#1b6b4a]">Notifications actives, même onglet fermé.</p>
-                  <button type="button" onClick={() => void disablePush()} disabled={pushBusy} className="shrink-0 cursor-pointer font-semibold text-[#667085] hover:underline focus-visible:outline-2 focus-visible:outline-[#2456a6]">Désactiver</button>
+                  <p className="nb-live">Notifications actives, même onglet fermé.</p>
+                  <button type="button" className="nb-off" onClick={() => void disablePush()} disabled={pushBusy}>Désactiver</button>
                 </>
               ) : push === "blocked" ? (
-                <p className="text-[#667085]">Les notifications sont bloquées pour ce site. Autorisez-les dans les réglages du navigateur (cadenas à côté de l’adresse).</p>
+                <p>Les notifications sont bloquées pour ce site. Autorisez-les dans les réglages du navigateur (cadenas à côté de l’adresse).</p>
               ) : push === "unavailable" ? (
-                <p className="text-[#667085]">Les notifications ne sont pas encore configurées sur le serveur.</p>
+                <p>Les notifications ne sont pas encore configurées sur le serveur.</p>
               ) : (
-                <button type="button" onClick={() => void enablePush()} disabled={pushBusy} className="cursor-pointer font-semibold text-[#2456a6] hover:underline focus-visible:outline-2 focus-visible:outline-[#2456a6]">
+                <button type="button" className="nb-on" onClick={() => void enablePush()} disabled={pushBusy}>
+                  <BellRing aria-hidden="true" />
                   {pushBusy ? "Activation…" : "Activer les notifications, même onglet fermé"}
                 </button>
               )}

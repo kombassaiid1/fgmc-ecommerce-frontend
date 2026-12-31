@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { Banner, Button, Card, Text } from "@shopify/polaris";
 
 import { getCoupon, type Coupon } from "@/lib/api/coupons";
-import { CouponEditor, COUPONS_URL } from "../coupon-editor";
+import { CouponEditor } from "../coupon-editor";
+import { CouponNotice } from "../coupon-notice";
 
 /** Edits one code. */
 export default function EditCouponPage() {
@@ -26,22 +26,7 @@ export default function EditCouponPage() {
     };
   }, [id]);
 
-  if (state?.id !== id) {
-    return (
-      <Card>
-        <Text as="p" tone="subdued" alignment="center">
-          Chargement du code promo…
-        </Text>
-      </Card>
-    );
-  }
-  if (!state.coupon) {
-    return (
-      <Banner tone="critical" title="Ce code promo est introuvable">
-        <p>{state.error}</p>
-        <Button url={COUPONS_URL}>Retour aux codes promo</Button>
-      </Banner>
-    );
-  }
+  if (state?.id !== id) return <CouponNotice>Chargement du code promo…</CouponNotice>;
+  if (!state.coupon) return <CouponNotice error>Ce code promo est introuvable : {state.error}</CouponNotice>;
   return <CouponEditor key={state.coupon.id} mode="single" coupon={state.coupon} template={null} />;
 }

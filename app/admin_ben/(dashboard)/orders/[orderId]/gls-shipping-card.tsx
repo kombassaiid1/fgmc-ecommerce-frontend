@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Badge, Banner, BlockStack, Box, Button, InlineStack, Select, SkeletonBodyText, Text } from "@shopify/polaris";
+import { Badge, Banner, BlockStack, Box, Button, InlineStack, Select, SkeletonBodyText, Text } from "./ui";
 import { toast } from "sonner";
 import { CarrierCard, ChosenDelivery, ShipmentBlock } from "./carrier-card";
 import { getDeliverySlipUrl, type OrderDetail } from "@/lib/api/orders";

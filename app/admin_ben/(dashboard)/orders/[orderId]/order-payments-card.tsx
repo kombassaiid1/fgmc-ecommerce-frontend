@@ -1,12 +1,13 @@
 "use client";
 
+import { DateTimeInput } from "@/components/admin/date-input";
 import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Card, Text } from "@shopify/polaris";
+import { Card, Text } from "./ui";
 import { toast } from "sonner";
 import { getOrderPaymentDetails, getOrderPayments, recordOrderPayment, type OrderDetail, type OrderPayment, type OrderPayments, type PaymentCardDetails, type PaymentInvoiceKind } from "@/lib/api/orders";
 
-const fieldClass = "h-9 w-full min-w-0 border border-[#bacdd7] bg-white px-2 text-[13px] text-[#24364b] focus-visible:outline-2 focus-visible:outline-[#087e9a] disabled:bg-[#f4f6f7]";
-const primaryClass = "inline-flex h-8 items-center justify-center bg-[#087e9a] px-3 text-xs font-semibold text-white hover:bg-[#09687f] disabled:opacity-60";
+const fieldClass = "h-9 w-full min-w-0 border border-[var(--pm-line-strong)] bg-white px-2 text-[13px] text-[var(--pm-ink)] focus-visible:outline-2 focus-visible:outline-[var(--pm-blue)] disabled:bg-[var(--pm-wash)]";
+const primaryClass = "inline-flex h-8 items-center justify-center bg-[var(--pm-blue)] px-3 text-xs font-semibold text-white hover:bg-[var(--pm-blue)] disabled:opacity-60";
 const dateFormat = new Intl.DateTimeFormat("fr-FR", {
   day: "2-digit", month: "2-digit", year: "numeric",
   hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Europe/Paris",
@@ -102,7 +103,7 @@ export function OrderPaymentsCard({ order, canEdit, statusControl }: { order: Or
       return (
         <div className="flex flex-wrap items-center gap-x-3">
           <p role="alert">Détails de la carte indisponibles.</p>
-          <button type="button" className="text-[#087e9a] hover:underline" onClick={() => void loadCard(payment.id)}>Réessayer</button>
+          <button type="button" className="text-[var(--pm-blue)] hover:underline" onClick={() => void loadCard(payment.id)}>Réessayer</button>
         </div>
       );
     }
@@ -170,30 +171,30 @@ export function OrderPaymentsCard({ order, canEdit, statusControl }: { order: Or
 
   return (
     <Card padding="0">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#dce4ea] bg-[#f6f8f9] px-3 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--pm-line)] bg-[var(--pm-wash)] px-3 py-3">
         <Text as="h2" variant="headingMd">Paiement{data ? ` (${data.payments.length})` : ""}</Text>
         {statusControl}
       </div>
       <div className="px-5 pt-9 pb-12">
         {loadError ? (
           <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
-            <span className="text-[#9b1c1c]">{loadError}</span>
-            <button type="button" className="text-[#087e9a] hover:underline" onClick={() => {
+            <span className="text-[var(--pm-red)]">{loadError}</span>
+            <button type="button" className="text-[var(--pm-blue)] hover:underline" onClick={() => {
               setLoadError("");
               setLoadAttempt((current) => current + 1);
             }}>Réessayer</button>
           </div>
-        ) : !data ? <p role="status" className="text-sm text-[#667085]">Chargement des paiements…</p> : (
+        ) : !data ? <p role="status" className="text-sm text-[var(--pm-muted)]">Chargement des paiements…</p> : (
           <>
             <form id={formId} onSubmit={(event) => void addPayment(event)} />
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] table-fixed border-collapse text-left text-[13px] text-[#24364b]">
+              <table className="w-full min-w-[760px] table-fixed border-collapse text-left text-[13px] text-[var(--pm-ink)]">
                 <colgroup>
                   <col className="w-[19%]" /><col className="w-[16%]" /><col className="w-[16%]" />
                   <col className="w-[22%]" /><col /><col className="w-[85px]" />
                 </colgroup>
                 <thead>
-                  <tr className="border-b border-[#e1e3e5] text-[#616161] [&_th]:px-1.5 [&_th]:py-2.5">
+                  <tr className="border-b border-[var(--pm-line)] text-[var(--pm-muted)] [&_th]:px-1.5 [&_th]:py-2.5">
                     <th scope="col">Date</th>
                     <th scope="col">Moyen de paiement</th>
                     <th scope="col">ID de la transaction</th>
@@ -208,11 +209,11 @@ export function OrderPaymentsCard({ order, canEdit, statusControl }: { order: Or
                     const detailsId = `${formId}-details-${encodeURIComponent(payment.id)}`;
                     return (
                       <Fragment key={payment.id}>
-                        <tr className="border-b border-[#c1d2da]">
+                        <tr className="border-b border-[var(--pm-line-strong)]">
                           <td className="whitespace-nowrap">{formatDate(payment.paidAt)}</td>
                           <td className="break-words">
                             {payment.method}
-                            {payment.source === "stripe-test" ? <span className="ml-1 text-xs text-[#667085]">(test)</span> : null}
+                            {payment.source === "stripe-test" ? <span className="ml-1 text-xs text-[var(--pm-muted)]">(test)</span> : null}
                           </td>
                           <td><span className="block truncate" title={payment.transactionId ?? undefined}>{payment.transactionId ?? "—"}</span></td>
                           <td>{formatAmount(payment)}</td>
@@ -223,14 +224,14 @@ export function OrderPaymentsCard({ order, canEdit, statusControl }: { order: Or
                               aria-expanded={expanded}
                               aria-controls={expanded ? detailsId : undefined}
                               onClick={() => toggleDetails(payment)}
-                              className="h-8 border border-[#7c929e] bg-white px-2.5 text-xs text-[#425c69] hover:bg-[#f0f5f7]"
+                              className="h-8 border border-[var(--pm-muted)] bg-white px-2.5 text-xs text-[var(--pm-muted)] hover:bg-[var(--pm-wash)]"
                             >
                               Détails
                             </button>
                           </td>
                         </tr>
                         {expanded ? (
-                          <tr id={detailsId} className="border-b border-[#c1d2da]">
+                          <tr id={detailsId} className="border-b border-[var(--pm-line-strong)]">
                             <td colSpan={6}>{paymentDetails(payment)}</td>
                           </tr>
                         ) : null}
@@ -238,11 +239,11 @@ export function OrderPaymentsCard({ order, canEdit, statusControl }: { order: Or
                     );
                   })}
                   {!data.payments.length ? (
-                    <tr className="border-b border-[#c1d2da]"><td colSpan={6} className="text-[#667085]">Aucun paiement enregistré.</td></tr>
+                    <tr className="border-b border-[var(--pm-line-strong)]"><td colSpan={6} className="text-[var(--pm-muted)]">Aucun paiement enregistré.</td></tr>
                   ) : null}
                   {canEdit && data.canRecord ? (
-                    <tr className="border-b border-[#c1d2da]">
-                      <td><input form={formId} type="datetime-local" step={1} aria-label="Date du paiement" required value={draft.paidAt} onChange={(event) => setField("paidAt", event.target.value)} className={fieldClass} disabled={saving} /></td>
+                    <tr className="border-b border-[var(--pm-line-strong)]">
+                      <td><DateTimeInput form={formId} aria-label="Date du paiement" required value={draft.paidAt} onChange={(paidAt) => setField("paidAt", paidAt)} disabled={saving} /></td>
                       <td><input form={formId} aria-label="Moyen de paiement" autoComplete="off" required maxLength={100} value={draft.method} onChange={(event) => setField("method", event.target.value)} className={fieldClass} disabled={saving} /></td>
                       <td><input form={formId} aria-label="ID de la transaction" autoComplete="off" maxLength={160} value={draft.transactionId} onChange={(event) => setField("transactionId", event.target.value)} className={fieldClass} disabled={saving} /></td>
                       <td>
@@ -268,8 +269,8 @@ export function OrderPaymentsCard({ order, canEdit, statusControl }: { order: Or
                 </tbody>
               </table>
             </div>
-            {formError ? <p role="alert" className="mt-3 text-sm text-[#9b1c1c]">{formError}</p> : null}
-            {canEdit && !data.canRecord ? <p className="mt-3 text-sm text-[#667085]">L’ajout manuel sera disponible après la mise à jour de la base.</p> : null}
+            {formError ? <p role="alert" className="mt-3 text-sm text-[var(--pm-red)]">{formError}</p> : null}
+            {canEdit && !data.canRecord ? <p className="mt-3 text-sm text-[var(--pm-muted)]">L’ajout manuel sera disponible après la mise à jour de la base.</p> : null}
           </>
         )}
       </div>

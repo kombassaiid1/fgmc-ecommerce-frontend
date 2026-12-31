@@ -3,14 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Pencil, Trash2 } from "lucide-react";
-import { Banner, Button, Card, Text } from "@shopify/polaris";
+import { Banner, Button, Card, Text } from "./ui";
 import { createOrderRefund, RefundRequestError, type OrderRefund, type RefundContext, type RefundInput } from "@/lib/api/order-refunds";
 import { toast } from "sonner";
 import { updateOrderProducts, type OrderDetail, type OrderPreview, type StoredOrderProduct } from "@/lib/api/orders";
 
 const euro = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
-const fieldClass = "h-9 w-full min-w-0 bg-white px-2 text-[13px] text-[#344054] focus-visible:outline-2 focus-visible:outline-[#087e9a]";
-const suffixClass = "grid shrink-0 place-items-center border-l border-[#bacdd7] bg-[#f6f8f9] px-2 text-xs text-[#536b78]";
+const fieldClass = "h-9 w-full min-w-0 bg-white px-2 text-[13px] text-[var(--pm-ink)] focus-visible:outline-2 focus-visible:outline-[var(--pm-blue)]";
+const suffixClass = "grid shrink-0 place-items-center border-l border-[var(--pm-line-strong)] bg-[var(--pm-wash)] px-2 text-xs text-[var(--pm-muted)]";
 type RefundLine = { quantity: string; amount: string };
 const emptyLine = { quantity: "0", amount: "0.00" };
 
@@ -41,7 +41,7 @@ function MoneyField({ label, value, max, disabled, onChange }: {
 }) {
   return (
     <div className="text-left">
-      <div className="flex border border-[#bacdd7]">
+      <div className="flex border border-[var(--pm-line-strong)]">
         <input
           aria-label={label}
           inputMode="decimal"
@@ -53,7 +53,7 @@ function MoneyField({ label, value, max, disabled, onChange }: {
         />
         <span aria-hidden="true" className={suffixClass}>€</span>
       </div>
-      <p className="mt-0.5 whitespace-nowrap text-[11px] text-[#536b78]">Max. {formatMoney(max / 100)} TTC</p>
+      <p className="mt-0.5 whitespace-nowrap text-[11px] text-[var(--pm-muted)]">Max. {formatMoney(max / 100)} TTC</p>
     </div>
   );
 }
@@ -228,23 +228,23 @@ export function OrderProductsCard({ order, preview, onCancelRefund, onRefundSave
   return (
     <div id="order-products" ref={focusTarget} tabIndex={-1} role="region" aria-label={refunding ? "Produits · Remboursement partiel" : "Produits"} className="min-w-0 focus:outline-none">
       <Card padding="0">
-        <div className="border-b border-[#dce4ea] px-4 py-3">
+        <div className="border-b border-[var(--pm-line)] px-4 py-3">
           <Text as="h2" variant="headingMd">Produits ({products.length})</Text>
         </div>
         {!refunding && !canEdit && editBlockedReason ? (
-          <p role="status" className="mx-3 mt-3 rounded border border-[#e3e8ec] bg-[#f7f9fa] px-3 py-2 text-xs text-[#536b78]">
+          <p role="status" className="mx-3 mt-3 rounded border border-[var(--pm-line)] bg-[var(--pm-wash)] px-3 py-2 text-xs text-[var(--pm-muted)]">
             Modification des produits désactivée. {editBlockedReason}
           </p>
         ) : null}
         <div className={refunding ? "overflow-x-auto px-5" : "overflow-x-auto px-3"}>
-          <table className={`w-full border-collapse text-left text-xs text-[#344054] ${refunding ? "min-w-[1100px]" : "min-w-[760px]"}`}>
+          <table className={`w-full border-collapse text-left text-xs text-[var(--pm-ink)] ${refunding ? "min-w-[1100px]" : "min-w-[760px]"}`}>
             <thead>
-              <tr className="border-b-2 border-[#22b6d1] font-semibold">
+              <tr className="border-b-2 border-[var(--pm-blue)] font-semibold">
                 <th scope="col" className="py-3 pr-2">Produit</th>
-                <th scope="col" className="px-2 py-3">Prix unitaire <small className="block font-normal text-[#8492a3]">TTC</small></th>
+                <th scope="col" className="px-2 py-3">Prix unitaire <small className="block font-normal text-[var(--pm-muted)]">TTC</small></th>
                 <th scope="col" className="px-2 py-3 text-center">Quantité</th>
                 <th scope="col" className="px-2 py-3 text-center">Disponible</th>
-                <th scope="col" className="px-2 py-3">Total <small className="block font-normal text-[#8492a3]">TTC</small></th>
+                <th scope="col" className="px-2 py-3">Total <small className="block font-normal text-[var(--pm-muted)]">TTC</small></th>
                 <th scope="col" className="px-2 py-3">Facture</th>
                 <th scope="col" className="px-2 py-3 text-center">{refunding ? "À rembourser" : "Actions"}</th>
               </tr>
@@ -256,15 +256,15 @@ export function OrderProductsCard({ order, preview, onCancelRefund, onRefundSave
                 const { quantity: quantityLimit, amount: amountLimit } = productLimits[index];
                 const line = refundLines[index] ?? emptyLine;
                 return (
-                  <tr key={`${product.id ?? name}-${index}`} className="border-b border-[#cbd7df]">
+                  <tr key={`${product.id ?? name}-${index}`} className="border-b border-[var(--pm-line)]">
                     <td className="py-2 pr-2">
                       <div className="flex min-w-64 items-center gap-3">
                         {product.image ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={product.image} alt="" className="size-11 shrink-0 object-cover" />
-                        ) : <div className="grid size-11 shrink-0 place-items-center bg-[#f2f4f7] text-[10px] text-[#98a2b3]">IMG</div>}
+                        ) : <div className="grid size-11 shrink-0 place-items-center bg-[var(--pm-wash)] text-[10px] text-[var(--pm-muted)]">IMG</div>}
                         <div>
-                          <p className="font-medium text-[#087e9a]">
+                          <p className="font-medium text-[var(--pm-blue)]">
                             {product.id ? (
                               // Opens the product's edit page.
                               <Link href={`/admin_ben/products/add_product?id=${encodeURIComponent(product.id)}`} className="underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-none">
@@ -272,14 +272,14 @@ export function OrderProductsCard({ order, preview, onCancelRefund, onRefundSave
                               </Link>
                             ) : name}
                           </p>
-                          <p className="mt-1 text-[#087e9a]">Référence : {reference}</p>
+                          <p className="mt-1 text-[var(--pm-blue)]">Référence : {reference}</p>
                         </div>
                       </div>
                     </td>
                     <td className="whitespace-nowrap px-2">
                       {editIndex === index ? (
                         <div className="grid w-48 gap-2">
-                          <div className="flex border border-[#bacdd7]">
+                          <div className="flex border border-[var(--pm-line-strong)]">
                             <input aria-label={`Prix unitaire HT de ${name}`} inputMode="decimal" className={fieldClass} value={editForm.ht} disabled={editSaving}
                               onChange={(event) => {
                                 const ht = parseInput(event.target.value);
@@ -287,7 +287,7 @@ export function OrderProductsCard({ order, preview, onCancelRefund, onRefundSave
                               }} />
                             <span aria-hidden="true" className={suffixClass}>€ HT</span>
                           </div>
-                          <div className="flex border border-[#bacdd7]">
+                          <div className="flex border border-[var(--pm-line-strong)]">
                             <input aria-label={`Prix unitaire TTC de ${name}`} inputMode="decimal" className={fieldClass} value={editForm.ttc} disabled={editSaving}
                               onChange={(event) => {
                                 const ttc = parseInput(event.target.value);
@@ -300,9 +300,9 @@ export function OrderProductsCard({ order, preview, onCancelRefund, onRefundSave
                     </td>
                     <td className="px-2 text-center">
                       {editIndex === index ? (
-                        <input aria-label={`Quantité de ${name}`} type="number" min={1} step={1} className={`${fieldClass} w-20 border border-[#bacdd7]`} value={editForm.quantity} disabled={editSaving}
+                        <input aria-label={`Quantité de ${name}`} type="number" min={1} step={1} className={`${fieldClass} w-20 border border-[var(--pm-line-strong)]`} value={editForm.quantity} disabled={editSaving}
                           onChange={(event) => setEditForm((form) => ({ ...form, quantity: event.target.value }))} />
-                      ) : <span className={refunding ? "" : "inline-flex min-w-6 justify-center rounded-full bg-[#718b91] px-1.5 py-1 font-semibold text-white"}>{product.quantity ?? 0}</span>}
+                      ) : <span className={refunding ? "" : "inline-flex min-w-6 justify-center rounded-full bg-[var(--pm-muted)] px-1.5 py-1 font-semibold text-white"}>{product.quantity ?? 0}</span>}
                     </td>
                     <td className="px-2 text-center">—</td>
                     <td className="whitespace-nowrap px-2">
@@ -316,7 +316,7 @@ export function OrderProductsCard({ order, preview, onCancelRefund, onRefundSave
                         <div className="flex min-w-[368px] items-start justify-center gap-3">
                           <div className="flex items-start gap-2">
                             <span aria-hidden="true" className="pt-2.5 font-semibold">Quantité</span>
-                            <div className="flex w-24 border border-[#bacdd7]">
+                            <div className="flex w-24 border border-[var(--pm-line-strong)]">
                               <input
                                 aria-label={`Quantité à rembourser pour ${name}`}
                                 type="number"
@@ -354,28 +354,28 @@ export function OrderProductsCard({ order, preview, onCancelRefund, onRefundSave
                             <Button variant="primary" loading={editSaving} disabled={editSaving || !(Math.floor(parseInput(editForm.quantity)) >= 1) || !(parseInput(editForm.ttc) >= 0) ||
                               (Math.floor(parseInput(editForm.quantity)) === Math.floor(Number(product.quantity) || 0) && round2(parseInput(editForm.ttc)) === round2(Number(product.unitPrice) || 0))} onClick={() => void saveEdit()}>Enregistrer</Button>
                           </div>
-                          {editError ? <p role="alert" className="max-w-64 text-right text-[#b42318]">{editError}</p> : null}
+                          {editError ? <p role="alert" className="max-w-64 text-right text-[var(--pm-red)]">{editError}</p> : null}
                         </div>
                       ) : removeIndex === index ? (
                         <div role="alertdialog" aria-label={`Retirer ${name} de la commande`} className="flex flex-col items-end gap-2">
-                          <p className="text-right font-medium text-[#344054]">Retirer ce produit de la commande ?</p>
+                          <p className="text-right font-medium text-[var(--pm-ink)]">Retirer ce produit de la commande ?</p>
                           <div className="flex gap-2">
                             <Button disabled={editSaving} onClick={() => { setRemoveIndex(null); setEditError(""); }}>Annuler</Button>
                             <Button variant="primary" tone="critical" loading={editSaving} disabled={editSaving} onClick={() => void removeLine(index)}>Retirer</Button>
                           </div>
-                          {editError ? <p role="alert" className="max-w-64 text-right text-[#b42318]">{editError}</p> : null}
+                          {editError ? <p role="alert" className="max-w-64 text-right text-[var(--pm-red)]">{editError}</p> : null}
                         </div>
                       ) : (
                         <div className="flex items-center justify-center gap-1">
                           <button type="button" onClick={() => startEdit(index)} disabled={!canEdit || editing || removeIndex !== null}
                             aria-label={`Modifier ${name}`} title={canEdit ? "Modifier la quantité ou le prix" : "Modification impossible : commande déjà payée ou droits insuffisants"}
-                            className="grid size-8 cursor-pointer place-items-center rounded text-[#536b78] transition-colors hover:bg-[#e6f4f8] hover:text-[#087e9a] focus-visible:outline-2 focus-visible:outline-[#087e9a] disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-[#536b78]">
+                            className="grid size-8 cursor-pointer place-items-center rounded text-[var(--pm-muted)] transition-colors hover:bg-[var(--pm-wash)] hover:text-[var(--pm-blue)] focus-visible:outline-2 focus-visible:outline-[var(--pm-blue)] disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-[var(--pm-muted)]">
                             <Pencil className="size-4" aria-hidden="true" />
                           </button>
                           <button type="button" onClick={() => { setEditError(""); setRemoveIndex(index); }} disabled={!canEdit || editing || removeIndex !== null || products.length <= 1}
                             aria-label={`Retirer ${name}`}
                             title={products.length <= 1 ? "Une commande doit garder au moins un produit" : canEdit ? "Retirer ce produit de la commande" : "Modification impossible : commande déjà payée ou droits insuffisants"}
-                            className="grid size-8 cursor-pointer place-items-center rounded text-[#536b78] transition-colors hover:bg-[#fdecea] hover:text-[#b42318] focus-visible:outline-2 focus-visible:outline-[#b42318] disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-[#536b78]">
+                            className="grid size-8 cursor-pointer place-items-center rounded text-[var(--pm-muted)] transition-colors hover:bg-[var(--pm-red-wash)] hover:text-[var(--pm-red)] focus-visible:outline-2 focus-visible:outline-[var(--pm-red)] disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-[var(--pm-muted)]">
                             <Trash2 className="size-4" aria-hidden="true" />
                           </button>
                         </div>
@@ -384,22 +384,17 @@ export function OrderProductsCard({ order, preview, onCancelRefund, onRefundSave
                   </tr>
                 );
               })}
-              {!products.length ? <tr><td colSpan={7} className="py-8 text-center text-sm text-[#667085]">Aucun produit dans cette commande.</td></tr> : null}
+              {!products.length ? <tr><td colSpan={7} className="py-8 text-center text-sm text-[var(--pm-muted)]">Aucun produit dans cette commande.</td></tr> : null}
             </tbody>
           </table>
         </div>
-        {!refunding ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs text-[#667085]">
-            <label className="flex items-center gap-2">Articles par page : <select defaultValue="8" className="h-8 rounded border border-[#cbd6de] bg-white px-2"><option>8</option></select></label>
-          </div>
-        ) : null}
-        <div className={`grid gap-3 bg-[#f7f7f7] px-5 text-center sm:grid-cols-3 ${refunding ? "mx-5 mt-8 py-6" : "py-4"}`}>
+        <div className={`grid gap-3 bg-[var(--pm-wash)] px-5 text-center sm:grid-cols-3 ${refunding ? "mx-5 mt-8 py-6" : "py-4"}`}>
           <div>
-            <p className="text-xs text-[#536b78]">Produits</p>
+            <p className="text-xs text-[var(--pm-muted)]">Produits</p>
             <p className="mt-1 font-semibold">{formatMoney(productsTotal || order.priceTTC || order.total - shipping)}</p>
           </div>
           <div>
-            <p className="text-xs text-[#536b78]">Livraison</p>
+            <p className="text-xs text-[var(--pm-muted)]">Livraison</p>
             <p className="mt-1 font-semibold">{formatMoney(shipping)}</p>
             {refunding ? (
               <div className="mx-auto mt-3 max-w-52">
@@ -408,34 +403,34 @@ export function OrderProductsCard({ order, preview, onCancelRefund, onRefundSave
             ) : null}
           </div>
           <div>
-            <p className="text-xs text-[#536b78]">Total</p>
-            <p className="mt-1 inline-flex rounded bg-[#344054] px-2 py-1 font-semibold text-white">{formatMoney(refunding ? order.total : order.priceTTC ?? order.total)}</p>
+            <p className="text-xs text-[var(--pm-muted)]">Total</p>
+            <p className="mt-1 inline-flex rounded bg-[var(--pm-ink)] px-2 py-1 font-semibold text-white">{formatMoney(refunding ? order.total : order.priceTTC ?? order.total)}</p>
           </div>
         </div>
-        <p className="px-4 py-3 text-center text-[11px] text-[#536b78]">Les prix de cette commande incluent les taxes.</p>
+        <p className="px-4 py-3 text-center text-[11px] text-[var(--pm-muted)]">Les prix de cette commande incluent les taxes.</p>
         {refunding ? (
           <div className="space-y-4 px-5 pb-5">
             {refundLoadError || submitError ? <Banner tone="critical" title={submitError || refundLoadError} /> : null}
             {!refundLoadError && !refundContext ? <p role="status">Vérification du paiement…</p> : null}
             {refundContext && !payment ? <Banner tone="warning" title={refundContext.paymentError ?? "Aucun paiement remboursable n’a été enregistré pour cette commande."} /> : null}
-            <div className="mx-auto flex w-fit flex-col gap-3 text-sm text-[#344054]">
+            <div className="mx-auto flex w-fit flex-col gap-3 text-sm text-[var(--pm-ink)]">
               <label className="flex items-center gap-2">
-                <input type="checkbox" checked={restock} disabled={fieldsDisabled} onChange={(event) => setRestock(event.target.checked)} className="size-4 accent-[#087e9a]" />
+                <input type="checkbox" checked={restock} disabled={fieldsDisabled} onChange={(event) => setRestock(event.target.checked)} className="size-4 accent-[var(--pm-blue)]" />
                 Remettre les produits en stock
               </label>
               {payment?.livemode !== false ? <label className="flex items-center gap-2">
-                <input type="checkbox" checked={voucher} disabled={fieldsDisabled} onChange={(event) => setVoucher(event.target.checked)} className="size-4 accent-[#087e9a]" />
+                <input type="checkbox" checked={voucher} disabled={fieldsDisabled} onChange={(event) => setVoucher(event.target.checked)} className="size-4 accent-[var(--pm-blue)]" />
                 Rembourser sous forme de bon de réduction
               </label> : null}
               {payment?.method === "external" && !voucher ? <label className="flex items-center gap-2">
-                <input type="checkbox" checked={externalDone} disabled={fieldsDisabled} onChange={(event) => setExternalDone(event.target.checked)} className="size-4 accent-[#087e9a]" />
+                <input type="checkbox" checked={externalDone} disabled={fieldsDisabled} onChange={(event) => setExternalDone(event.target.checked)} className="size-4 accent-[var(--pm-blue)]" />
                 Le remboursement a été effectué en dehors de la boutique
               </label> : null}
               {payment?.method === "stripe" && !voucher ? <p>{payment.livemode ? "Le remboursement sera envoyé au moyen de paiement d’origine via Stripe." : "Le remboursement sera traité par Stripe en mode test."}</p> : null}
               <p>Un avoir PDF sera disponible dans Documents.</p>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-3">
-              <p aria-live="polite" className="mr-auto text-xs text-[#536b78]">
+              <p aria-live="polite" className="mr-auto text-xs text-[var(--pm-muted)]">
                 Remboursement · <strong>{formatMoney(refundTotal / 100)}</strong>
                 {refundContext && payment ? ` · Solde remboursable ${formatMoney(refundContext.remainingCents / 100)}` : ""}
               </p>

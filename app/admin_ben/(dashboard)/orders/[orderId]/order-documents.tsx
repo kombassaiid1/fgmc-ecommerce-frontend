@@ -4,7 +4,7 @@ import { getCreditNoteUrl, type OrderRefund } from "@/lib/api/order-refunds";
 import { getInvoicePdfUrl, getDeliverySlipUrl, getProFormaUrl, regenerateOrderProForma, saveProFormaComment, type OrderDetail, type OrderPreview, type ProFormaDocument } from "@/lib/api/orders";
 
 const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeZone: "Europe/Paris" });
-const linkStyle = "text-[#087e9a] hover:underline";
+const linkStyle = "text-[var(--pm-blue)] hover:underline";
 
 function dateLabel(date: string | null) {
   return date && Number.isFinite(Date.parse(date)) ? dateFormat.format(new Date(date)) : "—";
@@ -109,21 +109,21 @@ export function OrderDocuments({
       aria-expanded={editingNote}
       aria-controls={editingNote ? "order-document-note" : undefined}
       onClick={() => editingNote ? noteField.current?.focus() : setNoteDraft(savedComment)}
-      className="whitespace-nowrap rounded-sm bg-[#117d97] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0c687e]"
+      className="whitespace-nowrap rounded-sm bg-[var(--pm-blue)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--pm-blue)]"
     >
       {savedComment ? "Modifier la note" : "Ajouter une note"}
     </button>
   );
 
   const noteEditor = noteDraft !== null && (
-    <tr id="order-document-note" className="border-b border-[#c6d5dd]">
+    <tr id="order-document-note" className="border-b border-[var(--pm-line-strong)]">
       <td colSpan={5}>
         <form onSubmit={(event) => void saveNote(event)} className="flex items-start gap-2" aria-busy={savingNote}>
           <textarea
             ref={noteField}
             aria-label="Commentaire de la facture pro-forma"
             aria-describedby={noteError ? "order-document-note-error" : undefined}
-            className="min-h-9 min-w-0 flex-1 resize-y rounded-sm border border-[#bacbd3] bg-white px-2 py-2 text-sm focus-visible:outline-2 focus-visible:outline-[#117d97]"
+            className="min-h-9 min-w-0 flex-1 resize-y rounded-sm border border-[var(--pm-line-strong)] bg-white px-2 py-2 text-sm focus-visible:outline-2 focus-visible:outline-[var(--pm-blue)]"
             rows={1}
             maxLength={4000}
             value={noteDraft}
@@ -136,14 +136,14 @@ export function OrderDocuments({
               }
             }}
           />
-          <button type="button" onClick={closeNote} disabled={savingNote} className="min-h-9 rounded-sm bg-[#536b78] px-3 text-xs font-semibold text-white hover:bg-[#405661] disabled:opacity-60">
+          <button type="button" onClick={closeNote} disabled={savingNote} className="min-h-9 rounded-sm bg-[var(--pm-muted)] px-3 text-xs font-semibold text-white hover:bg-[var(--pm-muted)] disabled:opacity-60">
             Annuler
           </button>
-          <button type="submit" disabled={savingNote || noteDraft.trim() === savedComment} className="min-h-9 rounded-sm bg-[#117d97] px-3 text-xs font-semibold text-white hover:bg-[#0c687e] disabled:opacity-60">
+          <button type="submit" disabled={savingNote || noteDraft.trim() === savedComment} className="min-h-9 rounded-sm bg-[var(--pm-blue)] px-3 text-xs font-semibold text-white hover:bg-[var(--pm-blue)] disabled:opacity-60">
             {savingNote ? "Enregistrement…" : "Enregistrer"}
           </button>
         </form>
-        {noteError ? <p id="order-document-note-error" role="alert" className="mt-2 text-sm text-[#9b1c1c]">{noteError}</p> : null}
+        {noteError ? <p id="order-document-note-error" role="alert" className="mt-2 text-sm text-[var(--pm-red)]">{noteError}</p> : null}
       </td>
     </tr>
   );
@@ -151,7 +151,7 @@ export function OrderDocuments({
   return (
     <div role="tabpanel" id="order-panel-documents" aria-labelledby="order-tab-documents" className="bg-white px-4 pt-4 pb-10">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[530px] border-collapse text-left text-[13px] text-[#344054]">
+        <table className="w-full min-w-[530px] border-collapse text-left text-[13px] text-[var(--pm-ink)]">
           <colgroup>
             <col style={{ width: "16%" }} />
             <col style={{ width: "22%" }} />
@@ -160,7 +160,7 @@ export function OrderDocuments({
             <col />
           </colgroup>
           <thead>
-            <tr className="border-b border-[#e1e3e5] text-[#616161]">
+            <tr className="border-b border-[var(--pm-line)] text-[var(--pm-muted)]">
               <th scope="col" className="px-2 py-2.5">Date</th>
               <th scope="col" className="px-2 py-2.5">Document</th>
               <th scope="col" className="px-2 py-2.5">Numéro</th>
@@ -170,7 +170,7 @@ export function OrderDocuments({
           </thead>
           <tbody className="[&_td]:px-2 [&_td]:py-2">
             {invoice && (
-              <tr className="border-b border-[#c6d5dd]">
+              <tr className="border-b border-[var(--pm-line-strong)]">
                 <td className="whitespace-nowrap">{dateLabel(invoice.date)}</td>
                 <td>Facture</td>
                 <td>
@@ -184,7 +184,7 @@ export function OrderDocuments({
                 <td />
               </tr>
             )}
-            <tr className="border-b border-[#c6d5dd]">
+            <tr className="border-b border-[var(--pm-line-strong)]">
               <td className="whitespace-nowrap">{dateLabel(order.createdAt)}</td>
               <td>Facture pro-forma</td>
               <td>
@@ -218,7 +218,7 @@ export function OrderDocuments({
             </tr>
             {noteEditor}
             {showDeliverySlip && (
-              <tr className="border-b border-[#c6d5dd]">
+              <tr className="border-b border-[var(--pm-line-strong)]">
                 <td className="whitespace-nowrap">{dateLabel(order.createdAt)}</td>
                 <td>Bon de livraison</td>
                 <td>
@@ -237,7 +237,7 @@ export function OrderDocuments({
               </tr>
             )}
             {refunds.map((refund) => (
-              <tr key={refund.id} className="border-b border-[#c6d5dd]">
+              <tr key={refund.id} className="border-b border-[var(--pm-line-strong)]">
                 <td className="whitespace-nowrap">{dateLabel(refund.createdAt)}</td>
                 <td>{refund.status === "succeeded" ? "Avoir" : "Remboursement"}{refund.stripeLivemode === false ? " · test Stripe" : ""}</td>
                 <td>

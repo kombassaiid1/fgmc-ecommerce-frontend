@@ -1,5 +1,6 @@
 "use client";
 
+import { DateInput } from "@/components/admin/date-input";
 import { useEffect, useState } from "react";
 import {
   Banner,
@@ -139,8 +140,7 @@ export function ClientEditModal({
                 onChange={(value) => set("numberIdFiscale", value)} />
               <TextField label="Identifiant" value={form.username} autoComplete="off"
                 onChange={(value) => set("username", value)} />
-              <TextField label="Date de naissance" type="date" value={form.dateOfBirth} autoComplete="off"
-                onChange={(value) => set("dateOfBirth", value)} />
+              <DateInput label="Date de naissance" value={form.dateOfBirth} onChange={(value) => set("dateOfBirth", value)} />
             </InlineGrid>
             <TextField
               label="Nouveau mot de passe"

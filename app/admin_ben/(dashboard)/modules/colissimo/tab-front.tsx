@@ -1,5 +1,6 @@
 "use client";
 
+import { DateInput } from "@/components/admin/date-input";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Badge, BlockStack, Button, ChoiceList, FormLayout, InlineStack, Select as PolarisSelect, SkeletonBodyText, Text as PolarisText, TextField } from "@shopify/polaris";
@@ -259,7 +260,7 @@ function DeliveryDate() {
                 <tbody>
                   {o.exceptions.map((item, index) => (
                     <tr key={index}>
-                      <td><input type="date" aria-label="Date de l’exception" value={item.date} onChange={(event) => setOptions({ exceptions: o.exceptions.map((it, i) => (i === index ? { ...it, date: event.target.value } : it)) })} /></td>
+                      <td><DateInput aria-label="Date de l’exception" value={item.date} onChange={(date) => setOptions({ exceptions: o.exceptions.map((it, i) => (i === index ? { ...it, date } : it)) })} /></td>
                       <td><select aria-label="Heure limite" value={item.cutoff} onChange={(event) => setOptions({ exceptions: o.exceptions.map((it, i) => (i === index ? { ...it, cutoff: event.target.value } : it)) })}>{hourOptions.map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}</select></td>
                       <td><select aria-label="Délai de préparation" value={String(item.preparation)} onChange={(event) => setOptions({ exceptions: o.exceptions.map((it, i) => (i === index ? { ...it, preparation: Number(event.target.value) } : it)) })}>{prepOptions.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select></td>
                       <td><Button icon={DeleteIcon} variant="tertiary" tone="critical" accessibilityLabel="Supprimer cette exception" onClick={() => setOptions({ exceptions: o.exceptions.filter((_, i) => i !== index) })} /></td>

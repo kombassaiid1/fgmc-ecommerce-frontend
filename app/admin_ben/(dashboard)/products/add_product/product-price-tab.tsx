@@ -1,5 +1,6 @@
 "use client";
 
+import { DateInput } from "@/components/admin/date-input";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from "lucide-react";
 
@@ -346,15 +347,15 @@ function RuleModal({
             <span>Quantité minimale</span>
             <input type="number" className="pm-input" min={1} value={String(rule.fromQuantity)} onChange={(event) => set({ fromQuantity: Math.max(1, Math.floor(Number(event.target.value)) || 1) })} />
           </label>
-          <label className="pm-field">
+          <div className="pm-field">
             <span>Début</span>
-            <input type="date" className="pm-input" value={rule.fromDate} onChange={(event) => set({ fromDate: event.target.value })} />
-          </label>
-          <label className="pm-field">
+            <DateInput aria-label="Début" value={rule.fromDate} onChange={(fromDate) => set({ fromDate })} />
+          </div>
+          <div className="pm-field">
             <span>Fin</span>
-            <input type="date" className="pm-input" aria-invalid={Boolean(dateError)} value={rule.toDate} onChange={(event) => set({ toDate: event.target.value })} />
+            <DateInput aria-label="Fin" aria-invalid={Boolean(dateError)} value={rule.toDate} onChange={(toDate) => set({ toDate })} />
             {dateError ? <small role="alert">{dateError}</small> : null}
-          </label>
+          </div>
         </div>
 
         <label className="pe-check-line">

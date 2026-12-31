@@ -1,58 +1,98 @@
-"use client";
+import Link from "next/link";
+import { ArrowUpRight, Images, LayoutTemplate, PanelBottom, PanelTop, Store } from "lucide-react";
 
-import { BlockStack, Banner, Card, InlineGrid, Link, Text } from "@shopify/polaris";
+import { pmFonts } from "../products/fonts";
+import "../products/products-table.css";
+import "./apparence.css";
 
-const SECTIONS = [
+/** The parts of a shop page, top to bottom, drawn as they sit on the screen. */
+const ZONES = [
   {
-    title: "Page builder",
-    description:
-      "Composez la page d'accueil avec des blocs : hero, offres du jour, produits en vedette et disposition des images.",
-    url: "/admin_ben/page-builder",
+    id: "header",
+    title: "En-tête",
+    description: "Logo, liens de navigation et réseaux sociaux.",
+    href: "/admin_ben/apparence/header",
+    icon: PanelTop,
   },
   {
-    title: "Header",
-    description: "Logo, liens de navigation et réseaux sociaux de l'en-tête.",
-    url: "/admin_ben/apparence/header",
+    id: "body",
+    title: "Page d’accueil",
+    description: "Page builder : hero, offres du jour, produits en vedette et disposition des images.",
+    href: "/admin_ben/page-builder",
+    icon: LayoutTemplate,
   },
   {
-    title: "Footer",
-    description: "Couleurs, colonnes de liens, bandeau d'appel et mentions du pied de page.",
-    url: "/admin_ben/apparence/footer",
+    id: "footer",
+    title: "Pied de page",
+    description: "Couleurs, colonnes de liens, bandeau d’appel et mentions.",
+    href: "/admin_ben/apparence/footer",
+    icon: PanelBottom,
   },
-  {
-    title: "Médiathèque",
-    description: "Images, PDF et autres fichiers utilisés sur la boutique.",
-    url: "/admin_ben/apparence/media",
-  },
-];
+] as const;
+
+/** A sketch of the zone: plain bars, only there to say which part of the page it is. */
+function Sketch({ id }: { id: (typeof ZONES)[number]["id"] }) {
+  const bars = { header: 6, body: 7, footer: 9 }[id];
+  return (
+    <span className={`ap-sketch is-${id}`} aria-hidden="true">
+      {Array.from({ length: bars }, (_, index) => (
+        <i key={index} />
+      ))}
+    </span>
+  );
+}
 
 export default function AdminAppearancePage() {
   return (
-    <BlockStack gap="400">
-      <BlockStack gap="100">
-        <Text as="h1" variant="headingLg">Apparence</Text>
-        <Text as="p" tone="subdued">Personnalisez l&apos;aspect de la boutique.</Text>
-      </BlockStack>
+    <div className={`pm ap ${pmFonts}`}>
+      <header className="ap-head">
+        <div>
+          <h1>Apparence</h1>
+          <p>Cliquez sur la partie de la boutique à modifier.</p>
+        </div>
+        <Link href="/" target="_blank" className="ap-shop">
+          <Store aria-hidden="true" /> Voir la boutique
+        </Link>
+      </header>
 
-      <Banner tone="info" title="La disposition des images d'accueil et les produits en vedette sont dans le page builder">
-        <p>
-          Ajoutez les blocs « Disposition des images » et « Produits en vedette » depuis le{" "}
-          <Link url="/admin_ben/page-builder">page builder</Link>.
-        </p>
-      </Banner>
+      <div className="ap-layout">
+        <section className="ap-window" aria-label="Parties d’une page de la boutique">
+          <div className="ap-chrome" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <span>fgmc</span>
+          </div>
+          {ZONES.map((zone) => (
+            <Link key={zone.id} href={zone.href} className={`ap-zone is-${zone.id}`}>
+              <Sketch id={zone.id} />
+              <span className="ap-label">
+                <zone.icon aria-hidden="true" />
+                <span>
+                  <strong>{zone.title}</strong>
+                  <small>{zone.description}</small>
+                </span>
+                <ArrowUpRight className="ap-go" aria-hidden="true" />
+              </span>
+            </Link>
+          ))}
+        </section>
 
-      <InlineGrid columns={{ xs: 1, md: 2 }} gap="400">
-        {SECTIONS.map((section) => (
-          <Card key={section.url}>
-            <BlockStack gap="150">
-              <Text as="h2" variant="headingMd">
-                <Link url={section.url} removeUnderline>{section.title}</Link>
-              </Text>
-              <Text as="p" tone="subdued">{section.description}</Text>
-            </BlockStack>
-          </Card>
-        ))}
-      </InlineGrid>
-    </BlockStack>
+        <Link href="/admin_ben/apparence/media" className="ap-media">
+          <span className="ap-stack" aria-hidden="true">
+            <i />
+            <i />
+            <i>
+              <Images />
+            </i>
+          </span>
+          <strong>Médiathèque</strong>
+          <small>Images, PDF et autres fichiers utilisés sur la boutique.</small>
+          <span className="ap-open">
+            Ouvrir <ArrowUpRight aria-hidden="true" />
+          </span>
+        </Link>
+      </div>
+    </div>
   );
 }

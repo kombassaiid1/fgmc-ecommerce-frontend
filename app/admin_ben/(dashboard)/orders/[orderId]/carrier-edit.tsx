@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Banner, BlockStack, Button, Modal, Select, Text, TextField } from "@shopify/polaris";
+import { Banner, BlockStack, Button, Modal, Select, Text, TextField } from "./ui";
 import { toast } from "sonner";
 
 import { changeOrderCarrier, getOrderCarriers, type OrderCarrierOptions } from "@/lib/api/order-carrier";

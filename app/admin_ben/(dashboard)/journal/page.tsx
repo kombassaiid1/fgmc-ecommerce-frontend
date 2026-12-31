@@ -1,5 +1,6 @@
 "use client";
 
+import { DateInput } from "@/components/admin/date-input";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Banner, Button, Select, SkeletonBodyText, TextField } from "@shopify/polaris";
 import { ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
@@ -128,8 +129,8 @@ export default function JournalPage() {
           <Select label="Section" value={query.module} onChange={set("module")} options={[{ label: "Toutes", value: "" }, ...(filters?.modules ?? []).map((module) => ({ label: module.label, value: module.key }))]} />
           <Select label="Type d’action" value={query.action} onChange={set("action")} options={[{ label: "Tous", value: "" }, ...(filters?.actions ?? []).map((action) => ({ label: action.label, value: action.key }))]} />
           <Select label="Résultat" value={query.status} onChange={set("status")} options={[{ label: "Tous", value: "" }, { label: "Réussi", value: "success" }, { label: "Échoué", value: "failure" }]} />
-          <TextField label="Du" type="date" autoComplete="off" value={query.from} onChange={set("from")} max={query.to || undefined} />
-          <TextField label="Au" type="date" autoComplete="off" value={query.to} onChange={set("to")} min={query.from || undefined} />
+          <DateInput label="Du" value={query.from} onChange={set("from")} max={query.to || undefined} />
+          <DateInput label="Au" value={query.to} onChange={set("to")} min={query.from || undefined} />
           <div className="jr-reset"><Button disabled={!filtered} onClick={() => setQuery(EMPTY)}>Effacer les filtres</Button></div>
         </div>
       </section>

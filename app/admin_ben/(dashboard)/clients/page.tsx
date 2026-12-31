@@ -1,5 +1,6 @@
 "use client";
 
+import { DateInput } from "@/components/admin/date-input";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -244,10 +245,8 @@ export default function AdminClientsPage() {
     select("partnerOffers", "Offres partenaires", [{ label: "", value: "" }, { label: "Oui", value: "true" }, { label: "Non", value: "false" }]),
     <div key="dates" style={{ minWidth: 150 }}>
       <BlockStack gap="100">
-        <TextField label="Du" labelHidden prefix="Du" type="date" value={filters.createdFrom}
-          onChange={setFilter("createdFrom")} autoComplete="off" />
-        <TextField label="Au" labelHidden prefix="Au" type="date" value={filters.createdTo}
-          onChange={setFilter("createdTo")} autoComplete="off" />
+        <DateInput aria-label="Du" prefix="Du" value={filters.createdFrom ?? ""} onChange={setFilter("createdFrom")} />
+        <DateInput aria-label="Au" prefix="Au" value={filters.createdTo ?? ""} onChange={setFilter("createdTo")} />
       </BlockStack>
     </div>,
     "",

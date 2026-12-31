@@ -1,0 +1,269 @@
+/* Promo codes. The tickets have their own stylesheet; this is the page around them. */
+
+.cp > .br-head {
+  margin-bottom: 14px;
+}
+
+.cp-bar {
+  margin: 16px 0 10px;
+}
+
+.cp-views {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--pm-line);
+  border-radius: 999px;
+}
+
+.pm .cp-views .pm-icon-btn {
+  width: 34px;
+  min-height: 34px;
+  border-radius: 999px;
+}
+
+.pm .cp-views .pm-icon-btn[aria-pressed="true"] {
+  background: var(--pm-mat);
+  color: var(--pm-paper);
+}
+
+.pm .cp-batch span {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cp-batches {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+/* States: quiet words, the chosen one underlined with a red thread. */
+.cp-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-bottom: 14px;
+  border-bottom: 1px dashed var(--pm-line-strong);
+}
+
+.pm .cp-status button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--pm-muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pm .cp-status button[aria-pressed="true"] {
+  border-bottom-color: var(--pm-thread);
+  color: var(--pm-ink);
+}
+
+.cp-status button span {
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.cp-status-end {
+  display: flex;
+  gap: 16px;
+  margin-left: auto;
+}
+
+.cp-fresh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 12px 14px 12px 18px;
+  border: 1px dashed var(--pm-green);
+  border-radius: 14px;
+}
+
+.cp-fresh > div {
+  flex: 1;
+  min-width: 220px;
+}
+
+.cp-fresh strong,
+.cp-fresh span {
+  display: block;
+}
+
+.cp-fresh span {
+  color: var(--pm-muted);
+  font-size: 12px;
+}
+
+.cp-empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 48px 20px;
+  text-align: center;
+}
+
+.cp-empty p {
+  max-width: 46ch;
+  margin: 0 0 6px;
+  color: var(--pm-muted);
+}
+
+.cp-row.cp-row {
+  display: grid;
+  grid-template-columns: 16px minmax(120px, 1.2fr) minmax(160px, 1.6fr) 110px minmax(130px, 1fr) 80px;
+  gap: 14px;
+}
+
+.cp-row > span {
+  min-width: 0;
+}
+
+.cp-row small {
+  display: block;
+  color: var(--pm-muted);
+  font-size: 11.5px;
+}
+
+li.cp-row {
+  min-height: 66px;
+  font-size: 13px;
+}
+
+li.cp-row strong {
+  display: block;
+}
+
+.pm .cp-code {
+  padding: 2px 8px;
+  border: 1px dashed var(--pm-line-strong);
+  border-radius: 6px;
+  background: var(--pm-wash);
+  font-family: ui-monospace, monospace;
+  font-weight: 700;
+  cursor: copy;
+}
+
+.cp-row progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  margin-top: 4px;
+  accent-color: var(--pm-mat);
+}
+
+.cp-row em {
+  display: inline-block;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--pm-wash);
+  color: var(--pm-muted);
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.cp-row em[data-status="active"] {
+  background: #e6f4ee;
+  color: var(--pm-green);
+}
+
+.cp-row em[data-status="scheduled"] {
+  background: var(--pm-blue-wash);
+  color: var(--pm-blue);
+}
+
+.cp-row em[data-status="expired"],
+.cp-row em[data-status="exhausted"] {
+  background: var(--pm-red-wash);
+  color: var(--pm-red);
+}
+
+.cp-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.pm.cp-menu [role="menuitem"] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  outline: none;
+  cursor: pointer;
+}
+
+.pm.cp-menu [role="menuitem"][data-highlighted] {
+  background: var(--pm-wash);
+}
+
+.pm.cp-menu [role="menuitem"].is-danger {
+  color: var(--pm-red);
+}
+
+.cp-bulk {
+  position: sticky;
+  bottom: 16px;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 16px auto 0;
+  padding: 7px 8px 7px 18px;
+  border-radius: 999px;
+  background: var(--pm-mat);
+  color: var(--pm-paper);
+  font-size: 13px;
+  box-shadow: 0 18px 36px -16px rgb(15 31 69 / 0.75);
+}
+
+.cp-bulk > span {
+  margin-right: 10px;
+}
+
+.pm .cp-bulk button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--pm-paper);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pm .cp-bulk button:hover {
+  background: rgb(255 255 255 / 0.14);
+}
+
+.pm .cp-bulk button.is-danger {
+  background: var(--pm-thread);
+}
+
+@media (max-width: 860px) {
+  .ct-top.cp-row {
+    display: none;
+  }
+
+  li.cp-row.cp-row {
+    grid-template-columns: 16px minmax(0, 1fr) minmax(0, 1fr);
+    padding-block: 10px;
+  }
+}

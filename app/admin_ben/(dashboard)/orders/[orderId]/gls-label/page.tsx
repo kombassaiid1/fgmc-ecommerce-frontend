@@ -1,9 +1,11 @@
 "use client";
 
+import { DateInput } from "@/components/admin/date-input";
 import { Suspense, use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Badge, Banner, Button, Card, Spinner, Text } from "@shopify/polaris";
+import { Badge, Banner, Button, Card, Spinner, Text } from "../ui";
+import { pmFonts } from "../../../products/fonts";
 import { toast } from "sonner";
 import { paymentLabel } from "@/lib/payment-label";
 import { getAdminOrder, updateOrderStatus, type OrderDetail } from "@/lib/api/orders";
@@ -29,15 +31,15 @@ const dateTime = (value: string) => {
   return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "medium" }).format(date);
 };
 
-const labelClass = "mb-1 block text-sm text-[#344054]";
+const labelClass = "mb-1 block text-sm text-[var(--pm-ink)]";
 
 function Required() {
-  return <span aria-hidden="true" className="mr-1 text-[#e04b4b]">*</span>;
+  return <span aria-hidden="true" className="mr-1 text-[var(--pm-thread)]">*</span>;
 }
 
 export default function GlsLabelPage({ params }: { params: Promise<{ orderId: string }> }) {
   return (
-    <Suspense fallback={<div className="flex justify-center py-16"><Spinner accessibilityLabel="Chargement" size="large" /></div>}>
+    <Suspense fallback={<div className={`pm flex justify-center py-16 ${pmFonts}`}><Spinner accessibilityLabel="Chargement" size="large" /></div>}>
       <GlsLabel orderId={use(params).orderId} />
     </Suspense>
   );
@@ -100,8 +102,8 @@ function GlsLabel({ orderId }: { orderId: string }) {
   }, [orderId]);
 
   const back = `/admin_ben/orders/${orderId}`;
-  if (error) return <Banner tone="critical" title="Impossible de charger la commande">{error}</Banner>;
-  if (!order || !form || !config) return <div className="flex justify-center py-16"><Spinner accessibilityLabel="Chargement" size="large" /></div>;
+  if (error) return <div className={`pm od-page ${pmFonts}`}><Banner tone="critical" title="Impossible de charger la commande">{error}</Banner></div>;
+  if (!order || !form || !config) return <div className={`pm flex justify-center py-16 ${pmFonts}`}><Spinner accessibilityLabel="Chargement" size="large" /></div>;
 
   const parsed = weights.map((weight) => Number(weight.replace(",", ".")));
   const weightsValid = parsed.every((weight) => Number.isFinite(weight) && weight > 0 && weight <= 40);
@@ -162,12 +164,12 @@ function GlsLabel({ orderId }: { orderId: string }) {
   const reference = order.reference ?? idShort;
 
   return (
-    <div className="space-y-4">
-      <div className="border-b border-[#dce4ea] pb-3">
-        <nav aria-label="Fil d’Ariane" className="text-sm text-[#64748b]">
-          <Link href="/admin_ben/orders" className="hover:text-[#168ca8]">Commandes</Link> / <Link href={back} className="hover:text-[#168ca8]">Commande {order.reference ?? `…${idShort}`}</Link> / GLS étiquettes
+    <div className={`pm od-page od-label !gap-4 ${pmFonts}`}>
+      <div className="border-b border-[var(--pm-line)] pb-3">
+        <nav aria-label="Fil d’Ariane" className="text-sm text-[var(--pm-muted)]">
+          <Link href="/admin_ben/orders" className="hover:text-[var(--pm-blue)]">Commandes</Link> / <Link href={back} className="hover:text-[var(--pm-blue)]">Commande {order.reference ?? `…${idShort}`}</Link> / GLS étiquettes
         </nav>
-        <h1 className="mt-1 text-2xl font-semibold text-[#344054]">Étiquette de livraison GLS</h1>
+        <h1 className="mt-1 text-2xl font-semibold text-[var(--pm-ink)]">Étiquette de livraison GLS</h1>
       </div>
 
       {!config.configured ? (
@@ -191,19 +193,19 @@ function GlsLabel({ orderId }: { orderId: string }) {
           </ul>
         </Banner>
       ) : (
-        <p className="rounded border-l-4 border-[#25b9d7] bg-[#e8f7fb] px-4 py-3 text-sm text-[#344054]">1 commande sélectionnée</p>
+        <p className="rounded-xl border-l-4 border-[var(--pm-blue)] bg-[var(--pm-blue-wash)] px-4 py-3 text-sm text-[var(--pm-ink)]">1 commande sélectionnée</p>
       )}
 
       <Card padding="0">
-        <div className="flex items-center gap-2 border-b border-[#dce4ea] px-4 py-3">
+        <div className="flex items-center gap-2 border-b border-[var(--pm-line)] px-4 py-3">
           <Text as="h2" variant="headingMd">Impression des étiquettes de livraison</Text>
           {config.configured ? <Badge tone={config.mode === "live" ? "success" : "attention"}>{config.mode === "live" ? "Production" : "Mode test"}</Badge> : null}
         </div>
 
         <div className="overflow-x-auto px-4">
-          <table className="w-full min-w-[820px] border-collapse text-left text-sm text-[#344054]">
+          <table className="w-full min-w-[820px] border-collapse text-left text-sm text-[var(--pm-ink)]">
             <thead>
-              <tr className="border-b border-[#cbd7df] text-[#667085]">
+              <tr className="border-b border-[var(--pm-line)] text-[var(--pm-muted)]">
                 {["ID", "Référence", "Client", "Total", "Paiement", "Statut", "Date", "Transporteur", "Imprimable"].map((title) => <th key={title} className="py-3 pr-3 font-normal">{title}</th>)}
                 <th className="py-3"><span className="visually-hidden">Imprimer</span></th>
               </tr>
@@ -219,7 +221,7 @@ function GlsLabel({ orderId }: { orderId: string }) {
                 <td className="whitespace-nowrap py-3 pr-3">{dateTime(order.createdAt)}</td>
                 <td className="py-3 pr-3">{delivery ? GLS_TYPE_NAMES[delivery.glsType] : "—"}</td>
                 <td className="py-3 pr-3">
-                  <div role="img" aria-label={printable ? "Prête à imprimer" : "Informations à compléter"} className={`h-2.5 w-32 rounded-full ${printable ? "bg-[#6fd08c]" : "bg-[#f5c26b]"}`} />
+                  <div role="img" aria-label={printable ? "Prête à imprimer" : "Informations à compléter"} className={`h-2.5 w-32 rounded-full ${printable ? "bg-[var(--pm-green)]" : "bg-[var(--pm-tape)]"}`} />
                 </td>
                 <td className="py-3 text-right">
                   <Button variant="primary" onClick={() => void print()} loading={busy} disabled={!printable || busy} accessibilityLabel="Imprimer l’étiquette">Imprimer</Button>
@@ -230,32 +232,32 @@ function GlsLabel({ orderId }: { orderId: string }) {
         </div>
 
         <div className="grid gap-6 p-4 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
-          <section aria-labelledby="gls-packages" className="self-start rounded border border-[#dce4ea]">
-            <div className="flex items-center gap-2 border-b border-[#dce4ea] bg-[#f7fafc] px-4 py-3">
-              <h3 id="gls-packages" className="text-sm font-medium text-[#344054]">Colis</h3>
-              <span className="rounded-full bg-[#25b9d7] px-2 py-0.5 text-xs font-semibold text-white">{weights.length}</span>
+          <section aria-labelledby="gls-packages" className="self-start overflow-hidden rounded-xl border border-[var(--pm-line)]">
+            <div className="flex items-center gap-2 border-b border-[var(--pm-line)] bg-[var(--pm-wash)] px-4 py-3">
+              <h3 id="gls-packages" className="text-sm font-medium text-[var(--pm-ink)]">Colis</h3>
+              <span className="rounded-full bg-[var(--pm-mat)] px-2 py-0.5 text-xs font-semibold text-white">{weights.length}</span>
             </div>
             <div className="space-y-4 p-4">
               {weights.map((weight, index) => (
                 <div key={index}>
-                  <p className="text-sm font-semibold text-[#344054]">Colis n°{index + 1}</p>
+                  <p className="text-sm font-semibold text-[var(--pm-ink)]">Colis n°{index + 1}</p>
                   <label htmlFor={`gls-weight-${index}`} className={`${labelClass} mt-2`}><Required />Poids</label>
                   <div className="flex">
                     <input id={`gls-weight-${index}`} inputMode="decimal" className={`${inputClass} !rounded-r-none`} value={weight} onChange={(e) => setWeights(weights.map((w, i) => (i === index ? e.target.value : w)))} />
-                    <span className="grid place-items-center rounded-r border border-l-0 border-[#cbd6de] bg-[#f2f4f7] px-3 text-sm text-[#667085]">kg</span>
-                    {weights.length > 1 ? <button type="button" className="ml-2 px-2 text-sm text-[#b42318] hover:underline" onClick={() => setWeights(weights.filter((_, i) => i !== index))}>Retirer</button> : null}
+                    <span className="grid place-items-center rounded-r-[10px] border border-l-0 border-[var(--pm-line-strong)] bg-[var(--pm-wash)] px-3 text-sm text-[var(--pm-muted)]">kg</span>
+                    {weights.length > 1 ? <button type="button" className="ml-2 px-2 text-sm text-[var(--pm-red)] hover:underline" onClick={() => setWeights(weights.filter((_, i) => i !== index))}>Retirer</button> : null}
                   </div>
                 </div>
               ))}
-              {!weightsValid ? <p className="text-xs text-[#b42318]">Chaque poids doit être supérieur à 0 et ne pas dépasser 40 kg.</p> : null}
+              {!weightsValid ? <p className="text-xs text-[var(--pm-red)]">Chaque poids doit être supérieur à 0 et ne pas dépasser 40 kg.</p> : null}
               {belowMinimum ? <p className="text-xs text-[#8a5200]">GLS n’accepte pas moins de 0,1 kg par colis : l’étiquette sera créée avec 0,1 kg.</p> : null}
-              <p className="text-xs text-[#667085]">
+              <p className="text-xs text-[var(--pm-muted)]">
                 {weightSource
                   ? `Poids repris de la commande : ${weightSource.totalKg} kg au total (${weightSource.source === "order" ? "calculé au paiement, d’après les poids des produits" : "somme des poids des produits"}). Au-delà de 30 kg la commande est répartie en plusieurs colis.`
                   : "Aucun poids n’est renseigné sur les produits de cette commande : indiquez celui du colis."}
               </p>
             </div>
-            <div className="flex justify-end border-t border-[#dce4ea] bg-[#f7fafc] px-4 py-3">
+            <div className="flex justify-end border-t border-[var(--pm-line)] bg-[var(--pm-wash)] px-4 py-3">
               <Button onClick={() => setWeights([...weights, "1"])} disabled={weights.length >= 10}>+ Ajouter un colis</Button>
             </div>
           </section>
@@ -273,8 +275,8 @@ function GlsLabel({ orderId }: { orderId: string }) {
             </div>
             <div>
               <label htmlFor="gls-date" className={labelClass}><Required />Date d’expédition</label>
-              <input id="gls-date" type="date" className={inputClass} min={todayIso()} max={inThirtyDays()} value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={!dateValid} />
-              {!dateValid ? <p className="mt-1 text-xs text-[#b42318]">Choisissez aujourd’hui ou une date dans les 30 prochains jours.</p> : null}
+              <DateInput id="gls-date" min={todayIso()} max={inThirtyDays()} value={date} onChange={setDate} aria-invalid={!dateValid} />
+              {!dateValid ? <p className="mt-1 text-xs text-[var(--pm-red)]">Choisissez aujourd’hui ou une date dans les 30 prochains jours.</p> : null}
             </div>
             <div>
               <label htmlFor="gls-ref2" className={labelClass}>Référence supp. 2</label>
@@ -284,12 +286,12 @@ function GlsLabel({ orderId }: { orderId: string }) {
               <div className="sm:col-span-2">
                 <label htmlFor="gls-relay" className={labelClass}><Required />Identifiant du point relais</label>
                 <input id="gls-relay" className={`${inputClass} sm:max-w-xs`} maxLength={40} value={parcelShopId} onChange={(e) => setParcelShopId(e.target.value)} />
-                {delivery?.relay ? <p className="mt-1 text-xs text-[#667085]">Choisi par le client : {delivery.relay.name}, {delivery.relay.street}, {delivery.relay.zip} {delivery.relay.city}</p> : null}
+                {delivery?.relay ? <p className="mt-1 text-xs text-[var(--pm-muted)]">Choisi par le client : {delivery.relay.name}, {delivery.relay.street}, {delivery.relay.zip} {delivery.relay.city}</p> : null}
               </div>
             ) : null}
 
-            <fieldset className="grid gap-x-6 gap-y-3 border-t border-[#dce4ea] pt-4 sm:col-span-2 sm:grid-cols-2">
-              <legend className="mb-2 text-sm font-semibold text-[#344054]">Adresse de livraison <span className="font-normal text-[#667085]">(reprise de la commande, imprimée sur l’étiquette)</span></legend>
+            <fieldset className="grid gap-x-6 gap-y-3 border-t border-[var(--pm-line)] pt-4 sm:col-span-2 sm:grid-cols-2">
+              <legend className="mb-2 text-sm font-semibold text-[var(--pm-ink)]">Adresse de livraison <span className="font-normal text-[var(--pm-muted)]">(reprise de la commande, imprimée sur l’étiquette)</span></legend>
               <div><label htmlFor="gls-name" className={labelClass}><Required />Destinataire</label><input id="gls-name" className={inputClass} maxLength={40} value={form.name} onChange={(e) => setField({ name: e.target.value })} /></div>
               <div><label htmlFor="gls-street" className={labelClass}><Required />Adresse</label><input id="gls-street" className={inputClass} maxLength={40} value={form.street} onChange={(e) => setField({ street: e.target.value })} /></div>
               <div><label htmlFor="gls-zip" className={labelClass}><Required />Code postal</label><input id="gls-zip" className={inputClass} maxLength={10} value={form.zip} onChange={(e) => setField({ zip: e.target.value })} /></div>
@@ -302,12 +304,12 @@ function GlsLabel({ orderId }: { orderId: string }) {
           </div>
         </div>
 
-        <div className="flex items-center justify-between border-t border-[#dce4ea] bg-[#f7fafc] px-4 py-3">
+        <div className="flex items-center justify-between border-t border-[var(--pm-line)] bg-[var(--pm-wash)] px-4 py-3">
           <Button url={back}>← Retour</Button>
           <Button variant="primary" onClick={() => void print()} loading={busy} disabled={!printable || busy}>Tout imprimer</Button>
         </div>
       </Card>
-      {statusAfter ? <p className="text-xs text-[#667085]">Après l’impression, la commande passera à l’état « {statusAfter} ».</p> : null}
+      {statusAfter ? <p className="text-xs text-[var(--pm-muted)]">Après l’impression, la commande passera à l’état « {statusAfter} ».</p> : null}
     </div>
   );
 }

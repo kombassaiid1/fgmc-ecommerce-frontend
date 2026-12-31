@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import type { ComponentType, ReactNode } from "react";
-import { Button } from "@shopify/polaris";
 import { PiArrowSquareOutBold, PiFilePdfDuotone, PiFilesDuotone, PiPackageDuotone, PiReceiptDuotone, PiTruckDuotone } from "react-icons/pi";
 
 import { getDeliverySlipUrl, getOrderPreview, getProFormaUrl, type OrderListItem, type OrderPreview, type StoredOrderProduct } from "@/lib/api/orders";
@@ -183,7 +182,9 @@ export function OrderPreviewPanel({ order, onOpen }: { order: OrderListItem; onO
           <div><strong>Dernier statut :</strong> {order.etat} · {paymentLabel(order)} ({PAYMENT_STATUS[order.paymentStatus] ?? order.paymentStatus})</div>
           {current?.error ? <div role="alert" className="text-[#b42318]">{current.error} Le transporteur et les références produit ne sont pas affichés.</div> : null}
         </div>
-        <Button variant="primary" onClick={onOpen}>Ouvrir les détails →</Button>
+        <button type="button" className="or-open" onClick={onOpen}>
+          Ouvrir les détails →
+        </button>
       </div>
     </div>
   );

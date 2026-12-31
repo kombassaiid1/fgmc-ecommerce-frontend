@@ -1,0 +1,295 @@
+/* The calendar, in the shop's navy, red thread and measuring-tape yellow. */
+
+.cal {
+  --cal-bar: #102a5c;
+  --cal-accent: #d6202e;
+  --cal-ink: #0f1f45;
+  --cal-soft: #56627a;
+  --cal-faint: #a8b1c4;
+  --cal-wash: #f4f6fb;
+  --cal-line: #dde3ee;
+  --cal-paper: #ffffff;
+  --cal-tape: #ffd23f;
+  width: 328px;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--cal-line);
+  border-radius: 16px;
+  background: var(--cal-paper);
+  color: var(--cal-ink);
+  font-size: 14px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 8px 10px;
+  background: var(--cal-bar);
+  color: var(--cal-paper);
+  position: relative;
+}
+
+/* The running stitch under the header. */
+.cal-head::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  bottom: 4px;
+  left: 12px;
+  border-top: 1.5px dashed rgb(255 255 255 / 0.35);
+}
+
+.cal .cal-nav {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--cal-paper);
+  cursor: pointer;
+}
+
+.cal .cal-nav:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.cal-nav svg {
+  width: 18px;
+  height: 18px;
+}
+
+.cal-title {
+  display: inline-flex;
+  gap: 4px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* The month and the year read as a title, and open their list to jump far. */
+.cal .cal-title button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 7px 5px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--cal-paper);
+  font: inherit;
+  cursor: pointer;
+}
+
+.cal .cal-title button.cal-year {
+  color: var(--cal-tape);
+}
+
+.cal .cal-title button:hover,
+.cal .cal-title button[aria-expanded="true"] {
+  background: rgb(255 255 255 / 0.13);
+}
+
+.cal-title svg {
+  width: 13px;
+  height: 13px;
+  opacity: 0.65;
+  transition: transform 150ms;
+}
+
+.cal-title [aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.cal-body {
+  position: relative;
+}
+
+.cal-list {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--cal-paper);
+  scrollbar-width: thin;
+  animation: cal-in 140ms ease-out;
+}
+
+.cal-list.is-month {
+  grid-template-columns: repeat(3, 1fr);
+  grid-auto-rows: 1fr;
+}
+
+.cal-list.is-year {
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: 40px;
+}
+
+.cal .cal-list button {
+  padding: 0;
+  border: 1px solid var(--cal-line);
+  border-radius: 12px;
+  background: var(--cal-paper);
+  color: var(--cal-ink);
+  font: inherit;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.cal .cal-list button:hover {
+  border-color: var(--cal-bar);
+  background: var(--cal-wash);
+}
+
+.cal .cal-list button[aria-current="date"] {
+  border: 2px solid var(--cal-accent);
+}
+
+.cal .cal-list button[aria-pressed="true"] {
+  border-color: var(--cal-bar);
+  background: var(--cal-bar);
+  color: var(--cal-paper);
+  font-weight: 700;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: 42px repeat(7, 1fr);
+  grid-auto-rows: 40px;
+}
+
+.cal-weekday,
+.cal-week {
+  display: grid;
+  place-items: center;
+  color: var(--cal-soft);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.cal-week {
+  border-right: 1px solid var(--cal-line);
+  background: var(--cal-wash);
+}
+
+.cal .cal-day {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cal-ink);
+  font: inherit;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.cal .cal-day[data-weekend] {
+  color: var(--cal-soft);
+}
+
+.cal .cal-day[data-outside] {
+  color: var(--cal-faint);
+}
+
+.cal .cal-day:hover:not(:disabled) {
+  background: var(--cal-wash);
+}
+
+.cal .cal-day[aria-current="date"] {
+  box-shadow: inset 0 0 0 2px var(--cal-accent);
+}
+
+.cal .cal-day[data-marked] {
+  background: var(--cal-accent);
+  color: var(--cal-paper);
+  font-weight: 700;
+  box-shadow: none;
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+
+.cal .cal-day:disabled {
+  color: var(--cal-faint);
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+.cal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 8px;
+  border-top: 1px solid var(--cal-line);
+  background: var(--cal-wash);
+}
+
+.cal .cal-today {
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--cal-bar);
+  color: var(--cal-paper);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cal .cal-today:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.cal .cal-clear {
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  color: var(--cal-soft);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.cal button:focus-visible {
+  outline: 2px solid var(--cal-tape);
+  outline-offset: -2px;
+}
+
+/* The panel opened from a date field. */
+.cal-pop {
+  position: fixed;
+  inset: auto;
+  z-index: 10000;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: none;
+  pointer-events: auto;
+}
+
+.cal-pop .cal {
+  box-shadow: 0 22px 44px -18px rgb(15 31 69 / 0.45);
+  animation: cal-in 140ms ease-out;
+}
+
+@keyframes cal-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cal-pop .cal,
+  .cal-list {
+    animation: none;
+  }
+}

@@ -2,11 +2,11 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Banner, Card, Text } from "@shopify/polaris";
 
 import { getCoupon } from "@/lib/api/coupons";
 import { couponToForm, type CouponForm } from "@/lib/coupon-utils";
 import { CouponEditor } from "../coupon-editor";
+import { CouponNotice } from "../coupon-notice";
 
 /** A new code. `?from=<id>` starts from the rules of an existing one (duplicate). */
 function NewCoupon() {
@@ -34,22 +34,8 @@ function NewCoupon() {
   }, [from]);
 
   if (!from) return <CouponEditor key="new" mode="single" coupon={null} template={null} />;
-  if (state?.from !== from) {
-    return (
-      <Card>
-        <Text as="p" tone="subdued" alignment="center">
-          Chargement du code à dupliquer…
-        </Text>
-      </Card>
-    );
-  }
-  if (state.error) {
-    return (
-      <Banner tone="critical" title="Impossible de dupliquer ce code">
-        <p>{state.error}</p>
-      </Banner>
-    );
-  }
+  if (state?.from !== from) return <CouponNotice>Chargement du code à dupliquer…</CouponNotice>;
+  if (state.error) return <CouponNotice error>Impossible de dupliquer ce code : {state.error}</CouponNotice>;
   return <CouponEditor key={from} mode="single" coupon={null} template={state.template} />;
 }
 

@@ -1,26 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import {
-  CalendarIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  XIcon,
-} from "@shopify/polaris-icons";
+import { Calendar as CalendarIcon, X } from "lucide-react";
+
+import { Calendar } from "./calendar";
 
 import {
   addDays,
   compareDays,
-  describeLocal,
   endOfMonth,
   formatLocal,
-  monthGrid,
   parseLocal,
   type LocalParts,
 } from "@/lib/date-time-grid";
 import styles from "./date-time-field.module.css";
 
-const WEEKDAYS = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 const two = (value: number) => String(value).padStart(2, "0");
 
@@ -52,32 +46,18 @@ export function DateTimeField({
   const [open, setOpen] = useState(false);
   const current = parseLocal(value);
   const minimum = min ? parseLocal(min) : null;
-  const [view, setView] = useState<{ year: number; month: number }>(() => {
-    const start = current ?? {
-      year: new Date().getFullYear(),
-      month: new Date().getMonth() + 1,
-    };
-    return { year: start.year, month: start.month };
-  });
-
   const today = new Date();
   const todayDay = {
     year: today.getFullYear(),
     month: today.getMonth() + 1,
     day: today.getDate(),
   };
-  const monthName = new Intl.DateTimeFormat("fr-FR", {
-    month: "long",
-    year: "numeric",
-  }).format(new Date(view.year, view.month - 1, 1));
-
   const pick = (day: Pick<LocalParts, "year" | "month" | "day">) => {
     const time = current ?? {
       hour: defaultTime.hour,
       minute: defaultTime.minute,
     };
     onChange(formatLocal({ ...day, hour: time.hour, minute: time.minute }));
-    setView({ year: day.year, month: day.month });
   };
   const setTime = (patch: Partial<Pick<LocalParts, "hour" | "minute">>) => {
     const base = current ?? {
@@ -87,10 +67,6 @@ export function DateTimeField({
     };
     onChange(formatLocal({ ...base, ...patch }));
   };
-  const shiftMonth = (delta: number) => {
-    const date = new Date(view.year, view.month - 1 + delta, 1);
-    setView({ year: date.getFullYear(), month: date.getMonth() + 1 });
-  };
   const isBeforeMin = (day: Pick<LocalParts, "year" | "month" | "day">) =>
     minimum ? compareDays(day, minimum) < 0 : false;
 
@@ -98,7 +74,6 @@ export function DateTimeField({
     label: string;
     day: Pick<LocalParts, "year" | "month" | "day">;
   }> = [
-    { label: "Aujourd’hui", day: todayDay },
     { label: "Demain", day: addDays(today, 1) },
     { label: "Dans 7 jours", day: addDays(today, 7) },
     { label: "Dans 30 jours", day: addDays(today, 30) },
@@ -125,12 +100,12 @@ export function DateTimeField({
         data-invalid={error ? true : undefined}
         onClick={() => setOpen((previous) => !previous)}
       >
-        <CalendarIcon aria-hidden="true" />
         <span
           className={`${styles.value} ${current ? "" : styles.placeholder}`}
         >
-          {current ? describeLocal(current) : "Choisir une date"}
+          {current ? `${two(current.day)}/${two(current.month)}/${current.year} · ${two(current.hour)}:${two(current.minute)}` : "jj/mm/aaaa"}
         </span>
+        {current ? <span className={styles.weekdayShort} aria-hidden="true">{new Intl.DateTimeFormat("fr-FR", { weekday: "short" }).format(new Date(current.year, current.month - 1, current.day))}</span> : null}
         {current ? (
           <span
             role="button"
@@ -148,9 +123,10 @@ export function DateTimeField({
               onChange("");
             }}
           >
-            <XIcon aria-hidden="true" />
+            <X aria-hidden="true" />
           </span>
         ) : null}
+        <CalendarIcon aria-hidden="true" />
       </button>
       {open ? (
         <div
@@ -164,60 +140,7 @@ export function DateTimeField({
             }
           }}
         >
-          <div className={styles.month}>
-            <button
-              type="button"
-              className={styles.nav}
-              aria-label="Mois précédent"
-              onClick={() => shiftMonth(-1)}
-            >
-              <ChevronLeftIcon aria-hidden="true" />
-            </button>
-            <span className={styles.monthName} aria-live="polite">
-              {monthName}
-            </span>
-            <button
-              type="button"
-              className={styles.nav}
-              aria-label="Mois suivant"
-              onClick={() => shiftMonth(1)}
-            >
-              <ChevronRightIcon aria-hidden="true" />
-            </button>
-          </div>
-
-          <div className={styles.grid}>
-            {WEEKDAYS.map((weekday) => (
-              <span key={weekday} className={styles.weekday}>
-                {weekday}
-              </span>
-            ))}
-            {monthGrid(view.year, view.month).map((cell) => {
-              const selected = current
-                ? compareDays(cell, current) === 0
-                : false;
-              return (
-                <button
-                  key={`${cell.year}-${cell.month}-${cell.day}`}
-                  type="button"
-                  className={styles.day}
-                  aria-pressed={selected}
-                  aria-label={new Intl.DateTimeFormat("fr-FR", {
-                    weekday: "long",
-                    day: "numeric",
-                    month: "long",
-                    year: "numeric",
-                  }).format(new Date(cell.year, cell.month - 1, cell.day))}
-                  data-outside={cell.outside || undefined}
-                  data-today={compareDays(cell, todayDay) === 0 || undefined}
-                  disabled={isBeforeMin(cell)}
-                  onClick={() => pick(cell)}
-                >
-                  {cell.day}
-                </button>
-              );
-            })}
-          </div>
+          <Calendar value={current} min={minimum} onPick={pick} />
 
           <div className={styles.quick}>
             {quick.map((entry) => (

@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { BlockStack, Combobox, Icon, InlineStack, Listbox, Tag, Text } from "@shopify/polaris";
-import { SearchIcon } from "@shopify/polaris-icons";
+import { useEffect, useId, useMemo, useState } from "react";
+import { Check, Loader2, Search, X } from "lucide-react";
 
 export type PickerOption = { id: string; label: string; hint?: string };
 
@@ -32,6 +31,10 @@ const SEARCH_DELAY_MS = 300;
  */
 export function CouponEntityPicker({ label, placeholder, helpText, selectedIds, onChange, options, search, labelOf, loading, error }: Props) {
   const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  /** The choice the arrow keys are on. */
+  const [active, setActive] = useState(0);
+  const id = useId();
   /** The latest search answer and the words it answered, so "still searching" is known without a flag to set. */
   const [result, setResult] = useState<{ query: string; options: PickerOption[] } | null>(null);
   /** Names of every search result seen, so a tag keeps its name once the results under it have changed. */
@@ -73,54 +76,99 @@ export function CouponEntityPicker({ label, placeholder, helpText, selectedIds, 
   const toggle = (id: string) => onChange(selectedIds.includes(id) ? selectedIds.filter((value) => value !== id) : [...selectedIds, id]);
   const busy = loading || searching;
 
-  return (
-    <BlockStack gap="200">
-      <Combobox
-        allowMultiple
-        activator={
-          <Combobox.TextField
-            prefix={<Icon source={SearchIcon} />}
-            label={label}
-            value={query}
-            onChange={setQuery}
-            placeholder={placeholder ?? "Rechercher…"}
-            helpText={helpText}
-            error={error}
-            autoComplete="off"
-          />
-        }
-      >
-        <Listbox onSelect={toggle}>
-          {busy && choices.length === 0 ? <Listbox.Loading accessibilityLabel="Chargement des résultats" /> : null}
-          {choices.map((option) => (
-            <Listbox.Option key={option.id} value={option.id} selected={selectedIds.includes(option.id)} accessibilityLabel={option.label}>
-              <Listbox.TextOption selected={selectedIds.includes(option.id)}>
-                {option.label}
-                {option.hint ? ` · ${option.hint}` : ""}
-              </Listbox.TextOption>
-            </Listbox.Option>
-          ))}
-          {!busy && choices.length === 0 ? (
-            <Listbox.Option value="__none" disabled>
-              <Listbox.TextOption>Aucun résultat</Listbox.TextOption>
-            </Listbox.Option>
-          ) : null}
-        </Listbox>
-      </Combobox>
+  const current = Math.min(active, choices.length - 1);
+  const move = (to: number) => {
+    setActive(to);
+    document.getElementById(`${id}-${to}`)?.scrollIntoView({ block: "nearest" });
+  };
 
+  return (
+    <div
+      className="br-field cf-picker"
+      // Leaving the whole control closes the list; moving inside it does not.
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+    >
+      <label htmlFor={id}>{label}</label>
+      <div className="cf-picker-box">
+        <span className="cf-picker-input">
+          <Search aria-hidden="true" />
+          <input
+            id={id}
+            className="pm-input"
+            role="combobox"
+            aria-expanded={open}
+            aria-controls={`${id}-list`}
+            aria-activedescendant={open && current >= 0 ? `${id}-${current}` : undefined}
+            autoComplete="off"
+            placeholder={placeholder ?? "Rechercher…"}
+            value={query}
+            onFocus={() => setOpen(true)}
+            onClick={() => setOpen(true)}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setActive(0);
+              setOpen(true);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") return setOpen(false);
+              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                setOpen(true);
+                if (choices.length) move((current + (event.key === "ArrowDown" ? 1 : choices.length - 1)) % choices.length);
+              }
+              if (event.key === "Enter" && open && choices[current]) {
+                event.preventDefault();
+                toggle(choices[current].id);
+              }
+            }}
+          />
+          {busy ? <Loader2 className="pm-spin" aria-label="Chargement" /> : null}
+        </span>
+        {open ? (
+          <ul id={`${id}-list`} role="listbox" aria-multiselectable="true" aria-label={label}>
+            {choices.map((option, index) => (
+              <li
+                key={option.id}
+                id={`${id}-${index}`}
+                role="option"
+                aria-selected={selectedIds.includes(option.id)}
+                data-active={index === current || undefined}
+                // The field keeps the focus, so the list stays open while several are chosen.
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => toggle(option.id)}
+              >
+                <span>
+                  {option.label}
+                  {option.hint ? <small>{option.hint}</small> : null}
+                </span>
+                {selectedIds.includes(option.id) ? <Check aria-hidden="true" /> : null}
+              </li>
+            ))}
+            {!busy && choices.length === 0 ? <li className="is-none">Aucun résultat</li> : null}
+          </ul>
+        ) : null}
+      </div>
+      {error ? (
+        <small className="br-error" role="alert">
+          {error}
+        </small>
+      ) : helpText ? (
+        <small>{helpText}</small>
+      ) : null}
       {selectedIds.length > 0 ? (
-        <InlineStack gap="200">
-          {selectedIds.map((id) => (
-            <Tag key={id} onRemove={() => toggle(id)}>
-              {nameOf(id)}
-            </Tag>
+        <div className="cf-tags">
+          {selectedIds.map((value) => (
+            <span key={value}>
+              {nameOf(value)}
+              <button type="button" aria-label={`Retirer ${nameOf(value)}`} onClick={() => toggle(value)}>
+                <X aria-hidden="true" />
+              </button>
+            </span>
           ))}
-        </InlineStack>
-      ) : (
-        <Text as="p" tone="subdued" variant="bodySm">
-          Aucun élément choisi.
-        </Text>
-      )}
-    </BlockStack>
+        </div>
+      ) : null}
+    </div>
   );
 }

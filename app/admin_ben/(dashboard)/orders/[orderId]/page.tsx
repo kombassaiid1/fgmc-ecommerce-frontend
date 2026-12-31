@@ -3,7 +3,7 @@
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Banner, BlockStack, Button, Card, InlineGrid, Spinner, Text } from "@shopify/polaris";
+import { Banner, BlockStack, Button, Card, InlineGrid, Spinner, Text } from "./ui";
 import { useAdminSession } from "@/components/admin/admin-session";
 import { openClientAccount } from "@/lib/api/admin-clients";
 import { getInvoicePdfUrl, getAdminOrder, getDeliverySlipUrl, getOrderPreview, getProFormaUrl, updateOrderPaymentStatus, updateOrderStatus, type OrderDetail, type OrderPreview } from "@/lib/api/orders";
@@ -18,14 +18,15 @@ import { OrderDocuments } from "./order-documents";
 import { getOrderRefunds, retryOrderRefund, type OrderRefund, type RefundContext } from "@/lib/api/order-refunds";
 import { OrderPaymentsCard } from "./order-payments-card";
 import { OrderProductsCard } from "./order-products-card";
+import { pmFonts } from "../../products/fonts";
 
 const PAYMENT_STATUS_OPTIONS = [
   { label: "En attente", value: "En_attente" },
   { label: "Paiement accepté", value: "Payé" },
   { label: "Échoué", value: "échoué" },
 ];
-const orderActionBase = "inline-flex min-h-9 items-center justify-center gap-1 whitespace-nowrap rounded border px-2 text-[13px] shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#08758a] disabled:opacity-50";
-const orderActionClass = `${orderActionBase} border-[#d9e1e6] bg-white font-medium text-[#344e60] hover:bg-[#f6f9fa]`;
+const orderActionBase = "inline-flex min-h-9 items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pm-mat)] disabled:opacity-50";
+const orderActionClass = `${orderActionBase} border-[var(--pm-line)] bg-white font-medium text-[var(--pm-ink)] hover:bg-[var(--pm-wash)]`;
 const statusOrder = new Intl.Collator("fr", { sensitivity: "base" });
 
 function formatMoney(value: number | null | undefined) {
@@ -52,8 +53,8 @@ function historyDate(value: string) {
 function Detail({ label, value }: { label: string; value?: string | number | null }) {
   return (
     <div>
-      <p className="text-xs font-semibold text-[#667085]">{label}</p>
-      <p className="mt-1 break-words text-sm text-[#24364b]">{value || "—"}</p>
+      <p className="text-xs font-semibold text-[var(--pm-muted)]">{label}</p>
+      <p className="mt-1 break-words text-sm text-[var(--pm-ink)]">{value || "—"}</p>
     </div>
   );
 }
@@ -177,8 +178,8 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
     }
   }
 
-  if (loading) return <div className="flex justify-center py-16"><Spinner accessibilityLabel="Chargement de la commande" size="large" /></div>;
-  if (error || !order) return <BlockStack gap="400"><Button onClick={() => router.push("/admin_ben/orders")}>← Retour aux commandes</Button><Banner tone="critical" title={error ?? "Commande introuvable."} /></BlockStack>;
+  if (loading) return <div className={`pm flex justify-center py-16 ${pmFonts}`}><Spinner accessibilityLabel="Chargement de la commande" size="large" /></div>;
+  if (error || !order) return <div className={`pm od-page ${pmFonts}`}><div><Button onClick={() => router.push("/admin_ben/orders")}>← Retour aux commandes</Button></div><Banner tone="critical" title={error ?? "Commande introuvable."} /></div>;
 
   const customerName = order.Client
     ? `${order.Client.Titre === "Mme" ? "Mme" : order.Client.Titre === "Autre" ? "" : "M"} ${order.Client.firstName} ${order.Client.lastName}`.trim()
@@ -217,7 +218,7 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
 
   const invoiceCard = (
     <Card padding="0">
-      <div className="border-b border-[#dce4ea] px-4 py-3"><Text as="h2" variant="headingMd">Facture Dolibarr</Text></div>
+      <div className="border-b border-[var(--pm-line)] px-4 py-3"><Text as="h2" variant="headingMd">Facture Dolibarr</Text></div>
       <div className="flex flex-wrap items-center justify-between gap-4 p-4">
         {order.dolibarrInvoice ? (
           <div className="grid flex-1 gap-4 sm:grid-cols-3">
@@ -227,10 +228,10 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
             <Detail label="Total TTC" value={order.dolibarrInvoice.totalTtc == null ? "—" : `${formatMoney(order.dolibarrInvoice.totalTtc)}${order.dolibarrInvoice.currency && order.dolibarrInvoice.currency !== "EUR" ? ` (${order.dolibarrInvoice.currency})` : ""}`} />
           </div>
         ) : (
-          <p className="text-sm text-[#667085]">Aucune facture Dolibarr n’est encore liée à cette commande.</p>
+          <p className="text-sm text-[var(--pm-muted)]">Aucune facture Dolibarr n’est encore liée à cette commande.</p>
         )}
         {order.dolibarrInvoice && !/^\(?PROV/i.test(order.dolibarrInvoice.reference) ? (
-          <a href={getInvoicePdfUrl(order.id)} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center rounded-md border border-[#cbd6de] bg-white px-3 text-sm font-medium text-[#344054] hover:bg-[#f7f8f9]">
+          <a href={getInvoicePdfUrl(order.id)} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center rounded-md border border-[var(--pm-line-strong)] bg-white px-3 text-sm font-medium text-[var(--pm-ink)] hover:bg-[var(--pm-wash)]">
             Ouvrir le PDF
           </a>
         ) : null}
@@ -239,16 +240,16 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
   );
 
   return (
-    <BlockStack gap="300">
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#dce4ea] pb-3">
+    <div className={`pm od-page ${pmFonts}`}>
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--pm-line)] pb-3">
         <div>
-          <button type="button" onClick={() => router.push("/admin_ben/orders")} className="mb-1 text-sm text-[#64748b] hover:text-[#168ca8]">Commandes</button>
-          <h1 className="text-xl font-semibold text-[#344054]">#{order.id.slice(-8)} <span className="text-[#344054]">{order.reference ?? order.id.slice(0, 10).toUpperCase()}</span> <span className="font-normal text-[#667085]">de {customerName}</span> <span className="mx-1 rounded bg-[#344054] px-2 py-1 text-sm font-semibold text-white">{formatMoney(order.total)}</span> <span className="text-base font-normal text-[#667085]">{formatDate(order.createdAt)}</span></h1>
+          <button type="button" onClick={() => router.push("/admin_ben/orders")} className="mb-1 text-sm text-[var(--pm-muted)] hover:text-[var(--pm-blue)]">Commandes</button>
+          <h1 className="text-xl font-semibold text-[var(--pm-ink)]">#{order.id.slice(-8)} <span className="text-[var(--pm-ink)]">{order.reference ?? order.id.slice(0, 10).toUpperCase()}</span> <span className="font-normal text-[var(--pm-muted)]">de {customerName}</span> <span className="mx-1 rounded-full bg-[var(--pm-mat)] px-3 py-1 text-sm font-semibold text-white">{formatMoney(order.total)}</span> <span className="text-base font-normal text-[var(--pm-muted)]">{formatDate(order.createdAt)}</span></h1>
         </div>
         <Button onClick={() => router.push("/admin_ben/orders")}>Retour</Button>
       </div>
 
-      <div className="min-w-0 overflow-x-auto rounded-md border border-[#d9dde1] bg-[#e9eaec] print:hidden">
+      <div className="min-w-0 overflow-x-auto rounded-2xl border border-dashed border-[var(--pm-line-strong)] bg-[var(--pm-wash)] print:hidden">
         <div role="group" aria-label="Actions de la commande" className="flex w-max min-w-full items-center gap-2 p-2">
           <div className="relative w-[280px]">
             <select
@@ -258,7 +259,7 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
               onChange={(event) => setNextStatus(event.target.value)}
               disabled={!canEditOrder || saving}
               style={{ backgroundColor: statusColors[nextStatus]?.backgroundColor, color: statusColors[nextStatus]?.textColor }}
-              className="h-9 w-full appearance-none rounded border border-black/10 bg-white py-0 pr-9 pl-3 text-sm text-[#344e60] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#08758a] [&>option]:bg-white [&>option]:text-[#172b38]"
+              className="h-9 w-full appearance-none rounded-full border border-black/10 bg-white py-0 pr-9 pl-3 text-sm text-[var(--pm-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pm-mat)] [&>option]:bg-white [&>option]:text-[var(--pm-ink)]"
             >
               {[...statusOptions].sort((a, b) => statusOrder.compare(a.label, b.label)).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
               {!statusOptions.some((option) => option.value === nextStatus) ? <option value={nextStatus} hidden>{nextStatus}</option> : null}
@@ -269,7 +270,7 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
             type="button"
             disabled={!canEditOrder || saving || nextStatus === order.etat}
             onClick={() => void saveStatus("etat")}
-            className={`${orderActionBase} bg-[#08758a] font-semibold text-white hover:bg-[#066477] disabled:border-transparent disabled:bg-[#d9dde1] disabled:text-[#4b5962] disabled:opacity-100`}
+            className={`${orderActionBase} bg-[var(--pm-mat)] font-semibold text-white hover:bg-[var(--pm-mat)] disabled:border-transparent disabled:bg-[var(--pm-line)] disabled:text-[var(--pm-muted)] disabled:opacity-100`}
           >
             Mettre à jour l’état
           </button>
@@ -287,7 +288,7 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
             type="button"
             disabled={!order.Client || !canOpenClientAccount || openingClientAccount}
             aria-busy={openingClientAccount}
-            className={`${orderActionBase} border-[#08758a] bg-[#08758a] font-semibold text-white hover:bg-[#066477]`}
+            className={`${orderActionBase} border-[var(--pm-mat)] bg-[var(--pm-mat)] font-semibold text-white hover:bg-[var(--pm-mat)]`}
             onClick={() => void loginAsClient()}
           >
             {openingClientAccount ? "Connecting…" : "Connect to customer account"}
@@ -359,14 +360,14 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
           ) : null}
 
           <Card padding="0">
-            <div role="tablist" aria-label="Détails de la commande" className="flex flex-wrap items-end gap-1 border-b border-[#dce4ea] bg-[#e9eaec] px-3 pt-2 text-sm">
+            <div role="tablist" aria-label="Détails de la commande" className="flex flex-wrap items-end gap-1 border-b border-[var(--pm-line)] bg-[var(--pm-wash)] px-3 pt-2 text-sm">
               {([
                 ["status", "État", History, currentPreview ? currentPreview.history.length : 1],
                 ["documents", "Documents", File, 1 + Number(Boolean(order.dolibarrInvoice)) + Number(Boolean(currentPreview?.shipping || currentPreview?.deliverySlip)) + orderRefunds.filter((refund) => refund.status === "succeeded").length],
                 ["carriers", "Transporteurs", Truck, currentPreview ? (currentPreview.shipping ? 1 : 0) : null],
                 ["returns", "Retours produit", RotateCcw, 0],
               ] as const).map(([id, label, Icon, count]) => (
-                <button key={id} id={`order-tab-${id}`} type="button" role="tab" aria-selected={tab === id} aria-controls={`order-panel-${id}`} onClick={() => setTab(id)} className={`-mb-px inline-flex items-center gap-1.5 rounded-t-sm border-t-2 px-3 py-3 ${tab === id ? "border-[#22b6d1] bg-white font-medium text-[#344054]" : "border-transparent text-[#536b78] hover:text-[#344054]"}`}>
+                <button key={id} id={`order-tab-${id}`} type="button" role="tab" aria-selected={tab === id} aria-controls={`order-panel-${id}`} onClick={() => setTab(id)} className={`-mb-px inline-flex items-center gap-1.5 rounded-t-sm border-t-2 px-3 py-3 ${tab === id ? "border-[var(--pm-thread)] bg-white font-medium text-[var(--pm-ink)]" : "border-transparent text-[var(--pm-muted)] hover:text-[var(--pm-ink)]"}`}>
                   <Icon size={17} aria-hidden="true" />
                   {label} ({count ?? "…"})
                 </button>
@@ -375,17 +376,17 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
 
             {tab === "status" ? (
               <div role="tabpanel" id="order-panel-status" aria-labelledby="order-tab-status" className="p-3">
-                <ul aria-label="Historique des statuts" className="border-y border-[#cbd7df]">
+                <ul aria-label="Historique des statuts" className="border-y border-[var(--pm-line)]">
                   {(currentPreview?.history ?? [{ etat: order.etat, by: null, at: order.updatedAt }]).map((entry, index) => (
-                    <li key={`${entry.at}-${index}`} className="grid grid-cols-1 items-center gap-1 border-b border-[#e3e8ec] px-2 py-2 text-sm last:border-b-0 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
+                    <li key={`${entry.at}-${index}`} className="grid grid-cols-1 items-center gap-1 border-b border-[var(--pm-line)] px-2 py-2 text-sm last:border-b-0 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
                       <span><span className="inline-block rounded px-2 py-0.5 text-xs font-semibold" style={{ backgroundColor: statusColors[entry.etat]?.backgroundColor ?? "#e5e7eb", color: statusColors[entry.etat]?.textColor ?? "#1f2937" }}>{entry.etat}</span></span>
-                      <span className="text-[#344054] sm:text-center">{entry.by ?? ""}</span>
-                      <span className="tabular-nums text-[#344054] sm:text-right">{historyDate(entry.at)}</span>
+                      <span className="text-[var(--pm-ink)] sm:text-center">{entry.by ?? ""}</span>
+                      <span className="tabular-nums text-[var(--pm-ink)] sm:text-right">{historyDate(entry.at)}</span>
                     </li>
                   ))}
                 </ul>
                 <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
-                  <select aria-label="Nouveau statut de la commande" value={nextStatus} onChange={(event) => setNextStatus(event.target.value)} className="h-9 min-w-64 rounded border border-[#cbd6de] bg-white px-2 text-sm">
+                  <select aria-label="Nouveau statut de la commande" value={nextStatus} onChange={(event) => setNextStatus(event.target.value)} className="h-9 min-w-64 rounded border border-[var(--pm-line-strong)] bg-white px-2 text-sm">
                     {statusOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                     {!statusOptions.some((option) => option.value === nextStatus) ? <option value={nextStatus} hidden>{nextStatus}</option> : null}
                   </select>
@@ -411,10 +412,10 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
             ) : null}
 
             {tab === "carriers" ? (
-              <div role="tabpanel" id="order-panel-carriers" aria-labelledby="order-tab-carriers" className="p-4 text-sm text-[#344054]">
-                {!currentPreview ? <p className="text-[#667085]">Chargement…</p> : !currentPreview.shipping ? (
+              <div role="tabpanel" id="order-panel-carriers" aria-labelledby="order-tab-carriers" className="p-4 text-sm text-[var(--pm-ink)]">
+                {!currentPreview ? <p className="text-[var(--pm-muted)]">Chargement…</p> : !currentPreview.shipping ? (
                   <div className="space-y-3">
-                    <p className="text-[#667085]">Le client n’a pas choisi de transporteur pour cette commande.</p>
+                    <p className="text-[var(--pm-muted)]">Le client n’a pas choisi de transporteur pour cette commande.</p>
                     {canEditOrder ? <CarrierEdit orderId={order.id} onChanged={carrierChanged} /> : null}
                   </div>
                 ) : (
@@ -423,12 +424,12 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
                     <div className="overflow-x-auto">
                       <table className="w-full min-w-[640px] border-collapse text-left text-[13px]">
                         <thead>
-                          <tr className="border-b-2 border-[#22b6d1] font-semibold">
+                          <tr className="border-b-2 border-[var(--pm-blue)] font-semibold">
                             <th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Transporteur choisi</th><th className="py-2 pr-3">Zone</th><th className="py-2 pr-3 text-right">Poids</th><th className="py-2 pr-3 text-right">Frais de port <span className="text-[10px] font-normal">HT</span></th><th className="py-2">Numéro de suivi</th>
                           </tr>
                         </thead>
                         <tbody>
-                          <tr className="border-b border-[#e3e8ec]">
+                          <tr className="border-b border-[var(--pm-line)]">
                             <td className="whitespace-nowrap py-2 pr-3">{formatDate(currentPreview.shipping.createdAt)}</td>
                             <td className="py-2 pr-3 font-semibold">{currentPreview.shipping.carrierName}</td>
                             <td className="py-2 pr-3">{currentPreview.shipping.zoneName ?? "—"} ({currentPreview.shipping.countryCode})</td>
@@ -436,23 +437,23 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
                             <td className="whitespace-nowrap py-2 pr-3 text-right">{formatMoney(currentPreview.shipping.fee + currentPreview.shipping.handlingFee)}</td>
                             <td className="py-2">
                               {currentPreview.trackingNumbers.length ? (
-                                currentPreview.trackingLink ? <a href={currentPreview.trackingLink} target="_blank" rel="noopener noreferrer" className="text-[#168ca8] underline hover:text-[#0e6f87]">{currentPreview.trackingNumbers.join(",")}</a> : currentPreview.trackingNumbers.join(", ")
+                                currentPreview.trackingLink ? <a href={currentPreview.trackingLink} target="_blank" rel="noopener noreferrer" className="text-[var(--pm-blue)] underline hover:text-[var(--pm-mat)]">{currentPreview.trackingNumbers.join(",")}</a> : currentPreview.trackingNumbers.join(", ")
                               ) : "—"}
                             </td>
                           </tr>
                         </tbody>
                       </table>
                     </div>
-                    <p className="text-xs text-[#667085]">Payé par le client pour la livraison : <strong className="text-[#344054]">{formatMoney(order.deliveryFee ?? 0)}</strong> TTC{currentPreview.shipping.handlingFee ? ` (dont ${formatMoney(currentPreview.shipping.handlingFee)} HT de frais de manutention)` : ""}.</p>
+                    <p className="text-xs text-[var(--pm-muted)]">Payé par le client pour la livraison : <strong className="text-[var(--pm-ink)]">{formatMoney(order.deliveryFee ?? 0)}</strong> TTC{currentPreview.shipping.handlingFee ? ` (dont ${formatMoney(currentPreview.shipping.handlingFee)} HT de frais de manutention)` : ""}.</p>
                     {currentPreview.delivery ? (
-                      <div className="rounded border border-[#dce4ea] bg-[#f7fafc] p-3 text-[13px]">
+                      <div className="rounded border border-[var(--pm-line)] bg-[var(--pm-wash)] p-3 text-[13px]">
                         <div><strong>Livraison GLS :</strong> {GLS_LABELS[currentPreview.delivery.glsType] ?? currentPreview.delivery.glsType}</div>
                         {currentPreview.delivery.relay?.name ? <div><strong>Point relais choisi :</strong> {currentPreview.delivery.relay.name}, {currentPreview.delivery.relay.street}, {currentPreview.delivery.relay.zip} {currentPreview.delivery.relay.city}{currentPreview.delivery.parcelShopId ? ` (${currentPreview.delivery.parcelShopId})` : ""}</div> : null}
                         {currentPreview.delivery.customerMobile ? <div><strong>Mobile du client :</strong> {currentPreview.delivery.customerMobile}</div> : null}
                       </div>
                     ) : null}
                     {currentPreview.colissimoDelivery ? (
-                      <div className="rounded border border-[#dce4ea] bg-[#f7fafc] p-3 text-[13px]">
+                      <div className="rounded border border-[var(--pm-line)] bg-[var(--pm-wash)] p-3 text-[13px]">
                         <div><strong>Livraison Colissimo :</strong> {({ HOME: "Domicile sans signature", HOME_SIGN: "Domicile avec signature", RELAY: "Point de retrait" } as Record<string, string>)[currentPreview.colissimoDelivery.colissimoType] ?? currentPreview.colissimoDelivery.colissimoType}</div>
                         {currentPreview.colissimoDelivery.relay?.name ? <div><strong>Point de retrait choisi :</strong> {currentPreview.colissimoDelivery.relay.name}, {currentPreview.colissimoDelivery.relay.street}, {currentPreview.colissimoDelivery.relay.zip} {currentPreview.colissimoDelivery.relay.city}{currentPreview.colissimoDelivery.pickupPointId ? ` (${currentPreview.colissimoDelivery.pickupPointId})` : ""}</div> : null}
                         {currentPreview.colissimoDelivery.customerMobile ? <div><strong>Mobile du client :</strong> {currentPreview.colissimoDelivery.customerMobile}</div> : null}
@@ -463,7 +464,7 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
               </div>
             ) : null}
 
-            {tab === "returns" ? <div role="tabpanel" id="order-panel-returns" aria-labelledby="order-tab-returns" className="p-4 text-sm text-[#667085]">Aucun retour pour cette commande.</div> : null}
+            {tab === "returns" ? <div role="tabpanel" id="order-panel-returns" aria-labelledby="order-tab-returns" className="p-4 text-sm text-[var(--pm-muted)]">Aucun retour pour cette commande.</div> : null}
           </Card>
 
           <OrderPaymentsCard key={order.id} order={order} canEdit={canEditOrder}
@@ -474,7 +475,7 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
                   value={nextPaymentStatus}
                   onChange={(event) => setNextPaymentStatus(event.target.value)}
                   disabled={!canEditOrder || saving}
-                  className="h-9 rounded border border-[#cbd6de] bg-white px-2 text-sm text-[#344054]"
+                  className="h-9 rounded border border-[var(--pm-line-strong)] bg-white px-2 text-sm text-[var(--pm-ink)]"
                 >
                   {PAYMENT_STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                   {!PAYMENT_STATUS_OPTIONS.some((option) => option.value === nextPaymentStatus) ? <option value={nextPaymentStatus} hidden>{nextPaymentStatus}</option> : null}
@@ -493,6 +494,6 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
           </InlineGrid>
         </BlockStack>
       </div>
-    </BlockStack>
+    </div>
   );
 }

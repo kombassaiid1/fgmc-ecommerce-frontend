@@ -1,0 +1,306 @@
+/* The appearance hub: a miniature shop page whose parts open their editor. */
+
+.ap-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.pm .ap-head h1 {
+  margin: 0;
+  font-family: var(--pm-display);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.ap-head p {
+  margin: 0;
+  color: var(--pm-muted);
+}
+
+.pm a.ap-shop,
+.ap-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pm a.ap-shop {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--pm-line-strong);
+  border-radius: 999px;
+  color: var(--pm-ink);
+  text-decoration: none;
+}
+
+.pm a.ap-shop:hover {
+  border-color: var(--pm-mat);
+}
+
+.ap svg {
+  width: 17px;
+  height: 17px;
+}
+
+.ap-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 248px;
+  align-items: start;
+  gap: 20px;
+}
+
+.ap-window {
+  overflow: hidden;
+  border: 1px solid var(--pm-line-strong);
+  border-radius: 16px;
+  background: var(--pm-paper);
+  box-shadow: 0 22px 44px -30px rgb(15 31 69 / 0.45);
+}
+
+.ap-chrome {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--pm-line);
+  background: var(--pm-wash);
+}
+
+.ap-chrome i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--pm-line-strong);
+}
+
+.ap-chrome span {
+  margin-left: 10px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--pm-paper);
+  color: var(--pm-muted);
+  font-size: 11px;
+}
+
+.pm a.ap-zone {
+  position: relative;
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  color: var(--pm-ink);
+  text-decoration: none;
+}
+
+.ap-zone + .ap-zone {
+  border-top: 1px dashed var(--pm-line-strong);
+}
+
+/* The stitched frame that shows which part is about to open. */
+.ap-zone::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 2px dashed var(--pm-thread);
+  border-radius: 10px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms;
+}
+
+.ap-zone:hover::after,
+.ap-zone:focus-visible::after {
+  opacity: 1;
+}
+
+.ap-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ap-label > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.ap-label strong,
+.ap-label small {
+  display: block;
+}
+
+.ap-label strong,
+.ap-media strong {
+  font-family: var(--pm-display);
+  font-size: 15px;
+}
+
+.ap-label small,
+.ap-media small {
+  color: var(--pm-muted);
+  font-size: 12.5px;
+}
+
+.ap-go {
+  color: var(--pm-muted);
+  transition: transform 150ms, color 150ms;
+}
+
+.ap-zone:hover .ap-go {
+  color: var(--pm-thread);
+  transform: translate(2px, -2px);
+}
+
+.ap-sketch {
+  display: grid;
+  gap: 8px;
+}
+
+.ap-sketch i {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--pm-line);
+}
+
+.ap-sketch.is-header {
+  grid-template-columns: 70px 1fr repeat(3, 42px) 18px;
+  align-items: center;
+}
+
+.ap-sketch.is-header i:first-child {
+  height: 18px;
+  background: var(--pm-mat);
+}
+
+.ap-sketch.is-header i:nth-child(2) {
+  visibility: hidden;
+}
+
+.ap-sketch.is-body {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.ap-sketch.is-body i {
+  height: 62px;
+  border-radius: 8px;
+  background: var(--pm-wash);
+}
+
+.ap-sketch.is-body i:first-child {
+  grid-column: span 3;
+  grid-row: span 1;
+  height: 96px;
+  background: var(--pm-blue-wash);
+}
+
+.ap-sketch.is-body i:nth-child(2) {
+  height: 96px;
+  background: var(--pm-red-wash);
+}
+
+.ap-sketch.is-body i:last-child {
+  display: none;
+}
+
+.ap-zone.is-footer {
+  background: var(--pm-mat);
+}
+
+.pm a.ap-zone.is-footer,
+.ap-zone.is-footer small,
+.ap-zone.is-footer .ap-go {
+  color: var(--pm-paper);
+}
+
+.ap-zone.is-footer::after {
+  border-color: var(--pm-tape);
+}
+
+.ap-sketch.is-footer {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.ap-sketch.is-footer i {
+  width: 62%;
+  height: 6px;
+  background: rgb(255 255 255 / 0.22);
+}
+
+.pm a.ap-media {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 24px 18px;
+  border: 1px solid var(--pm-line);
+  border-radius: 16px;
+  color: var(--pm-ink);
+  text-align: center;
+  text-decoration: none;
+}
+
+.pm a.ap-media:hover {
+  border-color: var(--pm-mat);
+}
+
+/* A small pile of prints that fans out on hover. */
+.ap-stack {
+  position: relative;
+  width: 96px;
+  height: 84px;
+  margin-bottom: 8px;
+}
+
+.ap-stack i {
+  position: absolute;
+  inset: 6px 12px;
+  display: grid;
+  place-items: center;
+  border: 4px solid var(--pm-paper);
+  border-radius: 8px;
+  background: var(--pm-blue-wash);
+  box-shadow: 0 6px 14px -8px rgb(15 31 69 / 0.5);
+  color: var(--pm-mat);
+  transition: transform 200ms ease;
+}
+
+.ap-stack i:first-child {
+  background: var(--pm-red-wash);
+  transform: rotate(-9deg);
+}
+
+.ap-stack i:nth-child(2) {
+  background: var(--pm-wash);
+  transform: rotate(7deg);
+}
+
+.ap-media:hover .ap-stack i:first-child {
+  transform: translateX(-10px) rotate(-15deg);
+}
+
+.ap-media:hover .ap-stack i:nth-child(2) {
+  transform: translateX(10px) rotate(13deg);
+}
+
+.ap-open {
+  margin-top: 6px;
+  color: var(--pm-thread);
+}
+
+@media (max-width: 820px) {
+  .ap-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ap-stack i,
+  .ap-go,
+  .ap-zone::after {
+    transition: none;
+  }
+}

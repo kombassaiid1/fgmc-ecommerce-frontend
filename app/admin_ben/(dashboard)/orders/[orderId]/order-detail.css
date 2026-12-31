@@ -1,0 +1,308 @@
+/* One order. The layout is the page's; this is only how its pieces look. */
+
+.od-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.od-page h1,
+.od-text.is-headingMd,
+.od-text.is-headingSm {
+  font-family: var(--pm-display);
+}
+
+.od-card {
+  overflow: clip;
+  border: 1px solid var(--pm-line);
+  border-radius: 14px;
+  background: var(--pm-paper);
+  box-shadow: 0 10px 24px -22px rgb(15 31 69 / 0.5);
+}
+
+.od-card.is-padded {
+  padding: 16px;
+}
+
+.od-page :is(select, input:not([type="checkbox"]):not([type="radio"]), textarea) {
+  border-radius: 10px;
+}
+
+.od-block {
+  display: flex;
+  flex-direction: column;
+}
+
+.od-box {
+  border: 1px solid var(--pm-line);
+  border-radius: 12px;
+}
+
+.od-wash {
+  background: var(--pm-wash);
+}
+
+.od-rule {
+  border: 0;
+  border-top: 1px dashed var(--pm-line-strong);
+}
+
+.od-text {
+  margin: 0;
+  font-size: 13px;
+}
+
+.od-text.is-headingMd {
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
+.od-text.is-headingSm {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.od-text.is-bodySm {
+  font-size: 12px;
+}
+
+.od-text.is-strong {
+  font-weight: 650;
+}
+
+.od-text:is(.is-subdued, .is-disabled) {
+  color: var(--pm-muted);
+}
+
+.od-text.is-critical {
+  color: var(--pm-red);
+}
+
+.od-badge {
+  display: inline-block;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--pm-wash);
+  font-size: 11.5px;
+  font-weight: 650;
+}
+
+.od-badge.is-info {
+  background: var(--pm-blue-wash);
+  color: var(--pm-blue);
+}
+
+.od-badge.is-success {
+  background: #e6f4ee;
+  color: var(--pm-green);
+}
+
+.od-badge.is-attention {
+  background: #fff4cc;
+  color: #6b4e00;
+}
+
+.pm .od-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--pm-line-strong);
+  border-radius: 999px;
+  background: var(--pm-paper);
+  color: var(--pm-ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.pm .od-btn:hover:not(:disabled) {
+  border-color: var(--pm-ink);
+}
+
+.pm .od-btn.is-primary {
+  border-color: var(--pm-mat);
+  background: var(--pm-mat);
+  color: var(--pm-paper);
+}
+
+.pm .od-btn.is-critical {
+  border-color: var(--pm-red);
+  color: var(--pm-red);
+}
+
+.pm .od-btn.is-primary.is-critical {
+  background: var(--pm-red);
+  color: var(--pm-paper);
+}
+
+.pm .od-btn.is-slim {
+  min-height: 30px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.pm .od-btn.is-plain {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pm-blue);
+  text-decoration: underline;
+}
+
+.pm .od-btn:is(.is-tertiary, .is-icon) {
+  min-height: 32px;
+  min-width: 32px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+.pm .od-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.od-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+
+.od-banner.is-critical {
+  background: var(--pm-red-wash);
+  color: var(--pm-red);
+}
+
+.od-banner.is-warning {
+  background: #fff4cc;
+  color: #6b4e00;
+}
+
+.od-banner.is-info {
+  background: var(--pm-blue-wash);
+  color: var(--pm-blue);
+}
+
+.od-banner.is-success {
+  background: #e6f4ee;
+  color: var(--pm-green);
+}
+
+.od-banner ul {
+  margin-top: 4px;
+  padding-left: 20px;
+  list-style: disc;
+}
+
+.od-banner a {
+  color: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+}
+
+.od-field label {
+  display: block;
+}
+
+.od-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.od-label i {
+  color: var(--pm-red);
+  font-style: normal;
+}
+
+.od-field .pm-input {
+  width: 100%;
+}
+
+.od-field textarea.pm-input {
+  height: auto;
+  padding-block: 8px;
+  resize: vertical;
+}
+
+.od-field small {
+  display: block;
+  margin-top: 3px;
+  color: var(--pm-muted);
+  font-size: 11.5px;
+}
+
+.od-field small.od-count {
+  text-align: right;
+}
+
+.od-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.od-dialog .pm-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.od-actions {
+  display: flex;
+  flex-direction: column;
+}
+
+.pm .od-actions button {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--pm-ink);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pm .od-actions button:hover {
+  background: var(--pm-wash);
+}
+
+.od-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.od-skeleton span {
+  height: 10px;
+  border-radius: 6px;
+  background: var(--pm-wash);
+}
+
+/* The label pages' fields share a class with plain colors; here they take the shop's. */
+.od-label :is(select, input) {
+  border-color: var(--pm-line-strong);
+  color: var(--pm-ink);
+}
+
+.od-label input.\!rounded-r-none {
+  border-radius: 10px 0 0 10px !important;
+}
+
+/* A global rule shrinks headings; give the page titles their size back. */
+.pm.od-page h1 {
+  font-size: 20px;
+  line-height: 1.35;
+}

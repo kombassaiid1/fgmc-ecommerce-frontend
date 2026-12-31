@@ -1,24 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState, type InputHTMLAttributes } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Banner, BlockStack, Button, Text, TextField } from "@shopify/polaris";
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  DeleteIcon,
-  PlusIcon,
-  SaveIcon,
-} from "@shopify/polaris-icons";
+import { toast } from "sonner";
 import {
   AlignJustify,
+  ArrowDown,
+  ArrowUp,
   BadgePercent,
+  Check,
   ChevronDown,
+  ImagePlus,
+  Loader2,
   Menu,
   Palette,
   Phone,
+  Plus,
+  RotateCcw,
   Search,
   ShoppingBag,
+  Trash2,
   User,
   X,
 } from "lucide-react";
@@ -31,6 +32,10 @@ import {
   type HeaderConfig,
   type HeaderLink,
 } from "@/lib/header-config";
+import { pmFonts } from "../../products/fonts";
+import "../../products/products-table.css";
+import "../../products/marques/brands.css";
+import "../../products/categories/categories.css";
 import styles from "./header.module.css";
 
 type TabId = "appearance" | "promo" | "desktop" | "mobile" | "actions";
@@ -88,8 +93,6 @@ export default function AdminHeaderAppearancePage() {
   const [activeTab, setActiveTab] = useState<TabId>("appearance");
   const [draftConfig, setDraftConfig] = useState<HeaderConfig | null>(null);
   const [lastSaved, setLastSaved] = useState<HeaderConfig | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const headerQuery = useQuery({
@@ -129,18 +132,16 @@ export default function AdminHeaderAppearancePage() {
 
   const publishConfig = async () => {
     setSaving(true);
-    setNotice(null);
-    setError(null);
     try {
       const saved = await updateHeaderSettings(normalizeHeaderConfig(config));
       setDraftConfig(saved);
       setLastSaved(saved);
       queryClient.setQueryData(["admin-header-settings"], saved);
       queryClient.setQueryData(["storefront-header-settings"], saved);
-      setNotice("En-tête publié sur la boutique.");
+      toast.success("En-tête publié sur la boutique.");
       await queryClient.invalidateQueries({ queryKey: ["storefront-header-settings"] });
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Impossible de publier l'en-tête. Réessayez.");
+      toast.error(saveError instanceof Error ? saveError.message : "Impossible de publier l'en-tête. Réessayez.");
     } finally {
       setSaving(false);
     }
@@ -148,111 +149,88 @@ export default function AdminHeaderAppearancePage() {
 
   const resetConfig = () => {
     setDraftConfig(DEFAULT_HEADER_CONFIG);
-    setNotice("Valeurs d'origine rétablies. Cliquez sur Publier pour les appliquer à la boutique.");
+    toast.info("Valeurs d'origine rétablies. Publiez pour les appliquer à la boutique.");
   };
 
   const section = SECTIONS.find((item) => item.id === activeTab) ?? SECTIONS[0];
 
   return (
-    <div className={styles.page}>
+    <div className={`pm br ${pmFonts} ${styles.page}`}>
       <header className={styles.bar}>
-        <div className={styles.barTitle}>
-          <Text as="h1" variant="headingLg">En-tête du site</Text>
-          <Text as="p" tone="subdued">Ce que vos clients voient tout en haut de chaque page.</Text>
-        </div>
-        <div className={styles.barActions}>
-          <span
-            className={`${styles.status} ${isDirty ? styles.statusDirty : ""}`}
-            role="status">
-            <span className={styles.statusDot} aria-hidden="true" />
+        <div>
+          <h1>En-tête du site</h1>
+          <span className={`${styles.status} ${isDirty ? styles.statusDirty : ""}`} role="status">
+            <i aria-hidden="true" />
             {isDirty ? "Modifications non publiées" : "À jour sur la boutique"}
           </span>
-          <Button onClick={resetConfig}>Rétablir</Button>
-          <Button
-            icon={SaveIcon}
-            variant="primary"
-            onClick={publishConfig}
-            loading={saving}
-            disabled={headerQuery.isLoading || !isDirty}>
+        </div>
+        <div className="ct-head-actions">
+          <button type="button" className="ct-quiet" onClick={resetConfig}>
+            <RotateCcw aria-hidden="true" /> Rétablir
+          </button>
+          <button type="button" className="br-new" onClick={() => void publishConfig()} disabled={saving || headerQuery.isLoading || !isDirty}>
+            <span aria-hidden="true">{saving ? <Loader2 className="pm-spin" /> : <Check />}</span>
             Publier
-          </Button>
+          </button>
         </div>
       </header>
 
-      {notice ? <Banner tone="success" title={notice} onDismiss={() => setNotice(null)} /> : null}
-      {error ? <Banner tone="critical" title={error} onDismiss={() => setError(null)} /> : null}
       {headerQuery.isError ? (
-        <Banner
-          tone="warning"
-          title="Les réglages n'ont pas pu être chargés. L'en-tête par défaut est affiché."
-        />
+        <p className="pm-alert" role="alert">
+          Les réglages n’ont pas pu être chargés. L’en-tête par défaut est affiché.
+        </p>
       ) : null}
 
       <section className={styles.stage} aria-label="Aperçu en direct">
-        <div className={styles.stageHead}>
-          <Text as="h2" variant="headingMd">Aperçu en direct</Text>
-          <span className={styles.stageHint}>Cliquez sur une zone de l&apos;aperçu pour la modifier.</span>
+        <div className={styles.chrome}>
+          <i aria-hidden="true" />
+          <i aria-hidden="true" />
+          <i aria-hidden="true" />
+          <span>Aperçu en direct : cliquez sur une zone pour la modifier</span>
         </div>
         <HeaderPreview config={config} activeTab={activeTab} onSelect={setActiveTab} />
         {activeTab === "mobile" ? <DrawerPreview config={config} /> : null}
       </section>
 
-      <div className={styles.editor}>
-        <nav className={styles.sections} aria-label="Sections de l'en-tête">
-          {SECTIONS.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                className={`${styles.section} ${isActive ? styles.sectionActive : ""}`}
-                aria-current={isActive ? "page" : undefined}
-                onClick={() => setActiveTab(item.id)}>
-                <span className={styles.sectionIcon}>
-                  <Icon size={18} strokeWidth={1.9} aria-hidden />
-                </span>
-                <span>
-                  <span className={styles.sectionName}>{item.label}</span>
-                  <span className={styles.sectionHelp}>{item.help}</span>
-                </span>
-              </button>
-            );
-          })}
-        </nav>
+      <nav className={styles.sections} aria-label="Sections de l’en-tête">
+        {SECTIONS.map((item) => {
+          const Icon = item.icon;
+          return (
+            <button key={item.id} type="button" className={styles.section} aria-current={activeTab === item.id ? "page" : undefined} onClick={() => setActiveTab(item.id)}>
+              <Icon size={16} aria-hidden />
+              {item.label}
+            </button>
+          );
+        })}
+      </nav>
 
-        <div className={styles.panel}>
-          <div className={styles.panelHead}>
-            <Text as="h2" variant="headingMd">{section.label}</Text>
-            <Text as="p" tone="subdued">{section.help}</Text>
-          </div>
-
-          {activeTab === "appearance" ? (
-            <AppearanceSection config={config} onChange={updateConfig} onApply={(colors) => edit((c) => ({ ...c, ...colors }))} />
-          ) : null}
-          {activeTab === "promo" ? <PromoSection config={config} onChange={updateConfig} /> : null}
-          {activeTab === "desktop" ? (
-            <LinksSection
-              intro="Ces liens apparaissent dans la barre de navigation, sur ordinateur et tablette."
-              links={config.links}
-              onAdd={() => addLink("links")}
-              onRemove={(index) => removeLink("links", index)}
-              onMove={(index, offset) => moveLink("links", index, offset)}
-              onChange={(index, key, value) => updateLink("links", index, key, value)}
-            />
-          ) : null}
-          {activeTab === "mobile" ? (
-            <LinksSection
-              intro="Ces liens apparaissent dans le menu qui s'ouvre sur téléphone."
-              links={config.mobileLinks}
-              onAdd={() => addLink("mobileLinks")}
-              onRemove={(index) => removeLink("mobileLinks", index)}
-              onMove={(index, offset) => moveLink("mobileLinks", index, offset)}
-              onChange={(index, key, value) => updateLink("mobileLinks", index, key, value)}
-            />
-          ) : null}
-          {activeTab === "actions" ? <ActionsSection config={config} onChange={updateConfig} /> : null}
-        </div>
+      <div className={styles.panel}>
+        <p className={styles.panelHelp}>{section.help}</p>
+        {activeTab === "appearance" ? (
+          <AppearanceSection config={config} onChange={updateConfig} onApply={(colors) => edit((c) => ({ ...c, ...colors }))} />
+        ) : null}
+        {activeTab === "promo" ? <PromoSection config={config} onChange={updateConfig} /> : null}
+        {activeTab === "desktop" ? (
+          <LinksSection
+            intro="Ces liens apparaissent dans la barre de navigation, sur ordinateur et tablette."
+            links={config.links}
+            onAdd={() => addLink("links")}
+            onRemove={(index) => removeLink("links", index)}
+            onMove={(index, offset) => moveLink("links", index, offset)}
+            onChange={(index, key, value) => updateLink("links", index, key, value)}
+          />
+        ) : null}
+        {activeTab === "mobile" ? (
+          <LinksSection
+            intro="Ces liens apparaissent dans le menu qui s’ouvre sur téléphone."
+            links={config.mobileLinks}
+            onAdd={() => addLink("mobileLinks")}
+            onRemove={(index) => removeLink("mobileLinks", index)}
+            onMove={(index, offset) => moveLink("mobileLinks", index, offset)}
+            onChange={(index, key, value) => updateLink("mobileLinks", index, key, value)}
+          />
+        ) : null}
+        {activeTab === "actions" ? <ActionsSection config={config} onChange={updateConfig} /> : null}
       </div>
     </div>
   );
@@ -262,13 +240,25 @@ export default function AdminHeaderAppearancePage() {
 /* Sections                                                                   */
 /* -------------------------------------------------------------------------- */
 
+/** A labelled text field with its help under it. */
+function Field({ label, help, value, onChange, ...input }: { label: string; help?: string; value: string; onChange: (value: string) => void } & Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">) {
+  const id = useId();
+  return (
+    <div className="br-field">
+      <label htmlFor={id}>{label}</label>
+      <input id={id} className="pm-input" autoComplete="off" {...input} value={value} onChange={(event) => onChange(event.target.value)} />
+      {help ? <small>{help}</small> : null}
+    </div>
+  );
+}
+
 function Group({ title, help, children }: { title: string; help?: string; children: React.ReactNode }) {
   return (
     <div className={styles.group}>
-      <BlockStack gap="050">
-        <Text as="h3" variant="headingSm">{title}</Text>
-        {help ? <Text as="p" tone="subdued" variant="bodySm">{help}</Text> : null}
-      </BlockStack>
+      <div>
+        <h2>{title}</h2>
+        {help ? <p>{help}</p> : null}
+      </div>
       {children}
     </div>
   );
@@ -304,30 +294,23 @@ function AppearanceSection({
               <span>Aucun logo</span>
             )}
           </div>
-          <BlockStack gap="200">
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              <Button onClick={() => setIsLogoPickerOpen(true)}>Choisir dans la médiathèque</Button>
+          <div className={styles.logoFields}>
+            <div className={styles.logoButtons}>
+              <button type="button" className="ct-quiet" onClick={() => setIsLogoPickerOpen(true)}>
+                <ImagePlus aria-hidden="true" /> Choisir dans la médiathèque
+              </button>
               {config.logoUrl.trim() ? (
-                <Button tone="critical" onClick={() => onChange("logoUrl", "")}>Retirer le logo</Button>
+                <button type="button" className="ct-quiet is-danger" onClick={() => onChange("logoUrl", "")}>
+                  <Trash2 aria-hidden="true" /> Retirer le logo
+                </button>
               ) : null}
             </div>
-            <TextField
-              label="Texte alternatif"
-              helpText="Décrit le logo aux lecteurs d'écran et si l'image ne charge pas."
-              value={config.logoAlt}
-              onChange={(value) => onChange("logoAlt", value)}
-              autoComplete="off"
-            />
-          </BlockStack>
+            <Field label="Texte alternatif" help="Décrit le logo aux lecteurs d’écran et si l’image ne charge pas." value={config.logoAlt} onChange={(value) => onChange("logoAlt", value)} />
+          </div>
         </div>
         <details className={styles.advanced}>
           <summary>Utiliser l&apos;adresse d&apos;une image</summary>
-          <TextField
-            label="Adresse de l'image"
-            value={config.logoUrl}
-            onChange={(value) => onChange("logoUrl", value)}
-            autoComplete="off"
-          />
+          <Field label="Adresse de l’image" value={config.logoUrl} onChange={(value) => onChange("logoUrl", value)} />
         </details>
         <div className={styles.formGrid}>
           <RangeField label="Largeur du logo" value={config.logoWidth} min={72} max={300} suffix="px" onChange={(v) => onChange("logoWidth", v)} />
@@ -384,16 +367,16 @@ function PromoSection({ config, onChange }: { config: HeaderConfig; onChange: On
       </Group>
       <Group title="Contact" help="Affichés dans la barre du haut et dans le menu mobile.">
         <div className={styles.formGrid}>
-          <TextField label="E-mail" type="email" value={config.contactEmail} onChange={(v) => onChange("contactEmail", v)} autoComplete="email" />
-          <TextField label="Téléphone" type="tel" value={config.phoneNumber} onChange={(v) => onChange("phoneNumber", v)} autoComplete="tel" />
+          <Field label="E-mail" type="email" autoComplete="email" value={config.contactEmail} onChange={(v) => onChange("contactEmail", v)} />
+          <Field label="Téléphone" type="tel" autoComplete="tel" value={config.phoneNumber} onChange={(v) => onChange("phoneNumber", v)} />
         </div>
       </Group>
       <Group title="Horaires d'ouverture">
         <div className={styles.formGrid}>
-          <TextField label="Jours" value={config.openingDays} onChange={(v) => onChange("openingDays", v)} autoComplete="off" helpText="Par exemple : Lun-Sam" />
+          <Field label="Jours" help="Par exemple : Lun-Sam" value={config.openingDays} onChange={(v) => onChange("openingDays", v)} />
           <span />
-          <TextField label="Ouverture" value={config.openingTime} onChange={(v) => onChange("openingTime", v)} autoComplete="off" helpText="Par exemple : 8h ou 08:00" />
-          <TextField label="Fermeture" value={config.closingTime} onChange={(v) => onChange("closingTime", v)} autoComplete="off" helpText="Par exemple : 18h ou 18:00" />
+          <Field label="Ouverture" help="Par exemple : 8h ou 08:00" value={config.openingTime} onChange={(v) => onChange("openingTime", v)} />
+          <Field label="Fermeture" help="Par exemple : 18h ou 18:00" value={config.closingTime} onChange={(v) => onChange("closingTime", v)} />
         </div>
       </Group>
     </>
@@ -423,30 +406,28 @@ function LinksSection({
         <div className={styles.linkList}>
           {links.map((link, index) => (
             <div key={index} className={styles.linkRow}>
-              <TextField
-                label="Texte du lien"
-                value={link.label}
-                onChange={(value) => onChange(index, "label", value)}
-                autoComplete="off"
-              />
-              <TextField
-                label="Adresse"
-                value={link.url}
-                onChange={(value) => onChange(index, "url", value)}
-                autoComplete="off"
-                placeholder="/contact"
-              />
+              <b aria-hidden="true">{index + 1}</b>
+              <input className="pm-input" aria-label={`Texte du lien ${index + 1}`} placeholder="Texte du lien" autoComplete="off" value={link.label} onChange={(event) => onChange(index, "label", event.target.value)} />
+              <input className="pm-input" aria-label={`Adresse du lien ${index + 1}`} placeholder="/contact" autoComplete="off" value={link.url} onChange={(event) => onChange(index, "url", event.target.value)} />
               <div className={styles.linkActions}>
-                <Button icon={ArrowUpIcon} accessibilityLabel={`Monter ${link.label || "le lien"}`} disabled={index === 0} onClick={() => onMove(index, -1)} />
-                <Button icon={ArrowDownIcon} accessibilityLabel={`Descendre ${link.label || "le lien"}`} disabled={index === links.length - 1} onClick={() => onMove(index, 1)} />
-                <Button icon={DeleteIcon} tone="critical" accessibilityLabel={`Supprimer ${link.label || "le lien"}`} disabled={links.length <= 1} onClick={() => onRemove(index)} />
+                <button type="button" className="pm-icon-btn" aria-label={`Monter ${link.label || "le lien"}`} disabled={index === 0} onClick={() => onMove(index, -1)}>
+                  <ArrowUp size={16} aria-hidden />
+                </button>
+                <button type="button" className="pm-icon-btn" aria-label={`Descendre ${link.label || "le lien"}`} disabled={index === links.length - 1} onClick={() => onMove(index, 1)}>
+                  <ArrowDown size={16} aria-hidden />
+                </button>
+                <button type="button" className={`pm-icon-btn ${styles.bin}`} aria-label={`Supprimer ${link.label || "le lien"}`} disabled={links.length <= 1} onClick={() => onRemove(index)}>
+                  <Trash2 size={16} aria-hidden />
+                </button>
               </div>
             </div>
           ))}
         </div>
       )}
       <div>
-        <Button icon={PlusIcon} onClick={onAdd}>Ajouter un lien</Button>
+        <button type="button" className="ct-quiet" onClick={onAdd}>
+          <Plus aria-hidden="true" /> Ajouter un lien
+        </button>
       </div>
     </Group>
   );

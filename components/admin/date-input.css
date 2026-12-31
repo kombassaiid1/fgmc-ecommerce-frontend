@@ -1,0 +1,126 @@
+/* The date field. The calendar it opens is styled in calendar.css. */
+
+.di {
+  --di-ink: #0f1f45;
+  --di-muted: #56627a;
+  --di-line: #b9c3d6;
+  --di-focus: #102a5c;
+  --di-thread: #d6202e;
+  --di-red: #b3261e;
+  --di-paper: #ffffff;
+  --di-wash: #f4f6fb;
+  min-width: 150px;
+  color: var(--di-ink);
+  font-family: var(--pm-font-body), system-ui, sans-serif;
+  text-align: left;
+}
+
+.di-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.di-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--di-line);
+  border-radius: 12px;
+  background: var(--di-paper);
+  transition: border-color 150ms, box-shadow 150ms;
+}
+
+.di-box:hover {
+  border-color: var(--di-focus);
+}
+
+.di-box:focus-within {
+  border-color: var(--di-focus);
+  box-shadow: 0 0 0 3px rgb(16 42 92 / 0.14);
+}
+
+.di-box[data-invalid] {
+  border-color: var(--di-red);
+}
+
+.di-box[data-disabled] {
+  background: var(--di-wash);
+  opacity: 0.65;
+}
+
+.di-prefix,
+.di-weekday {
+  color: var(--di-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.di .di-box input[type="text"],
+.di .di-box input[type="text"]:focus-visible {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.di-box .di-open {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--di-muted);
+  cursor: pointer;
+}
+
+.di-box .di-open:hover:not(:disabled),
+.di-box .di-open[aria-expanded="true"] {
+  background: var(--di-wash);
+  color: var(--di-thread);
+}
+
+.di-box .di-open svg {
+  width: 17px;
+  height: 17px;
+}
+
+.di-box .di-open:focus-visible {
+  outline: 2px solid var(--di-thread);
+}
+
+.di-both {
+  display: flex;
+  gap: 6px;
+  min-width: 270px;
+}
+
+.di-both .di {
+  flex: 1;
+}
+
+.di-both .di-time {
+  width: 112px;
+  height: 40px;
+  padding: 0 8px;
+  border: 1px solid #b9c3d6;
+  border-radius: 12px;
+  background: #fff;
+  color: #0f1f45;
+  font-size: 13px;
+}

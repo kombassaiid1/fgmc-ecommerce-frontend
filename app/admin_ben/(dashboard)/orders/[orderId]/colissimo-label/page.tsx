@@ -3,7 +3,8 @@
 import { Suspense, use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Banner, Button, Card, Spinner, Text } from "@shopify/polaris";
+import { Banner, Button, Card, Spinner, Text } from "../ui";
+import { pmFonts } from "../../../products/fonts";
 import { toast } from "sonner";
 import { getAdminOrder, updateOrderStatus, type OrderDetail } from "@/lib/api/orders";
 import { inputClass, prefill, type Form } from "../gls-shipping-card";
@@ -14,15 +15,15 @@ type Created = { id: string; trackIds: string[] };
 type SuggestedWeight = { weightKg: number; source: "order" | "products" | "none" };
 type ExistingShipment = { id: string; cancelledAt: string | null; colissimoType?: string | null };
 
-const labelClass = "mb-1 block text-sm text-[#344054]";
+const labelClass = "mb-1 block text-sm text-[var(--pm-ink)]";
 
 function Required() {
-  return <span aria-hidden="true" className="mr-1 text-[#e04b4b]">*</span>;
+  return <span aria-hidden="true" className="mr-1 text-[var(--pm-thread)]">*</span>;
 }
 
 export default function ColissimoLabelPage({ params }: { params: Promise<{ orderId: string }> }) {
   return (
-    <Suspense fallback={<div className="flex justify-center py-16"><Spinner accessibilityLabel="Chargement" size="large" /></div>}>
+    <Suspense fallback={<div className={`pm flex justify-center py-16 ${pmFonts}`}><Spinner accessibilityLabel="Chargement" size="large" /></div>}>
       <ColissimoLabel orderId={use(params).orderId} />
     </Suspense>
   );
@@ -94,8 +95,8 @@ function ColissimoLabel({ orderId }: { orderId: string }) {
   }, [orderId]);
 
   const back = `/admin_ben/orders/${orderId}`;
-  if (error) return <Banner tone="critical" title="Impossible de charger la commande">{error}</Banner>;
-  if (!order || !form || !config) return <div className="flex justify-center py-16"><Spinner accessibilityLabel="Chargement" size="large" /></div>;
+  if (error) return <div className={`pm od-page ${pmFonts}`}><Banner tone="critical" title="Impossible de charger la commande">{error}</Banner></div>;
+  if (!order || !form || !config) return <div className={`pm flex justify-center py-16 ${pmFonts}`}><Spinner accessibilityLabel="Chargement" size="large" /></div>;
 
   const parsed = Number(weight.replace(",", "."));
   const weightValid = Number.isFinite(parsed) && parsed >= 0.01 && parsed <= 30;
@@ -153,12 +154,12 @@ function ColissimoLabel({ orderId }: { orderId: string }) {
   const idShort = order.id.slice(-8);
 
   return (
-    <div className="space-y-4">
-      <div className="border-b border-[#dce4ea] pb-3">
-        <nav aria-label="Fil d’Ariane" className="text-sm text-[#64748b]">
-          <Link href="/admin_ben/orders" className="hover:text-[#168ca8]">Commandes</Link> / <Link href={back} className="hover:text-[#168ca8]">Commande {order.reference ?? `…${idShort}`}</Link> / Étiquette Colissimo
+    <div className={`pm od-page od-label !gap-4 ${pmFonts}`}>
+      <div className="border-b border-[var(--pm-line)] pb-3">
+        <nav aria-label="Fil d’Ariane" className="text-sm text-[var(--pm-muted)]">
+          <Link href="/admin_ben/orders" className="hover:text-[var(--pm-blue)]">Commandes</Link> / <Link href={back} className="hover:text-[var(--pm-blue)]">Commande {order.reference ?? `…${idShort}`}</Link> / Étiquette Colissimo
         </nav>
-        <h1 className="mt-1 text-2xl font-semibold text-[#344054]">Étiquette de livraison Colissimo</h1>
+        <h1 className="mt-1 text-2xl font-semibold text-[var(--pm-ink)]">Étiquette de livraison Colissimo</h1>
       </div>
 
       {!config.configured ? (
@@ -179,7 +180,7 @@ function ColissimoLabel({ orderId }: { orderId: string }) {
       ) : null}
 
       <Card padding="0">
-        <div className="border-b border-[#dce4ea] px-4 py-3">
+        <div className="border-b border-[var(--pm-line)] px-4 py-3">
           <Text as="h2" variant="headingMd">Impression de l’étiquette de livraison</Text>
         </div>
 
@@ -195,10 +196,10 @@ function ColissimoLabel({ orderId }: { orderId: string }) {
               <label htmlFor="colissimo-weight" className={labelClass}><Required />Poids</label>
               <div className="flex">
                 <input id="colissimo-weight" inputMode="decimal" className={`${inputClass} !rounded-r-none`} value={weight} onChange={(e) => setWeight(e.target.value)} aria-invalid={!weightValid} />
-                <span className="grid place-items-center rounded-r border border-l-0 border-[#cbd6de] bg-[#f2f4f7] px-3 text-sm text-[#667085]">kg</span>
+                <span className="grid place-items-center rounded-r-[10px] border border-l-0 border-[var(--pm-line-strong)] bg-[var(--pm-wash)] px-3 text-sm text-[var(--pm-muted)]">kg</span>
               </div>
-              {!weightValid ? <p className="mt-1 text-xs text-[#b42318]">Le poids doit être entre 0,01 et 30 kg.</p> : null}
-              <p className="mt-1 text-xs text-[#667085]">
+              {!weightValid ? <p className="mt-1 text-xs text-[var(--pm-red)]">Le poids doit être entre 0,01 et 30 kg.</p> : null}
+              <p className="mt-1 text-xs text-[var(--pm-muted)]">
                 {weightSource ? `Poids repris de la commande (${weightSource.source === "order" ? "calculé au paiement" : "somme des poids des produits"}).` : "Aucun poids n’est renseigné sur les produits : indiquez celui du colis."}
               </p>
             </div>
@@ -210,7 +211,7 @@ function ColissimoLabel({ orderId }: { orderId: string }) {
               <div>
                 <label htmlFor="colissimo-relay" className={labelClass}><Required />Identifiant du point de retrait</label>
                 <input id="colissimo-relay" className={inputClass} maxLength={40} value={pickupPointId} onChange={(e) => setPickupPointId(e.target.value)} />
-                {delivery?.relay ? <p className="mt-1 text-xs text-[#667085]">Choisi par le client : {delivery.relay.name}, {delivery.relay.street}, {delivery.relay.zip} {delivery.relay.city}</p> : null}
+                {delivery?.relay ? <p className="mt-1 text-xs text-[var(--pm-muted)]">Choisi par le client : {delivery.relay.name}, {delivery.relay.street}, {delivery.relay.zip} {delivery.relay.city}</p> : null}
                 <label htmlFor="colissimo-relay-type" className={`${labelClass} mt-3`}>Type de point</label>
                 <select id="colissimo-relay-type" className={inputClass} value={pickupPointType} onChange={(e) => setPickupPointType(e.target.value)}>
                   <option value="A2P">Commerçant partenaire (A2P)</option>
@@ -219,17 +220,17 @@ function ColissimoLabel({ orderId }: { orderId: string }) {
                   <option value="CMT">Commerçant, Belgique (CMT)</option>
                   <option value="BDP">Bureau de poste, Belgique (BDP)</option>
                 </select>
-                <p className="mt-1 text-xs text-[#667085]">Utilisé si Colissimo ne retrouve pas le point : le type décide du produit de l’étiquette.</p>
+                <p className="mt-1 text-xs text-[var(--pm-muted)]">Utilisé si Colissimo ne retrouve pas le point : le type décide du produit de l’étiquette.</p>
               </div>
             ) : null}
             <div className="flex flex-col gap-2 sm:col-span-2">
-              <label className="flex items-center gap-2 text-sm text-[#344054]"><input type="checkbox" checked={insured} onChange={(e) => setInsured(e.target.checked)} /> Assurer le colis (valeur des produits de la commande)</label>
-              <label className="flex items-center gap-2 text-sm text-[#344054]"><input type="checkbox" checked={nonMachinable} onChange={(e) => setNonMachinable(e.target.checked)} /> Colis non mécanisable (supplément Colissimo)</label>
+              <label className="flex items-center gap-2 text-sm text-[var(--pm-ink)]"><input type="checkbox" checked={insured} onChange={(e) => setInsured(e.target.checked)} /> Assurer le colis (valeur des produits de la commande)</label>
+              <label className="flex items-center gap-2 text-sm text-[var(--pm-ink)]"><input type="checkbox" checked={nonMachinable} onChange={(e) => setNonMachinable(e.target.checked)} /> Colis non mécanisable (supplément Colissimo)</label>
             </div>
           </div>
 
           <fieldset className="grid content-start gap-x-6 gap-y-3 sm:grid-cols-2">
-            <legend className="mb-2 text-sm font-semibold text-[#344054]">Adresse de livraison <span className="font-normal text-[#667085]">(reprise de la commande, imprimée sur l’étiquette)</span></legend>
+            <legend className="mb-2 text-sm font-semibold text-[var(--pm-ink)]">Adresse de livraison <span className="font-normal text-[var(--pm-muted)]">(reprise de la commande, imprimée sur l’étiquette)</span></legend>
             <div><label htmlFor="colissimo-firstname" className={labelClass}><Required />Prénom</label><input id="colissimo-firstname" className={inputClass} maxLength={29} autoComplete="given-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} /></div>
             <div><label htmlFor="colissimo-name" className={labelClass}><Required />Nom</label><input id="colissimo-name" className={inputClass} maxLength={35} autoComplete="family-name" value={form.name} onChange={(e) => setField({ name: e.target.value })} /></div>
             <div><label htmlFor="colissimo-street" className={labelClass}><Required />Adresse</label><input id="colissimo-street" className={inputClass} maxLength={35} value={form.street} onChange={(e) => setField({ street: e.target.value })} /></div>
@@ -242,12 +243,12 @@ function ColissimoLabel({ orderId }: { orderId: string }) {
           </fieldset>
         </div>
 
-        <div className="flex items-center justify-between border-t border-[#dce4ea] bg-[#f7fafc] px-4 py-3">
+        <div className="flex items-center justify-between border-t border-[var(--pm-line)] bg-[var(--pm-wash)] px-4 py-3">
           <Button url={back}>← Retour</Button>
           <Button variant="primary" onClick={() => void print()} loading={busy} disabled={!printable || busy}>Imprimer l’étiquette</Button>
         </div>
       </Card>
-      {statusAfter ? <p className="text-xs text-[#667085]">Après l’impression, la commande passera à l’état « {statusAfter} ».</p> : null}
+      {statusAfter ? <p className="text-xs text-[var(--pm-muted)]">Après l’impression, la commande passera à l’état « {statusAfter} ».</p> : null}
     </div>
   );
 }

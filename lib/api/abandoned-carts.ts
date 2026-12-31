@@ -35,7 +35,7 @@ export type CartFilters = {
   online: "" | "0" | "1";
 };
 
-export type CartQuery = CartFilters & { page: number; sort: CartSort; dir: "asc" | "desc" };
+export type CartQuery = CartFilters & { page: number; limit: number; sort: CartSort; dir: "asc" | "desc" };
 
 async function request<T>(path: string, init: RequestInit, fallback: string): Promise<T> {
   const response = await fetch(`/frontend-api/admin/shop-carts${path}`, { cache: "no-store", ...init });

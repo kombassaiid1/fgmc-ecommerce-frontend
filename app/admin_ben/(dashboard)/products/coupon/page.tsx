@@ -3,31 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import {
-  Badge,
-  ButtonGroup,
-  Banner,
-  BlockStack,
-  Box,
-  Button,
-  Card,
-  ActionList,
-  Divider,
-  Icon,
-  IndexTable,
-  InlineStack,
-  Modal,
-  Popover,
-  ProgressBar,
-  Select,
-  Text,
-  TextField,
-  useIndexResourceState,
-  type IndexTableProps,
-} from "@shopify/polaris";
-import { AppsIcon, PrintIcon, ChevronLeftIcon, ListBulletedIcon, ClipboardIcon, DeleteIcon, DuplicateIcon, EditIcon, HideIcon, ImportIcon, MenuHorizontalIcon, PlusIcon, SearchIcon, ViewIcon } from "@shopify/polaris-icons";
-
-import { CouponKindTabs } from "@/components/admin/coupon-kind-tabs";
+import { DropdownMenu } from "radix-ui";
+import { ArrowDownUp, Check, ChevronDown, ChevronLeft, ClipboardCopy, Copy, Download, Eye, EyeOff, Layers, LayoutGrid, List, Loader2, MoreHorizontal, Pencil, Plus, Printer, Search, Trash2, X } from "lucide-react";
 import { CouponTicket, FigureStrip, TicketWall } from "@/components/admin/coupon-ticket";
 import { deleteCoupon, getCoupons, updateCoupon, type Coupon } from "@/lib/api/coupons";
 import {
@@ -43,6 +20,12 @@ import {
 } from "@/lib/coupon-utils";
 import { printCoupons } from "@/lib/coupon-print";
 import { BULK_HANDOFF_KEY, COUPONS_URL } from "./coupon-editor";
+import { pmFonts } from "../fonts";
+import { Modal } from "../modal";
+import "../products-table.css";
+import "../marques/brands.css";
+import "../categories/categories.css";
+import "./coupons.css";
 
 type Filter = "all" | CouponStatus;
 type Sort = "recent" | "code" | "used" | "ending";
@@ -69,14 +52,6 @@ const SORTS: Array<{ label: string; value: Sort }> = [
   { label: "Plus utilisés", value: "used" },
   { label: "Fin la plus proche", value: "ending" },
 ];
-
-const BADGE_TONE: Record<CouponStatus, "success" | "info" | "critical" | "warning" | undefined> = {
-  active: "success",
-  scheduled: "info",
-  expired: "critical",
-  exhausted: "warning",
-  disabled: undefined,
-};
 
 /** Whole euros for the big figures: the cents of a total are noise. */
 const euros = (value: number) => `${Math.round(value).toLocaleString("fr-FR")} €`;
@@ -137,8 +112,6 @@ export default function AdminCouponsPage() {
   const [toDelete, setToDelete] = useState<Coupon[]>([]);
   const [deleting, setDeleting] = useState(false);
   const [lastBulk, setLastBulk] = useState<Coupon[]>([]);
-  /** The coupon whose "more actions" menu is open. */
-  const [menuFor, setMenuFor] = useState<string | null>(null);
 
   /** Reads the list again after a change. */
   const load = useCallback(async () => {
@@ -216,10 +189,17 @@ export default function AdminCouponsPage() {
     [coupons],
   );
 
-  const { selectedResources, allResourcesSelected, handleSelectionChange, clearSelection } = useIndexResourceState(visible, {
-    resourceIDResolver: (coupon) => coupon.id,
-  });
-  const selectedCoupons = coupons.filter((coupon) => selectedResources.includes(coupon.id));
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const clearSelection = useCallback(() => setPicked(new Set()), []);
+  // Only what is on screen can be acted on.
+  const selectedCoupons = visible.filter((coupon) => picked.has(coupon.id));
+  const allPicked = visible.length > 0 && selectedCoupons.length === visible.length;
+  const togglePick = (id: string) =>
+    setPicked((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
 
   const goTo = (path: string) => router.push(`${COUPONS_URL}${path}`);
 
@@ -255,57 +235,38 @@ export default function AdminCouponsPage() {
 
   const exportCsv = (targets: Coupon[]) => download(`codes-promo-${new Date().toISOString().slice(0, 10)}.csv`, couponsToCsv(targets), "text/csv;charset=utf-8");
 
-  const statusOptions = FILTERS.map((entry) => ({
-    label: `${entry.label} (${entry.id === "all" ? inBatch.length : counts[entry.id]})`,
-    value: entry.id,
-  }));
-  const batchOptions = [{ label: `Tous les lots (${kindCounts.lots})`, value: "" }, ...batches.map((entry) => ({ label: `${entry.name} · ${entry.size}`, value: entry.name }))];
-
-  const promotedBulkActions: IndexTableProps["promotedBulkActions"] = [
-    { content: "Activer", onAction: () => void setActive(selectedCoupons, true) },
-    { content: "Désactiver", onAction: () => void setActive(selectedCoupons, false) },
-    { content: "Imprimer", onAction: () => printList(selectedCoupons, "Codes promo") },
-    { content: "Exporter en CSV", onAction: () => exportCsv(selectedCoupons) },
-  ];
-  // A section, because only the items of an action list can be marked destructive.
-  const bulkActions: IndexTableProps["bulkActions"] = [
-    { items: [{ content: "Supprimer", icon: DeleteIcon, destructive: true, onAction: () => setToDelete(selectedCoupons) }] },
-  ];
-
-  const duplicateOf = (coupon: Coupon) => {
-    setMenuFor(null);
-    goTo(`/new?from=${encodeURIComponent(coupon.id)}`);
-  };
+  const batchOptions = [{ name: "", label: `Tous les lots (${kindCounts.lots})` }, ...batches.map((entry) => ({ name: entry.name, label: `${entry.name} · ${entry.size}` }))];
+  const currentSort = SORTS.find((entry) => entry.value === sort) ?? SORTS[0];
 
   /** The "more actions" menu of a coupon, in the table and on its ticket. */
   const rowMenu = (coupon: Coupon) => (
-    <Popover
-      active={menuFor === coupon.id}
-      onClose={() => setMenuFor(null)}
-      activator={
-        <Button
-          variant="tertiary"
-          icon={MenuHorizontalIcon}
-          accessibilityLabel={`Plus d’actions pour le code ${coupon.code}`}
-          onClick={() => setMenuFor(menuFor === coupon.id ? null : coupon.id)}
-        />
-      }
-    >
-      <ActionList
-        actionRole="menuitem"
-        items={[
-          { content: "Modifier", icon: EditIcon, onAction: () => { setMenuFor(null); goTo(`/${encodeURIComponent(coupon.id)}`); } },
-          { content: "Copier le code", icon: ClipboardIcon, onAction: () => { setMenuFor(null); void copy(coupon.code, "Code copié."); } },
-          { content: "Dupliquer", icon: DuplicateIcon, onAction: () => duplicateOf(coupon) },
-          {
-            content: coupon.isActive ? "Désactiver" : "Activer",
-            icon: coupon.isActive ? HideIcon : ViewIcon,
-            onAction: () => { setMenuFor(null); void setActive([coupon], !coupon.isActive); },
-          },
-          { content: "Supprimer", icon: DeleteIcon, destructive: true, onAction: () => { setMenuFor(null); setToDelete([coupon]); } },
-        ]}
-      />
-    </Popover>
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <button type="button" className="pm-icon-btn" aria-label={`Plus d’actions pour le code ${coupon.code}`}>
+          <MoreHorizontal aria-hidden="true" />
+        </button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content className={`pm pm-menu cp-menu ${pmFonts}`} align="end" sideOffset={4}>
+          <DropdownMenu.Item onSelect={() => goTo(`/${encodeURIComponent(coupon.id)}`)}>
+            <Pencil aria-hidden="true" /> Modifier
+          </DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={() => void copy(coupon.code, "Code copié.")}>
+            <ClipboardCopy aria-hidden="true" /> Copier le code
+          </DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={() => goTo(`/new?from=${encodeURIComponent(coupon.id)}`)}>
+            <Copy aria-hidden="true" /> Dupliquer
+          </DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={() => void setActive([coupon], !coupon.isActive)}>
+            {coupon.isActive ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+            {coupon.isActive ? "Désactiver" : "Activer"}
+          </DropdownMenu.Item>
+          <DropdownMenu.Item className="is-danger" onSelect={() => setToDelete([coupon])}>
+            <Trash2 aria-hidden="true" /> Supprimer
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 
   /** One pad per batch, for the "lots" tab. */
@@ -330,50 +291,53 @@ export default function AdminCouponsPage() {
   const noCouponAtAll = !loading && !error && ofKind.length === 0 && filter === "all" && !batch && !search.trim();
 
   return (
-    <BlockStack gap="500">
-      <Card>
-        <InlineStack align="space-between" blockAlign="start" gap="300">
-          <BlockStack gap="100">
-            <Text as="h1" variant="headingLg">
-              Codes promo
-            </Text>
-            <Text as="p" tone="subdued">
-              Créez des remises, limitez-les à des produits ou des clients, et suivez ce qu’elles rapportent.
-            </Text>
-          </BlockStack>
-          <InlineStack gap="200">
-            <Button onClick={() => exportCsv(visible)} icon={ImportIcon} disabled={visible.length === 0}>
-              Exporter
-            </Button>
-            <Button variant={kind === "lots" ? "primary" : undefined} icon={kind === "lots" ? PlusIcon : undefined} onClick={() => goTo("/lot")}>
-              Générer en lot
-            </Button>
-            <Button variant={kind === "single" ? "primary" : undefined} icon={kind === "single" ? PlusIcon : undefined} onClick={() => goTo("/new")}>
-              Nouveau code promo
-            </Button>
-          </InlineStack>
-        </InlineStack>
-      </Card>
+    <div className={`pm br cp ${pmFonts}`}>
+      <header className="br-head">
+        <div>
+          <h1>Codes promo</h1>
+          <p>Créez des remises, ciblez-les, et suivez ce qu’elles rapportent.</p>
+        </div>
+        <div className="ct-head-actions">
+          <button type="button" className="ct-quiet" onClick={() => exportCsv(visible)} disabled={visible.length === 0}>
+            <Download aria-hidden="true" /> Exporter
+          </button>
+          <button type="button" className="ct-quiet" onClick={() => goTo("/lot")}>
+            <Layers aria-hidden="true" /> Générer en lot
+          </button>
+          <button type="button" className="br-new" onClick={() => goTo("/new")}>
+            <span aria-hidden="true">
+              <Plus />
+            </span>
+            Nouveau code
+          </button>
+        </div>
+      </header>
 
       {error ? (
-        <Banner tone="critical" title="Impossible de charger les codes promo" action={{ content: "Réessayer", onAction: () => void load() }}>
-          <p>{error}</p>
-        </Banner>
+        <p className="pm-alert" role="alert">
+          {error} <button type="button" className="ct-quiet" onClick={() => void load()}>Réessayer</button>
+        </p>
       ) : null}
 
       {lastBulk.length > 0 ? (
-        <Banner tone="success" title={`${lastBulk.length} codes générés`} onDismiss={() => setLastBulk([])}>
-          <BlockStack gap="200">
-            <p>Copiez-les ou téléchargez-les maintenant pour les distribuer. Ils restent disponibles dans la liste.</p>
-            <InlineStack gap="200">
-              <Button onClick={() => void copy(lastBulk.map((coupon) => coupon.code).join("\n"), "Codes copiés.")}>Copier les codes</Button>
-              <Button icon={PrintIcon} onClick={() => printList(lastBulk, splitBatch(lastBulk[0]?.batch ?? "Lot de codes promo").title)}>
-                Imprimer les codes
-              </Button>
-              <Button onClick={() => exportCsv(lastBulk)}>Télécharger en CSV</Button>
-            </InlineStack>
-          </BlockStack>
-        </Banner>
+        <section className="cp-fresh" aria-label="Codes générés">
+          <div>
+            <strong>{lastBulk.length} codes générés</strong>
+            <span>Copiez-les ou téléchargez-les pour les distribuer. Ils restent dans la liste.</span>
+          </div>
+          <button type="button" className="ct-quiet" onClick={() => void copy(lastBulk.map((coupon) => coupon.code).join("\n"), "Codes copiés.")}>
+            <ClipboardCopy aria-hidden="true" /> Copier
+          </button>
+          <button type="button" className="ct-quiet" onClick={() => printList(lastBulk, splitBatch(lastBulk[0]?.batch ?? "Lot de codes promo").title)}>
+            <Printer aria-hidden="true" /> Imprimer
+          </button>
+          <button type="button" className="ct-quiet" onClick={() => exportCsv(lastBulk)}>
+            <Download aria-hidden="true" /> CSV
+          </button>
+          <button type="button" className="pm-icon-btn" aria-label="Fermer" onClick={() => setLastBulk([])}>
+            <X aria-hidden="true" />
+          </button>
+        </section>
       ) : null}
 
       <FigureStrip
@@ -385,119 +349,148 @@ export default function AdminCouponsPage() {
         ]}
       />
 
-      <Card padding="0">
-        <CouponKindTabs
-          label="Type de codes promo"
-          tabs={KINDS.map((entry) => ({ id: entry.id, label: entry.label, count: kindCounts[entry.id] }))}
-          selected={kind}
-          onSelect={(id) => {
-            setKind(id);
-            setBatch("");
-            setFilter("all");
-            clearSelection();
-          }}
-        />
-        <Divider />
-        <Box padding="300">
-          <InlineStack gap="300" blockAlign="end" wrap>
-            <Box minWidth="220px">
-              <TextField
-                label="Rechercher"
-                labelHidden
-                placeholder="Code, nom ou note…"
-                prefix={<Icon source={SearchIcon} />}
-                value={search}
-                onChange={setSearch}
-                clearButton
-                onClearButtonClick={() => setSearch("")}
-                autoComplete="off"
-              />
-            </Box>
-            {kind === "lots" && batches.length > 0 ? (
-              <Box minWidth="240px">
-                <Select
-                  label="Lot"
-                  labelInline
-                  options={batchOptions}
-                  value={batch}
-                  onChange={(value) => {
-                    setBatch(value);
-                    clearSelection();
-                  }}
-                />
-              </Box>
-            ) : null}
-            <Box minWidth="170px">
-              <Select
-                label="Statut"
-                labelInline
-                options={statusOptions}
-                value={filter}
-                onChange={(value) => {
-                  setFilter(value as Filter);
-                  clearSelection();
-                }}
-              />
-            </Box>
-            <Box minWidth="190px">
-              <Select label="Trier par" labelInline options={SORTS} value={sort} onChange={(value) => setSort(value as Sort)} />
-            </Box>
-            {kind === "single" ? (
-              <ButtonGroup variant="segmented">
-                <Button pressed={view === "tickets"} icon={AppsIcon} accessibilityLabel="Afficher en tickets" onClick={() => setView("tickets")} />
-                <Button pressed={view === "table"} icon={ListBulletedIcon} accessibilityLabel="Afficher en tableau" onClick={() => setView("table")} />
-              </ButtonGroup>
-            ) : null}
-            {kind === "lots" && batch ? (
-              <>
-                <Button icon={ChevronLeftIcon} onClick={() => { setBatch(""); clearSelection(); }}>
-                  Tous les lots
-                </Button>
-                <Button icon={PrintIcon} onClick={() => printList(visible, splitBatch(batch).title)} disabled={visible.length === 0}>
-                  Imprimer ce lot ({String(visible.length)})
-                </Button>
-              </>
-            ) : null}
-          </InlineStack>
-        </Box>
+      <div className="br-bar cp-bar">
+        <div className="br-filters" role="group" aria-label="Type de codes promo">
+          {KINDS.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              aria-pressed={kind === entry.id}
+              onClick={() => {
+                setKind(entry.id);
+                setBatch("");
+                setFilter("all");
+                clearSelection();
+              }}
+            >
+              {entry.label}
+              <span>{kindCounts[entry.id]}</span>
+            </button>
+          ))}
+        </div>
 
-        {loading && coupons.length === 0 ? (
-          <Box padding="800">
-            <Text as="p" tone="subdued" alignment="center">
-              Chargement des codes promo…
-            </Text>
-          </Box>
-        ) : noCouponAtAll ? (
-          <Box padding="800">
-            <BlockStack gap="300" inlineAlign="center">
-              <Text as="h2" variant="headingMd">
-                {kind === "lots" ? "Aucun lot de codes pour l’instant" : "Aucun code promo pour l’instant"}
-              </Text>
-              <Text as="p" tone="subdued" alignment="center">
-                {kind === "lots"
-                  ? "Générez des centaines de codes uniques en une fois, par exemple pour une campagne e-mail, un partenaire ou des cartes cadeaux."
-                  : "Offrez une remise de bienvenue, une livraison gratuite dès un montant, ou un code réservé à vos meilleurs clients."}
-              </Text>
-              {kind === "lots" ? (
-                <Button variant="primary" onClick={() => goTo("/lot")}>
-                  Générer un lot
-                </Button>
-              ) : (
-                <Button variant="primary" icon={PlusIcon} onClick={() => goTo("/new")}>
-                  Créer mon premier code promo
-                </Button>
-              )}
-            </BlockStack>
-          </Box>
-        ) : kind === "lots" && !batch ? (
-          pads.length === 0 ? (
-            <Box padding="600">
-              <Text as="p" tone="subdued" alignment="center">
-                Aucun lot ne correspond à ces filtres.
-              </Text>
-            </Box>
-          ) : (
-            <TicketWall>
+        <label className="br-search">
+          <span className="visually-hidden">Rechercher un code</span>
+          <Search aria-hidden="true" />
+          <input type="search" className="pm-input" placeholder="Code, nom ou note" value={search} onChange={(event) => setSearch(event.target.value)} />
+          {search ? (
+            <button type="button" className="br-search-clear" aria-label="Effacer la recherche" onClick={() => setSearch("")}>
+              <X aria-hidden="true" />
+            </button>
+          ) : null}
+        </label>
+
+        {kind === "lots" && batches.length > 0 ? (
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger asChild>
+              <button type="button" className="br-sort cp-batch">
+                <Layers aria-hidden="true" />
+                <span>{batch ? splitBatch(batch).title : "Tous les lots"}</span>
+                <ChevronDown className="br-sort-chevron" aria-hidden="true" />
+              </button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content className={`pm pm-menu br-sort-menu cp-batches ${pmFonts}`} align="end" sideOffset={6}>
+                <DropdownMenu.RadioGroup value={batch} onValueChange={(value) => { setBatch(value); clearSelection(); }}>
+                  {batchOptions.map((option) => (
+                    <DropdownMenu.RadioItem key={option.name} value={option.name}>
+                      {option.label}
+                      <DropdownMenu.ItemIndicator className="br-sort-check">
+                        <Check aria-hidden="true" />
+                      </DropdownMenu.ItemIndicator>
+                    </DropdownMenu.RadioItem>
+                  ))}
+                </DropdownMenu.RadioGroup>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+        ) : null}
+
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger asChild>
+            <button type="button" className="br-sort" aria-label={`Trier : ${currentSort.label}`}>
+              <ArrowDownUp aria-hidden="true" />
+              {currentSort.label}
+              <ChevronDown className="br-sort-chevron" aria-hidden="true" />
+            </button>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content className={`pm pm-menu br-sort-menu ${pmFonts}`} align="end" sideOffset={6}>
+              <DropdownMenu.RadioGroup value={sort} onValueChange={(value) => setSort(value as Sort)}>
+                {SORTS.map((option) => (
+                  <DropdownMenu.RadioItem key={option.value} value={option.value}>
+                    {option.label}
+                    <DropdownMenu.ItemIndicator className="br-sort-check">
+                      <Check aria-hidden="true" />
+                    </DropdownMenu.ItemIndicator>
+                  </DropdownMenu.RadioItem>
+                ))}
+              </DropdownMenu.RadioGroup>
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+
+        {kind === "single" ? (
+          <div className="cp-views" role="group" aria-label="Affichage">
+            <button type="button" className="pm-icon-btn" aria-label="Afficher en tickets" aria-pressed={view === "tickets"} onClick={() => { setView("tickets"); clearSelection(); }}>
+              <LayoutGrid aria-hidden="true" />
+            </button>
+            <button type="button" className="pm-icon-btn" aria-label="Afficher en tableau" aria-pressed={view === "table"} onClick={() => setView("table")}>
+              <List aria-hidden="true" />
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="cp-status">
+        {FILTERS.map((entry) => {
+          const count = entry.id === "all" ? inBatch.length : counts[entry.id];
+          // A state nobody is in is not offered, unless it is the one being looked at.
+          if (count === 0 && entry.id !== "all" && filter !== entry.id) return null;
+          return (
+            <button key={entry.id} type="button" data-status={entry.id} aria-pressed={filter === entry.id} onClick={() => { setFilter(entry.id); clearSelection(); }}>
+              {entry.label} <span>{count}</span>
+            </button>
+          );
+        })}
+        {kind === "lots" && batch ? (
+          <span className="cp-status-end">
+            <button type="button" onClick={() => { setBatch(""); clearSelection(); }}>
+              <ChevronLeft aria-hidden="true" /> Tous les lots
+            </button>
+            <button type="button" onClick={() => printList(visible, splitBatch(batch).title)} disabled={visible.length === 0}>
+              <Printer aria-hidden="true" /> Imprimer ce lot ({visible.length})
+            </button>
+          </span>
+        ) : null}
+      </div>
+
+      {loading && coupons.length === 0 ? (
+        <p className="ct-none ct-sheet" role="status">
+          Chargement des codes promo…
+        </p>
+      ) : noCouponAtAll ? (
+        <section className="ct-sheet cp-empty">
+          <h2>{kind === "lots" ? "Aucun lot de codes pour l’instant" : "Aucun code promo pour l’instant"}</h2>
+          <p>
+            {kind === "lots"
+              ? "Générez des centaines de codes uniques en une fois, pour une campagne e-mail, un partenaire ou des cartes cadeaux."
+              : "Offrez une remise de bienvenue, une livraison gratuite dès un montant, ou un code réservé à vos meilleurs clients."}
+          </p>
+          <button type="button" className="br-new" onClick={() => goTo(kind === "lots" ? "/lot" : "/new")}>
+            <span aria-hidden="true">
+              <Plus />
+            </span>
+            {kind === "lots" ? "Générer un lot" : "Créer mon premier code"}
+          </button>
+        </section>
+      ) : kind === "lots" && !batch ? (
+        pads.length === 0 ? (
+          <p className="ct-none ct-sheet" role="status">
+            Aucun lot ne correspond à ces filtres.
+          </p>
+        ) : (
+          <TicketWall>
               {pads.map((pad, index) => (
                 <CouponTicket
                   key={pad.name}
@@ -514,28 +507,28 @@ export default function AdminCouponsPage() {
                   usageLabel={pad.used === 1 ? "utilisation au total" : "utilisations au total"}
                   validity={formatValidity(pad.first)}
                   tools={
-                    <Button
-                      variant="tertiary"
-                      icon={PrintIcon}
-                      accessibilityLabel={`Imprimer les ${String(pad.count)} codes du lot ${splitBatch(pad.name).title}`}
+                    <button
+                      type="button"
+                      className="pm-icon-btn"
+                      aria-label={`Imprimer les ${String(pad.count)} codes du lot ${splitBatch(pad.name).title}`}
+                      title="Imprimer le lot"
                       onClick={() => printList(coupons.filter((coupon) => coupon.batch === pad.name), splitBatch(pad.name).title)}
-                    />
+                    >
+                      <Printer aria-hidden="true" />
+                    </button>
                   }
                   onOpen={() => { setBatch(pad.name); clearSelection(); }}
                   openLabel={`Voir les ${String(pad.count)} codes du lot ${pad.name}`}
                 />
               ))}
             </TicketWall>
-          )
-        ) : kind === "single" && view === "tickets" ? (
-          visible.length === 0 ? (
-            <Box padding="600">
-              <Text as="p" tone="subdued" alignment="center">
-                Aucun code ne correspond à ces filtres.
-              </Text>
-            </Box>
-          ) : (
-            <TicketWall>
+        )
+      ) : visible.length === 0 ? (
+        <p className="ct-none ct-sheet" role="status">
+          Aucun code ne correspond à ces filtres.
+        </p>
+      ) : kind === "single" && view === "tickets" ? (
+        <TicketWall>
               {visible.map((coupon, index) => {
                 const status = couponStatus(coupon, now);
                 return (
@@ -555,7 +548,9 @@ export default function AdminCouponsPage() {
                     openLabel={`Modifier le code ${coupon.code}`}
                     tools={
                       <>
-                        <Button variant="tertiary" icon={ClipboardIcon} accessibilityLabel={`Copier le code ${coupon.code}`} onClick={() => void copy(coupon.code, "Code copié.")} />
+                        <button type="button" className="pm-icon-btn" aria-label={`Copier le code ${coupon.code}`} title="Copier le code" onClick={() => void copy(coupon.code, "Code copié.")}>
+                          <ClipboardCopy aria-hidden="true" />
+                        </button>
                         {rowMenu(coupon)}
                       </>
                     }
@@ -563,136 +558,86 @@ export default function AdminCouponsPage() {
                 );
               })}
             </TicketWall>
-          )
-        ) : (
-          <IndexTable
-            selectable
-            loading={loading}
-            resourceName={{ singular: "code promo", plural: "codes promo" }}
-            itemCount={visible.length}
-            selectedItemsCount={allResourcesSelected ? "All" : selectedResources.length}
-            onSelectionChange={handleSelectionChange}
-            promotedBulkActions={promotedBulkActions}
-            bulkActions={bulkActions}
-            emptyState={
-              <Box padding="400">
-                <Text as="p" tone="subdued" alignment="center">
-                  Aucun code ne correspond à ces filtres.
-                </Text>
-              </Box>
-            }
-            headings={[
-              { title: "Code" },
-              { title: "Remise et conditions" },
-              { title: "Utilisation" },
-              { title: "Statut et validité" },
-              { title: "Actions", alignment: "end" },
-            ]}
-          >
-            {visible.map((coupon, index) => {
+      ) : (
+        <section className="ct-sheet cp-table" aria-label="Codes">
+          <div className="ct-top cp-row">
+            <input type="checkbox" checked={allPicked} aria-label="Tout sélectionner" onChange={() => setPicked(allPicked ? new Set() : new Set(visible.map((coupon) => coupon.id)))} />
+            <span>Code</span>
+            <span>Remise et conditions</span>
+            <span>Utilisation</span>
+            <span>Statut et validité</span>
+            <span />
+          </div>
+          <ul>
+            {visible.map((coupon) => {
               const status = couponStatus(coupon, now);
               const conditions = conditionsOf(coupon);
               return (
-                <IndexTable.Row
-                  id={coupon.id}
-                  key={coupon.id}
-                  position={index}
-                  selected={selectedResources.includes(coupon.id)}
-                  onClick={() => goTo(`/${encodeURIComponent(coupon.id)}`)}
-                >
-                  <IndexTable.Cell>
-                    <BlockStack gap="050">
-                      {/* A click on the code copies it; a click elsewhere on the row opens the editor. */}
-                      <span onClick={(event) => event.stopPropagation()} style={{ alignSelf: "flex-start" }}>
-                        <button
-                          type="button"
-                          title="Cliquer pour copier le code"
-                          aria-label={`Copier le code ${coupon.code}`}
-                          onClick={() => void copy(coupon.code, `Code ${coupon.code} copié.`)}
-                          style={{ background: "none", border: 0, padding: 0, color: "inherit", fontSize: "inherit", cursor: "copy", fontFamily: "var(--p-font-family-mono)", fontWeight: 600, borderBottom: "1px dashed var(--p-color-border)" }}
-                        >
-                          {coupon.code}
-                        </button>
-                      </span>
-                      {coupon.name ? (
-                        <Text as="span" tone="subdued" variant="bodySm">
-                          {coupon.name}
-                        </Text>
-                      ) : null}
-                      {kind === "lots" && coupon.batch ? (
-                        <Text as="span" tone="subdued" variant="bodyXs">
-                          Lot : {coupon.batch}
-                        </Text>
-                      ) : null}
-                    </BlockStack>
-                  </IndexTable.Cell>
-                  <IndexTable.Cell>
-                    <BlockStack gap="050">
-                      <Text as="span" fontWeight="medium">
-                        {formatDiscount(coupon)}
-                      </Text>
-                      <div style={{ maxWidth: 240, whiteSpace: "normal" }}>
-                        <Text as="span" tone="subdued" variant="bodySm">
-                          {conditions.length > 0 ? conditions.join(" · ") : "Sans condition"}
-                        </Text>
-                      </div>
-                    </BlockStack>
-                  </IndexTable.Cell>
-                  <IndexTable.Cell>
-                    <Box minWidth="110px">
-                      <BlockStack gap="100">
-                        <Text as="span">{coupon.maxUses != null ? `${String(coupon.usedCount)} / ${String(coupon.maxUses)}` : `${String(coupon.usedCount)} · illimité`}</Text>
-                        {coupon.maxUses != null ? (
-                          <ProgressBar
-                            progress={Math.min(100, (coupon.usedCount / coupon.maxUses) * 100)}
-                            size="small"
-                            tone={coupon.usedCount >= coupon.maxUses ? "critical" : "primary"}
-                          />
-                        ) : null}
-                      </BlockStack>
-                    </Box>
-                  </IndexTable.Cell>
-                  <IndexTable.Cell>
-                    <BlockStack gap="100" inlineAlign="start">
-                      <Badge tone={BADGE_TONE[status]}>{STATUS_LABELS[status]}</Badge>
-                      <Text as="span" tone="subdued" variant="bodySm">
-                        {formatValidity(coupon)}
-                      </Text>
-                    </BlockStack>
-                  </IndexTable.Cell>
-                  <IndexTable.Cell>
-                    {/* The row opens the editor on click: the buttons must not. */}
-                    <div onClick={(event) => event.stopPropagation()}>
-                      <InlineStack gap="100" align="end" blockAlign="center" wrap={false}>
-                        <Button icon={EditIcon} accessibilityLabel={`Modifier le code ${coupon.code}`} onClick={() => goTo(`/${encodeURIComponent(coupon.id)}`)} />
-                        {rowMenu(coupon)}
-                      </InlineStack>
-                    </div>
-                  </IndexTable.Cell>
-                </IndexTable.Row>
+                <li key={coupon.id} className={picked.has(coupon.id) ? "ct-row cp-row is-picked" : "ct-row cp-row"}>
+                  <input type="checkbox" checked={picked.has(coupon.id)} aria-label={`Sélectionner ${coupon.code}`} onChange={() => togglePick(coupon.id)} />
+                  <span>
+                    <button type="button" className="cp-code" title="Copier le code" onClick={() => void copy(coupon.code, `Code ${coupon.code} copié.`)}>
+                      {coupon.code}
+                    </button>
+                    {coupon.name ? <small>{coupon.name}</small> : null}
+                    {kind === "lots" && coupon.batch ? <small>Lot : {splitBatch(coupon.batch).title}</small> : null}
+                  </span>
+                  <span>
+                    <strong>{formatDiscount(coupon)}</strong>
+                    <small>{conditions.length > 0 ? conditions.join(" · ") : "Sans condition"}</small>
+                  </span>
+                  <span>
+                    {coupon.maxUses != null ? `${coupon.usedCount} / ${coupon.maxUses}` : `${coupon.usedCount} · illimité`}
+                    {coupon.maxUses != null ? <progress value={Math.min(coupon.usedCount, coupon.maxUses)} max={coupon.maxUses || 1} aria-label="Utilisation" /> : null}
+                  </span>
+                  <span>
+                    <em data-status={status}>{STATUS_LABELS[status]}</em>
+                    <small>{formatValidity(coupon)}</small>
+                  </span>
+                  <span className="cp-actions">
+                    <button type="button" className="pm-icon-btn" aria-label={`Modifier le code ${coupon.code}`} title="Modifier" onClick={() => goTo(`/${encodeURIComponent(coupon.id)}`)}>
+                      <Pencil aria-hidden="true" />
+                    </button>
+                    {rowMenu(coupon)}
+                  </span>
+                </li>
               );
             })}
-          </IndexTable>
-        )}
-      </Card>
+          </ul>
+        </section>
+      )}
 
+      {selectedCoupons.length > 0 ? (
+        <div className="cp-bulk" role="region" aria-label="Actions sur la sélection">
+          <span aria-live="polite">{selectedCoupons.length} sélectionné{selectedCoupons.length > 1 ? "s" : ""}</span>
+          <button type="button" onClick={() => void setActive(selectedCoupons, true)}>Activer</button>
+          <button type="button" onClick={() => void setActive(selectedCoupons, false)}>Désactiver</button>
+          <button type="button" onClick={() => printList(selectedCoupons, "Codes promo")}>Imprimer</button>
+          <button type="button" onClick={() => exportCsv(selectedCoupons)}>CSV</button>
+          <button type="button" className="is-danger" onClick={() => setToDelete(selectedCoupons)}>Supprimer</button>
+        </div>
+      ) : null}
 
-      <Modal
-        open={toDelete.length > 0}
-        onClose={() => (deleting ? undefined : setToDelete([]))}
-        title={toDelete.length > 1 ? `Supprimer ${String(toDelete.length)} codes promo ?` : `Supprimer le code ${toDelete[0]?.code ?? ""} ?`}
-        primaryAction={{ content: "Supprimer", destructive: true, onAction: () => void confirmDelete(), loading: deleting }}
-        secondaryActions={[{ content: "Annuler", onAction: () => setToDelete([]), disabled: deleting }]}
-      >
-        <Modal.Section>
-          <BlockStack gap="200">
-            <Text as="p">Les clients ne pourront plus l’utiliser. Cette action est définitive.</Text>
-            <Text as="p" tone="subdued">
-              Les commandes déjà passées avec {toDelete.length > 1 ? "ces codes" : "ce code"} ne sont pas modifiées. Pour suspendre un code sans le perdre, désactivez-le.
-            </Text>
-          </BlockStack>
-        </Modal.Section>
-      </Modal>
-    </BlockStack>
+      {toDelete.length > 0 ? (
+        <Modal
+          title={toDelete.length > 1 ? `Supprimer ${toDelete.length} codes promo ?` : `Supprimer le code ${toDelete[0].code} ?`}
+          className="br-xfer"
+          busy={deleting}
+          onClose={() => setToDelete([])}
+          footer={
+            <>
+              <button type="button" className="pm-btn br-cancel" disabled={deleting} onClick={() => setToDelete([])}>Annuler</button>
+              <button type="button" className="pm-btn is-destroy" disabled={deleting} onClick={() => void confirmDelete()}>
+                {deleting ? <Loader2 className="pm-spin" aria-hidden="true" /> : <Trash2 aria-hidden="true" />}
+                Supprimer
+              </button>
+            </>
+          }
+        >
+          <p>Les clients ne pourront plus {toDelete.length > 1 ? "les" : "l’"} utiliser. Cette action est définitive.</p>
+          <p>Les commandes déjà passées ne sont pas modifiées. Pour suspendre un code sans le perdre, désactivez-le.</p>
+        </Modal>
+      ) : null}
+    </div>
   );
 }

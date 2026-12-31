@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ActionList, Badge, BlockStack, Box, Button, Card, Collapsible, FormLayout, Icon, InlineStack, Modal, Popover, Select, Text, TextField } from "@shopify/polaris";
-import { MenuVerticalIcon, MinusIcon, PersonIcon, PlusIcon } from "@shopify/polaris-icons";
+import { ActionList, Badge, BlockStack, Box, Button, Card, Collapsible, FormLayout, InlineStack, Modal, Popover, Select, Text, TextField } from "./ui";
+import { EllipsisVertical, Minus, Plus, User } from "lucide-react";
 import { toast } from "sonner";
 import { chooseOrderAddress, getOrderAddresses, saveOrderNote, updateOrderAddress, updateOrderGuest, type OrderAddressChoice, type OrderDetail } from "@/lib/api/orders";
 
@@ -50,7 +50,7 @@ export function CustomerCard({ order, onUpdated, onNoteSaved }: { order: OrderDe
         <Popover
           active={menu === which}
           onClose={() => setMenu(null)}
-          activator={<Button variant="tertiary" icon={MenuVerticalIcon} accessibilityLabel={`Actions pour l’${title.toLowerCase()}`} onClick={() => setMenu(menu === which ? null : which)} />}>
+          activator={<Button variant="tertiary" icon={EllipsisVertical} accessibilityLabel={`Actions pour l’${title.toLowerCase()}`} onClick={() => setMenu(menu === which ? null : which)} />}>
           <ActionList
             items={[
               { content: "Modifier l’adresse actuelle", onAction: () => { setMenu(null); setModal("edit"); } },
@@ -59,23 +59,23 @@ export function CustomerCard({ order, onUpdated, onNoteSaved }: { order: OrderDe
           />
         </Popover>
       </InlineStack>
-      {hint ? <p className="mb-1 text-xs text-[#667085]">{hint}</p> : null}
-      <p className="whitespace-pre-line break-words text-sm leading-6 text-[#344054]">{lines.join("\n")}</p>
+      {hint ? <p className="mb-1 text-xs text-[var(--pm-muted)]">{hint}</p> : null}
+      <p className="whitespace-pre-line break-words text-sm leading-6 text-[var(--pm-ink)]">{lines.join("\n")}</p>
     </div>
   );
 
   return (
     <>
       <Card padding="0">
-        <div className="border-b border-[#dce4ea] px-4 py-3"><Text as="h2" variant="headingMd">Client</Text></div>
+        <div className="border-b border-[var(--pm-line)] px-4 py-3"><Text as="h2" variant="headingMd">Client</Text></div>
         <Box padding="400">
           <BlockStack gap="400">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-[#f6f6f7] px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-[var(--pm-wash)] px-4 py-3">
               <div className="flex min-w-0 items-center gap-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-md bg-[#303030] text-white"><Icon source={PersonIcon} tone="inherit" /></span>
+                <span className="grid size-9 shrink-0 place-items-center rounded-md bg-[var(--pm-ink)] text-white"><User aria-hidden="true" /></span>
                 <div className="min-w-0">
-                  <p className="truncate text-base font-bold text-[#303030]">{name}{client ? <span className="ml-2 font-semibold text-[#8a94a0]">#{client.id.slice(-6)}</span> : null}</p>
-                  <p className="text-xs font-semibold text-[#667085]">{client ? "Client enregistré" : "Invité"}</p>
+                  <p className="truncate text-base font-bold text-[var(--pm-ink)]">{name}{client ? <span className="ml-2 font-semibold text-[var(--pm-muted)]">#{client.id.slice(-6)}</span> : null}</p>
+                  <p className="text-xs font-semibold text-[var(--pm-muted)]">{client ? "Client enregistré" : "Invité"}</p>
                 </div>
               </div>
               {client ? <Button variant="plain" url="/admin_ben/clients">Voir la fiche complète</Button> : null}
@@ -83,31 +83,31 @@ export function CustomerCard({ order, onUpdated, onNoteSaved }: { order: OrderDe
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <p className="text-xs font-bold text-[#303030]">E-mail :</p>
-                <p className="mt-1 text-sm">{email ? <a className="text-[#005bd3] hover:underline" href={`mailto:${email}`}>{email}</a> : "—"}</p>
+                <p className="text-xs font-bold text-[var(--pm-ink)]">E-mail :</p>
+                <p className="mt-1 text-sm">{email ? <a className="text-[var(--pm-blue)] hover:underline" href={`mailto:${email}`}>{email}</a> : "—"}</p>
               </div>
               <div>
-                <p className="text-xs font-bold text-[#303030]">Commandes validées :</p>
-                <p className="mt-1"><span className="inline-block min-w-6 rounded bg-[#303030] px-2 py-0.5 text-center text-sm font-bold text-white">{client ? order.customerOrderCount : 1}</span></p>
+                <p className="text-xs font-bold text-[var(--pm-ink)]">Commandes validées :</p>
+                <p className="mt-1"><span className="inline-block min-w-6 rounded bg-[var(--pm-ink)] px-2 py-0.5 text-center text-sm font-bold text-white">{client ? order.customerOrderCount : 1}</span></p>
               </div>
             </div>
 
-            <div className="grid gap-5 rounded-md bg-[#f6f6f7] p-4 [grid-template-columns:repeat(auto-fit,minmax(170px,1fr))]">
+            <div className="grid gap-5 rounded-md bg-[var(--pm-wash)] p-4 [grid-template-columns:repeat(auto-fit,minmax(170px,1fr))]">
               {addressBlock("shipping", "Adresse de livraison")}
               {addressBlock("invoice", "Adresse de facturation", "Identique à l’adresse de livraison")}
             </div>
 
-            <div className="rounded-md bg-[#f6f6f7]">
+            <div className="rounded-md bg-[var(--pm-wash)]">
               <button
                 type="button"
-                className="flex w-full items-center justify-between gap-3 rounded-md px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-[#005bd3]"
+                className="flex w-full items-center justify-between gap-3 rounded-md px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-[var(--pm-blue)]"
                 aria-expanded={noteOpen}
                 aria-controls="order-private-note"
                 onClick={() => setNoteOpen((open) => !open)}>
                 <Text as="h3" variant="headingSm">Note privée</Text>
                 <span className="flex items-center gap-2">
                   {savedNote && !noteOpen ? <Badge>Renseignée</Badge> : null}
-                  <Icon source={noteOpen ? MinusIcon : PlusIcon} tone="subdued" />
+                  {noteOpen ? <Minus aria-hidden="true" /> : <Plus aria-hidden="true" />}
                 </span>
               </button>
               <Collapsible open={noteOpen} id="order-private-note" transition={{ duration: "150ms", timingFunction: "ease-out" }}>

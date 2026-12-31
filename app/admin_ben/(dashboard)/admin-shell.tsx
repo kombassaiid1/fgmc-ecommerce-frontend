@@ -9,35 +9,20 @@ import {
   Box,
   Card,
   Frame,
-  Navigation,
   Page,
   TopBar,
 } from "@shopify/polaris";
 import {
-  AppsIcon,
-  ClockIcon,
-  ColorIcon,
-  EmailIcon,
-  SendIcon,
-  DeliveryIcon,
-  GlobeIcon,
-  HomeIcon,
-  ImageIcon,
-  MenuHorizontalIcon,
-  OrderIcon,
-  PersonIcon,
-  ProductIcon,
-  SettingsIcon,
-  StarIcon,
-  LayoutFooterIcon,
-} from "@shopify/polaris-icons";
-import { ExternalLink } from "lucide-react";
+  Blocks, Clock, ExternalLink, Globe, LayoutDashboard, Mail, Package, Palette, Send, Settings, ShoppingBag, Star, Truck, User, UserCog,
+} from "lucide-react";
 import en from "@shopify/polaris/locales/en.json";
 
 import type { AdminUser } from "@/lib/admin-auth";
 import { AdminSessionContext } from "@/components/admin/admin-session";
 import { can, permissionForPath } from "@/lib/permissions";
 import Image from "next/image";
+import { AdminSidebar, type SidebarItem } from "@/components/admin/sidebar";
+import { AdminUserMenu } from "@/components/admin/user-menu";
 import { NotificationBell } from "@/components/admin/notification-bell";
 import { AgentFloatingButton } from "@/components/agent/agent-floating-button";
 import { AgentAdminNavigationContext } from "@/components/agent/agent-admin-navigation-context";
@@ -77,84 +62,98 @@ const PolarisNextLink = forwardRef<HTMLAnchorElement, PolarisLinkProps>(
   },
 );
 
-const NAV_ITEMS = [
+type NavItem = SidebarItem & { permission: string };
+
+// Every section of the back office, grouped by what one comes to do.
+const NAV_GROUPS: Array<{ title?: string; items: NavItem[] }> = [
   {
-    label: "Tableau de bord",
-    url: "/admin_ben",
-    icon: HomeIcon,
-    exactMatch: true,
-    permission: "dashboard.view",
+    items: [{ label: "Tableau de bord", url: "/admin_ben", icon: LayoutDashboard, exact: true, permission: "dashboard.view" }],
   },
   {
-    label: "Produits",
-    url: "/admin_ben/products",
-    icon: ProductIcon,
-    permission: "products.view",
-    subNavigationItems: [
-      { label: "Categories", url: "/admin_ben/products/categories" },
-      { label: "Classer les produits", url: "/admin_ben/products/classer" },
-      { label: "Attributs", url: "/admin_ben/products/attributs" },
-      { label: "Marques", url: "/admin_ben/products/marques" },
-      { label: "Codes promo", url: "/admin_ben/products/coupon" },
+    title: "Ventes",
+    items: [
+      { label: "Commandes", url: "/admin_ben/orders", icon: ShoppingBag, permission: "orders.view" },
+      { label: "Clients", url: "/admin_ben/clients", icon: User, permission: "clients.view" },
+      { label: "Messages", url: "/admin_ben/messages", icon: Mail, permission: "clients.view" },
+      { label: "E-mail", url: "/admin_ben/email", icon: Send, permission: "clients.view" },
+      { label: "Avis clients", url: "/admin_ben/reviews", icon: Star, permission: "reviews.view" },
     ],
   },
   {
-    label: "Apparence",
-    url: "/admin_ben/apparence",
-    icon: ColorIcon,
-    permission: "appearance.view",
-    subNavigationItems: [
-      { label: "Header", url: "/admin_ben/apparence/header", icon: MenuHorizontalIcon },
-      { label: "Footer", url: "/admin_ben/apparence/footer", icon: LayoutFooterIcon },
-      { label: "Media", url: "/admin_ben/apparence/media", icon: ImageIcon },
-      { label: "Page builder", url: "/admin_ben/page-builder", icon: AppsIcon },
+    title: "Boutique",
+    items: [
+      {
+        label: "Produits",
+        url: "/admin_ben/products",
+        icon: Package,
+        permission: "products.view",
+        items: [
+          { label: "Categories", url: "/admin_ben/products/categories" },
+          { label: "Classer les produits", url: "/admin_ben/products/classer" },
+          { label: "Attributs", url: "/admin_ben/products/attributs" },
+          { label: "Marques", url: "/admin_ben/products/marques" },
+          { label: "Codes promo", url: "/admin_ben/products/coupon" },
+        ],
+      },
+      {
+        label: "Apparence",
+        url: "/admin_ben/apparence",
+        icon: Palette,
+        permission: "appearance.view",
+        items: [
+          { label: "Header", url: "/admin_ben/apparence/header" },
+          { label: "Footer", url: "/admin_ben/apparence/footer" },
+          { label: "Media", url: "/admin_ben/apparence/media" },
+          { label: "Page builder", url: "/admin_ben/page-builder" },
+        ],
+      },
+      {
+        label: "Livraison",
+        url: "/admin_ben/livraison",
+        icon: Truck,
+        permission: "settings.view",
+        items: [
+          { label: "Transporteurs", url: "/admin_ben/livraison/transporteurs" },
+          { label: "Préférences", url: "/admin_ben/livraison/preferences" },
+          { label: "Poids des produits", url: "/admin_ben/livraison/poids" },
+        ],
+      },
+      {
+        label: "International",
+        url: "/admin_ben/international",
+        icon: Globe,
+        permission: "settings.view",
+        items: [
+          { label: "Localisation", url: "/admin_ben/international/localisation" },
+          { label: "Zones géographiques", url: "/admin_ben/international/zones" },
+          { label: "Taxes", url: "/admin_ben/international/taxes" },
+          { label: "Traductions", url: "/admin_ben/international/traductions" },
+        ],
+      },
     ],
   },
-  { label: "Commandes", url: "/admin_ben/orders", icon: OrderIcon, permission: "orders.view" },
   {
-    label: "Livraison",
-    url: "/admin_ben/livraison",
-    icon: DeliveryIcon,
-    permission: "settings.view",
-    subNavigationItems: [
-      { label: "Transporteurs", url: "/admin_ben/livraison/transporteurs" },
-      { label: "Préférences", url: "/admin_ben/livraison/preferences" },
-      { label: "Poids des produits", url: "/admin_ben/livraison/poids" },
-    ],
-  },
-  {
-    label: "International",
-    url: "/admin_ben/international",
-    icon: GlobeIcon,
-    permission: "settings.view",
-    subNavigationItems: [
-      { label: "Localisation", url: "/admin_ben/international/localisation" },
-      { label: "Zones géographiques", url: "/admin_ben/international/zones" },
-      { label: "Taxes", url: "/admin_ben/international/taxes" },
-      { label: "Traductions", url: "/admin_ben/international/traductions" },
-    ],
-  },
-  { label: "Modules", url: "/admin_ben/modules", icon: AppsIcon, permission: "modules.view" },
-  { label: "Avis clients", url: "/admin_ben/reviews", icon: StarIcon, permission: "reviews.view" },
-  { label: "Clients", url: "/admin_ben/clients", icon: PersonIcon, permission: "clients.view" },
-  { label: "E-mail", url: "/admin_ben/email", icon: SendIcon, permission: "clients.view" },
-  { label: "Messages", url: "/admin_ben/messages", icon: EmailIcon, permission: "clients.view" },
-  { label: "Utilisateurs", url: "/admin_ben/users", icon: PersonIcon, permission: "users.view" },
-  { label: "Journal d’activité", url: "/admin_ben/journal", icon: ClockIcon, permission: "activity.view" },
-  {
-    label: "Paramètres de la boutique",
-    url: "/admin_ben/settings",
-    icon: SettingsIcon,
-    permission: "settings.view",
-    subNavigationItems: [
-      { label: "Commandes", url: "/admin_ben/settings/orders" },
-      { label: "E-mails", url: "/admin_ben/settings/email" },
-      { label: "Thème des e-mails", url: "/admin_ben/settings/theme-email" },
-      { label: "États de commandes", url: "/admin_ben/settings/order-states" },
-      { label: "Factures pro-forma", url: "/admin_ben/settings/pro-forma" },
-      { label: "Bons de livraison", url: "/admin_ben/settings/delivery-slips" },
-      { label: "Avoirs", url: "/admin_ben/settings/credit-notes" },
-      { label: "Paramètres produit", url: "/admin_ben/settings/products" },
+    title: "Réglages",
+    items: [
+      { label: "Modules", url: "/admin_ben/modules", icon: Blocks, permission: "modules.view" },
+      { label: "Utilisateurs", url: "/admin_ben/users", icon: UserCog, permission: "users.view" },
+      { label: "Journal d’activité", url: "/admin_ben/journal", icon: Clock, permission: "activity.view" },
+      {
+        label: "Paramètres",
+        url: "/admin_ben/settings",
+        icon: Settings,
+        permission: "settings.view",
+        items: [
+          { label: "Commandes", url: "/admin_ben/settings/orders" },
+          { label: "E-mails", url: "/admin_ben/settings/email" },
+          { label: "Thème des e-mails", url: "/admin_ben/settings/theme-email" },
+          { label: "États de commandes", url: "/admin_ben/settings/order-states" },
+          { label: "Factures pro-forma", url: "/admin_ben/settings/pro-forma" },
+          { label: "Bons de livraison", url: "/admin_ben/settings/delivery-slips" },
+          { label: "Avoirs", url: "/admin_ben/settings/credit-notes" },
+          { label: "Paramètres produit", url: "/admin_ben/settings/products" },
+        ],
+      },
     ],
   },
 ];
@@ -164,7 +163,6 @@ export function AdminShell({ children, user, agentName }: AdminShellProps) {
   const isAgentPage = pathname === "/admin_ben/agent";
   const [showMobileNavigation, setShowMobileNavigation] = useState(false);
   const [showAgentAdminMenu, setShowAgentAdminMenu] = useState(true);
-  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const displayName =
     `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() ||
     user.username?.trim() ||
@@ -176,19 +174,15 @@ export function AdminShell({ children, user, agentName }: AdminShellProps) {
 
   const navigationMarkup = useMemo(
     () => (
-      <Navigation location={pathname}>
-        <Navigation.Section
-          title="Menu administration"
-          items={NAV_ITEMS.filter((item) => can(permissions, item.permission)).map(
-            ({ permission: _permission, ...item }) => ({
-              ...item,
-              onClick: () => setShowMobileNavigation(false),
-            }),
-          )}
-        />
-      </Navigation>
+      <AdminSidebar
+        groups={NAV_GROUPS.map((group) => ({ ...group, items: group.items.filter((item) => can(permissions, item.permission)) }))}
+        pathname={pathname}
+        userName={displayName}
+        userDetail={user.email}
+        onNavigate={() => setShowMobileNavigation(false)}
+      />
     ),
-    [pathname, permissions],
+    [pathname, permissions, displayName, user.email],
   );
 
   const topBarMarkup = (
@@ -211,32 +205,7 @@ export function AdminShell({ children, user, agentName }: AdminShellProps) {
           </a>
         </div>
       }
-      userMenu={
-        <TopBar.UserMenu
-          name={displayName}
-          detail={user.email}
-          initials={displayName
-            .split(" ")
-            .filter(Boolean)
-            .slice(0, 2)
-            .map((part) => part[0]?.toUpperCase() ?? "")
-            .join("")}
-          open={isUserMenuOpen}
-          onToggle={() => setIsUserMenuOpen((prev) => !prev)}
-          actions={[
-            {
-              items: [
-                {
-                  content: "Se deconnecter",
-                  onAction: () => {
-                    window.location.assign("/admin_ben/logout");
-                  },
-                },
-              ],
-            },
-          ]}
-        />
-      }
+      userMenu={<AdminUserMenu name={displayName} detail={user.email} />}
       contextControl={
         <Box paddingInlineStart="300">
           <Image alt="logo" src="/logo-black.png" width={150} height={40} />

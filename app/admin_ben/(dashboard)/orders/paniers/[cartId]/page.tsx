@@ -3,13 +3,16 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Banner } from "@shopify/polaris";
+import { ArrowLeft, ArrowRight, ImageOff, Mail, Phone, ShoppingBag } from "lucide-react";
 
 import { getShopCart, type ShopCartDetail } from "@/lib/api/abandoned-carts";
-import styles from "./cart.module.css";
+import { pmFonts } from "../../../products/fonts";
+import "../../../products/products-table.css";
+import "./cart.css";
 
 const euro = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
 const day = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
+const moment = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const formatDay = (value: string) => day.format(new Date(value));
 
 export default function CartPage() {
@@ -25,12 +28,16 @@ export default function CartPage() {
     return () => controller.abort();
   }, [cartId]);
 
-  const back = <Link className={styles.back} href="/admin_ben/orders?tab=paniers">← Paniers abandonnés</Link>;
+  const back = (
+    <Link className="cd-back" href="/admin_ben/orders?tab=paniers">
+      <ArrowLeft aria-hidden="true" /> Paniers abandonnés
+    </Link>
+  );
   if (!cart) {
     return (
-      <div className={styles.page}>
+      <div className={`pm cd ${pmFonts}`}>
         {back}
-        {error ? <Banner tone="critical" title={error} /> : <p className={styles.muted}>Chargement du panier...</p>}
+        {error ? <p className="pm-alert" role="alert">{error}</p> : <p className="cd-muted" role="status">Chargement du panier…</p>}
       </div>
     );
   }
@@ -38,107 +45,111 @@ export default function CartPage() {
   const { client, order } = cart;
   const name = client ? `${client.firstName} ${client.lastName}` : cart.name || "Visiteur anonyme";
   const email = client?.email ?? cart.email;
+  const phone = cart.phone || client?.phoneNumber;
+  const initials = client || cart.name ? name.split(/\s+/).map((word) => word[0]).slice(0, 2).join("").toUpperCase() : "?";
+  const units = cart.items.reduce((sum, item) => sum + item.quantity, 0);
+  const ordered = Boolean(order || cart.orderedAt);
 
   return (
-    <div className={styles.page}>
+    <div className={`pm cd ${pmFonts}`}>
       {back}
-      <h1 className={styles.title}>Panier n° {cart.number}</h1>
 
-      <div className={styles.cards}>
-        <section className={styles.card}>
-          <h2>Informations client</h2>
-          <div className={styles.body}>
-            <div className={styles.client}>
-              <p className={styles.name}>{name}</p>
-              <div className={styles.contacts}>
-                {email ? <a className={styles.button} href={`mailto:${email}`}>{email}</a> : null}
-                {cart.phone ? <a className={styles.button} href={`tel:${cart.phone}`}>{cart.phone}</a> : null}
-              </div>
-            </div>
-            {client ? (
-              <>
-                <p>Compte créé le : {formatDay(client.createdAt)}</p>
-                <p>Commandes validées : {client.orders}</p>
-                <p>Total dépensé depuis inscription : {euro.format(client.spent)}</p>
-              </>
-            ) : (
-              <p className={styles.muted}>Visiteur sans compte{!email && !cart.phone ? ", aucun contact laissé" : ""}.</p>
-            )}
-          </div>
-        </section>
-
-        <section className={styles.card}>
-          <h2>Informations commande</h2>
-          <div className={styles.body}>
-            {order ? (
-              <>
-                <p className={styles.lead}>Commande {order.reference ?? order.id.slice(-8)} créée à partir de ce panier.</p>
-                <p>Le {formatDay(order.createdAt)}, {euro.format(order.total)}</p>
-                <Link className={styles.button} href={`/admin_ben/orders/${encodeURIComponent(order.id)}`}>Voir la commande</Link>
-              </>
-            ) : (
-              <>
-                <p className={styles.lead}>{cart.orderedAt ? "Ce panier a été commandé." : "Aucune commande créée à partir de ce panier."}</p>
-                {cart.orderedAt ? null : client ? (
-                  <Link className={styles.button} href={`/admin_ben/orders/paniers/${encodeURIComponent(cart.id)}/commande`}>Créer une commande avec ce panier.</Link>
-                ) : (
-                  <p className={styles.muted}>Ce visiteur n’a pas de compte client : aucune commande possible.</p>
-                )}
-              </>
-            )}
-          </div>
-        </section>
-      </div>
-
-      <section className={styles.card}>
-        <h2>Contenu du panier</h2>
-        <div className={styles.body}>
-          <div className={styles.scroll}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th><span className={styles.hidden}>Image</span></th>
-                  <th>Produit</th><th>Prix unitaire</th><th>Quantité</th><th>Stock</th><th>Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {cart.items.map((item, index) => {
-                  const href = `/admin_ben/products/add_product?id=${item.id}`;
-                  return (
-                    <tr key={`${item.id}-${index}`}>
-                      <td className={styles.thumb}>
-                        {item.image ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={item.image} alt="" />
-                        ) : null}
-                      </td>
-                      <td>
-                        <Link className={styles.link} href={href}>
-                          {item.title}
-                          {item.variantLabel ? ` · ${item.variantLabel}` : ""}
-                          {item.reference ? <span>Réf. : {item.reference}</span> : null}
-                        </Link>
-                      </td>
-                      <td>{euro.format(item.unitPrice)}</td>
-                      <td>{item.quantity}</td>
-                      <td>{item.stock ?? "--"}</td>
-                      <td>{euro.format(item.unitPrice * item.quantity)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-              <tfoot>
-                <tr><th colSpan={5} scope="row">Total produits :</th><td>{euro.format(cart.total)}</td></tr>
-                <tr className={styles.grand}><th colSpan={5} scope="row">Total</th><td>{euro.format(cart.total)}</td></tr>
-              </tfoot>
-            </table>
-          </div>
-          <p className={styles.note}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 4v6m0 3v1" /></svg>
-            <span>Les prix sont affichés : <strong>TTC</strong>, hors frais de livraison.</span>
-          </p>
+      <header className="cd-head">
+        <div>
+          <h1>
+            Panier n° {cart.number}
+            <span className={ordered ? "cd-state is-done" : "cd-state"}>{ordered ? "Commandé" : "Non commandé"}</span>
+          </h1>
+          <p>Créé le {moment.format(new Date(cart.createdAt))} · dernière activité le {moment.format(new Date(cart.updatedAt))}</p>
         </div>
-      </section>
+        <p className="cd-sum">
+          <strong>{euro.format(cart.total)}</strong>
+          <span>{units} article{units > 1 ? "s" : ""} · TTC</span>
+        </p>
+      </header>
+
+      <div className="cd-grid">
+        <section className="cd-card" aria-labelledby="cd-items">
+          <h2 id="cd-items">Contenu du panier</h2>
+          {cart.items.length ? (
+            <ul className="cd-items">
+              {cart.items.map((item, index) => (
+                <li key={`${item.id}-${index}`}>
+                  <span className="cd-thumb">
+                    {item.image ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={item.image} alt="" />
+                    ) : <ImageOff aria-hidden="true" />}
+                  </span>
+                  <div className="cd-product">
+                    <Link href={`/admin_ben/products/add_product?id=${encodeURIComponent(item.id)}`}>
+                      {item.title}
+                      {item.variantLabel ? ` · ${item.variantLabel}` : ""}
+                    </Link>
+                    <small>
+                      {item.reference ? `Réf. ${item.reference} · ` : ""}
+                      <span className={item.stock !== null && item.stock < item.quantity ? "cd-short" : undefined}>Stock : {item.stock ?? "--"}</span>
+                    </small>
+                  </div>
+                  <span className="cd-price">{item.quantity} × {euro.format(item.unitPrice)}</span>
+                  <strong className="cd-line">{euro.format(item.unitPrice * item.quantity)}</strong>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="cd-muted cd-pad">Ce panier est vide.</p>}
+          <div className="cd-total">
+            <span>Total produits <small>TTC, hors frais de livraison</small></span>
+            <strong>{euro.format(cart.total)}</strong>
+          </div>
+        </section>
+
+        <div className="cd-side">
+          <section className="cd-card" aria-labelledby="cd-client">
+            <h2 id="cd-client">Client</h2>
+            <div className="cd-pad">
+              <div className="cd-who">
+                <span className="cd-avatar" aria-hidden="true">{initials}</span>
+                <div>
+                  <p>{name}</p>
+                  <small>{client ? `Compte créé le ${formatDay(client.createdAt)}` : "Visiteur sans compte"}</small>
+                </div>
+              </div>
+              {email ? <a className="cd-contact" href={`mailto:${email}`}><Mail aria-hidden="true" /> {email}</a> : null}
+              {phone ? <a className="cd-contact" href={`tel:${phone.replace(/\s/g, "")}`}><Phone aria-hidden="true" /> {phone}</a> : null}
+              {!email && !phone ? <p className="cd-muted">Aucun contact laissé.</p> : null}
+              {client ? (
+                <dl className="cd-stats">
+                  <div><dt>Commandes validées</dt><dd>{client.orders}</dd></div>
+                  <div><dt>Total dépensé</dt><dd>{euro.format(client.spent)}</dd></div>
+                </dl>
+              ) : null}
+            </div>
+          </section>
+
+          <section className="cd-card" aria-labelledby="cd-order">
+            <h2 id="cd-order">Commande</h2>
+            <div className="cd-pad">
+              {order ? (
+                <>
+                  <p>Commande <strong>{order.reference ?? order.id.slice(-8)}</strong> créée à partir de ce panier, le {formatDay(order.createdAt)} ({euro.format(order.total)}).</p>
+                  <Link className="cd-action" href={`/admin_ben/orders/${encodeURIComponent(order.id)}`}>Voir la commande <ArrowRight aria-hidden="true" /></Link>
+                </>
+              ) : (
+                <>
+                  <p>{cart.orderedAt ? "Ce panier a été commandé." : "Aucune commande créée à partir de ce panier."}</p>
+                  {cart.orderedAt ? null : client ? (
+                    <Link className="cd-action" href={`/admin_ben/orders/paniers/${encodeURIComponent(cart.id)}/commande`}>
+                      <ShoppingBag aria-hidden="true" /> Créer une commande
+                    </Link>
+                  ) : (
+                    <p className="cd-muted">Ce visiteur n’a pas de compte client : aucune commande possible.</p>
+                  )}
+                </>
+              )}
+            </div>
+          </section>
+        </div>
+      </div>
     </div>
   );
 }

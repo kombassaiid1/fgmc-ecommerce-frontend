@@ -9,7 +9,7 @@
   --paper: #fff;
   --danger: #b91c1c;
   --danger-bg: #fef2f2;
-  font-family: var(--font-oswald), var(--p-font-family-sans), sans-serif;
+  font-family: inherit;
 }
 .label {
   display: block;
@@ -26,8 +26,8 @@
   width: 100%;
   min-height: 2.5rem;
   padding: 0.4rem 0.7rem;
-  border: 1px solid var(--p-color-border-input, #8a8a8a);
-  border-radius: 0.5rem;
+  border: 1px solid #b9c3d6;
+  border-radius: 12px;
   background: var(--paper);
   color: var(--ink);
   font: inherit;
@@ -47,10 +47,14 @@
   background: var(--danger-bg);
 }
 .trigger svg {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.05rem;
+  height: 1.05rem;
   flex-shrink: 0;
-  fill: var(--royal);
+  color: var(--muted);
+}
+.weekdayShort {
+  color: var(--muted);
+  font-size: 0.8125rem;
 }
 .value {
   flex: 1;
@@ -106,7 +110,7 @@
   border-radius: 0.75rem;
   background: var(--paper);
   color: var(--ink);
-  font-family: var(--font-oswald), var(--p-font-family-sans), sans-serif;
+  font-family: inherit;
 }
 .month {
   display: flex;

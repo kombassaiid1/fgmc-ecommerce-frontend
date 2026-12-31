@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Badge, Banner, BlockStack, Box, Button, InlineStack, Select, SkeletonBodyText, Text } from "@shopify/polaris";
+import { Badge, Banner, BlockStack, Box, Button, InlineStack, Select, SkeletonBodyText, Text } from "./ui";
 import { toast } from "sonner";
 import { CarrierCard, ChosenDelivery, ShipmentBlock } from "./carrier-card";
 import type { OrderDetail } from "@/lib/api/orders";
@@ -189,7 +189,7 @@ export function ColissimoShippingCard({ order, disabledReason }: { order: OrderD
             labelHref: `${COLISSIMO_API}/shipments/${shipment.id}/label`,
             trackHref: `https://www.laposte.fr/outils/suivre-vos-envois?code=${encodeURIComponent(trackId)}`,
             trackText: "Suivi La Poste",
-            extra: shipment.hasCustomsDocument ? <a href={`${COLISSIMO_API}/shipments/${shipment.id}/customs`} target="_blank" rel="noopener noreferrer" className="text-sm text-[#005bd3] hover:underline">CN23</a> : undefined,
+            extra: shipment.hasCustomsDocument ? <a href={`${COLISSIMO_API}/shipments/${shipment.id}/customs`} target="_blank" rel="noopener noreferrer" className="text-sm text-[var(--pm-blue)] hover:underline">CN23</a> : undefined,
           }))}
           lastStatus={shipment.lastStatus}
           lastEvent={shipment.lastStatus ? formatDate(shipment.lastEventAt) : undefined}

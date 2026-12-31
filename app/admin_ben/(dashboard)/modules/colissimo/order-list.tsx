@@ -1,5 +1,6 @@
 "use client";
 
+import { DateInput } from "@/components/admin/date-input";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Badge, BlockStack, Button, Card, EmptyState, IndexTable, InlineGrid, InlineStack, Pagination, Select, SkeletonBodyText, Text, TextField, useIndexResourceState } from "@shopify/polaris";
@@ -109,8 +110,8 @@ export function OrderTable({ list, showLabel }: { list: OrderListApi; showLabel?
               <TextField label="ID de commande" value={filters.id} onChange={set("id")} autoComplete="off" />
               <TextField label="Client" value={filters.customer} onChange={set("customer")} autoComplete="off" />
               <Select label="Statut" value={filters.state} onChange={set("state")} options={[{ label: "Tous", value: "" }, ...states.map((state) => ({ label: state.name, value: state.key }))]} />
-              <TextField label="Du" type="date" value={filters.from} onChange={set("from")} autoComplete="off" />
-              <TextField label="Au" type="date" value={filters.to} onChange={set("to")} autoComplete="off" />
+              <DateInput label="Du" value={filters.from ?? ""} onChange={set("from")} />
+              <DateInput label="Au" value={filters.to ?? ""} onChange={set("to")} />
               <Select label="Service Colissimo" value={filters.service} onChange={set("service")} options={[{ label: "Tous", value: "" }, ...page.services.map((service) => ({ label: service, value: service }))]} />
               <Select label="Pays de livraison" value={filters.country} onChange={set("country")} options={[{ label: "Tous", value: "" }, ...page.countries.map((country) => ({ label: country, value: country }))]} />
             </InlineGrid>

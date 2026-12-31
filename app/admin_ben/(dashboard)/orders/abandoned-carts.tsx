@@ -1,12 +1,14 @@
 "use client";
 
+import { DateInput } from "@/components/admin/date-input";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
-import { ActionList, Banner, Box, Modal, Pagination, Popover, Text } from "@shopify/polaris";
+import { ArrowDown, ArrowUp, Download, Eye, Loader2, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { deleteShopCarts, getShopCarts, type CartFilters, type CartSort, type ShopCart, type ShopCartsPage } from "@/lib/api/abandoned-carts";
-import styles from "./abandoned-carts.module.css";
+import { Modal } from "../products/modal";
+import { Pager } from "./pager";
 
 const NO_FILTERS: CartFilters = { id: "", order: "", client: "", carrier: "", from: "", to: "", online: "" };
 const euro = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
@@ -19,18 +21,6 @@ function shortName(name: string | null) {
   if (!first) return "";
   return rest.length ? `${first[0].toUpperCase()}. ${rest.join(" ")}` : first;
 }
-
-function Icon({ d }: { d: string }) {
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
-}
-
-const ICONS = {
-  search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm5 12 4 4",
-  view: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm5 12 4 4M11 8v6m-3-3h6",
-  down: "m7 10 5 5 5-5",
-  export: "M14 5h6v6m0-6-9 9m-1-8H5v13h13v-5",
-  refresh: "M20 11a8 8 0 0 0-14-4L4 9m0-4v4h4m-4 4a8 8 0 0 0 14 4l2-2m0 4v-4h-4",
-};
 
 function exportCsv(carts: ShopCart[]) {
   const rows = [
@@ -52,14 +42,14 @@ export function AbandonedCarts() {
   const [filters, setFilters] = useState(NO_FILTERS);
   const [order, setOrder] = useState<{ sort: CartSort; dir: "asc" | "desc" }>({ sort: "id", dir: "desc" });
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
   const [reload, setReload] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
-  const [menu, setMenu] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<ShopCart[]>([]);
   const [deleting, setDeleting] = useState(false);
   const [result, setResult] = useState<{ response: ShopCartsPage | null; error: string | null; key: string }>({ response: null, error: null, key: "" });
 
-  const requestKey = JSON.stringify([filters, order, page, reload]);
+  const requestKey = JSON.stringify([filters, order, page, pageSize, reload]);
   const loading = result.key !== requestKey;
   const { response, error } = result;
   const carts = response?.data ?? [];
@@ -69,13 +59,13 @@ export function AbandonedCarts() {
 
   useEffect(() => {
     const controller = new AbortController();
-    getShopCarts({ ...filters, ...order, page }, controller.signal)
+    getShopCarts({ ...filters, ...order, page, limit: pageSize }, controller.signal)
       .then((next) => setResult({ response: next, error: null, key: requestKey }))
       .catch((reason: Error) => {
         if (!controller.signal.aborted) setResult({ response: null, error: reason.message, key: requestKey });
       });
     return () => controller.abort();
-  }, [filters, order, page, requestKey]);
+  }, [filters, order, page, pageSize, requestKey]);
 
   const search = (event: FormEvent) => {
     event.preventDefault();
@@ -111,129 +101,171 @@ export function AbandonedCarts() {
   };
 
   const heading = (label: string, sort: CartSort) => (
-    <th aria-sort={order.sort === sort ? (order.dir === "asc" ? "ascending" : "descending") : undefined}>
-      <button type="button" className={styles.sort} onClick={() => { setPage(1); setOrder({ sort, dir: order.sort === sort && order.dir === "desc" ? "asc" : "desc" }); }}>
-        {label}
-        <svg viewBox="0 0 8 12" aria-hidden="true">
-          <path data-active={order.sort === sort && order.dir === "asc"} d="M4 1 7.5 5h-7z" />
-          <path data-active={order.sort === sort && order.dir === "desc"} d="M4 11 .5 7h7z" />
-        </svg>
-      </button>
-    </th>
+    <button
+      type="button"
+      className="or-sort"
+      aria-pressed={order.sort === sort}
+      aria-label={order.sort === sort ? `${label}, tri ${order.dir === "asc" ? "croissant" : "décroissant"}` : `Trier par ${label}`}
+      onClick={() => {
+        setPage(1);
+        setOrder({ sort, dir: order.sort === sort && order.dir === "desc" ? "asc" : "desc" });
+      }}
+    >
+      {label}
+      {order.sort === sort ? order.dir === "asc" ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" /> : null}
+    </button>
   );
-  const input = (key: keyof CartFilters, label: string, type = "text", placeholder?: string) => (
-    <input type={type} className={styles.field} aria-label={label} placeholder={placeholder} value={draft[key]} onChange={(event) => setDraft({ ...draft, [key]: event.target.value })} />
+  const input = (key: keyof CartFilters, label: string) => (
+    <label className="br-field">
+      <span className="br-field-title">{label}</span>
+      <input type="text" className="pm-input" value={draft[key]} onChange={(event) => setDraft({ ...draft, [key]: event.target.value })} />
+    </label>
+  );
+  const dateInput = (key: "from" | "to", label: string) => (
+    <div className="br-field">
+      <DateInput label={label} value={draft[key] ?? ""} onChange={(value) => setDraft((current) => ({ ...current, [key]: value }))} />
+    </div>
   );
 
   return (
-    <section className={styles.panel} aria-label="Paniers abandonnés">
-      <div className={styles.header}>
-        <h1 className={styles.title}>Paniers</h1>
-        <span className={styles.count}>{response?.meta.total ?? 0}</span>
-        <div className={styles.tools}>
-          <button type="button" className={`${styles.button} ${styles.icon}`} aria-label="Exporter les paniers affichés" title="Exporter la sélection, ou la page" disabled={!carts.length} onClick={() => exportCsv(picked.length ? picked : carts)}><Icon d={ICONS.export} /></button>
-          <button type="button" className={`${styles.button} ${styles.icon}`} aria-label="Actualiser les paniers" title="Actualiser" disabled={loading} onClick={() => setReload((value) => value + 1)}><Icon d={ICONS.refresh} /></button>
+    <>
+      <header className="br-head">
+        <div>
+          <h1>Paniers abandonnés</h1>
+          <p>{(response?.meta.total ?? 0).toLocaleString("fr-FR")} panier{(response?.meta.total ?? 0) > 1 ? "s" : ""}</p>
         </div>
-      </div>
-      {error ? <Box padding="300"><Banner tone="critical" title={error} /></Box> : null}
+        <div className="ct-head-actions">
+          <button type="button" className="ct-quiet" disabled={!carts.length} title="Exporter la sélection, ou la page" onClick={() => exportCsv(picked.length ? picked : carts)}>
+            <Download aria-hidden="true" /> Exporter
+          </button>
+          <button type="button" className="ct-quiet" disabled={loading} onClick={() => setReload((value) => value + 1)}>
+            <RefreshCw className={loading ? "pm-spin" : undefined} aria-hidden="true" /> Actualiser
+          </button>
+        </div>
+      </header>
+      {error ? <p className="pm-alert" role="alert">{error}</p> : null}
 
-      {/* The form wraps the table so that Enter in any filter searches. */}
-      <form onSubmit={search}>
-        <div className={styles.scroll}>
-          <table className={styles.table}>
-            <thead>
-              <tr className={styles.heads}>
-                <th style={{ width: 36 }}><input type="checkbox" aria-label="Sélectionner tous les paniers de la page" checked={carts.length > 0 && picked.length === carts.length} onChange={(event) => setSelected(event.target.checked ? carts.map((cart) => cart.id) : [])} /></th>
-                {heading("ID", "id")}
-                {heading("ID commande", "order")}
-                {heading("Client", "client")}
-                <th className={styles.right}>Total</th>
-                {heading("Transporteur", "carrier")}
-                {heading("Date", "date")}
-                {heading("En ligne", "online")}
-                <th />
-              </tr>
-              <tr className={styles.filters}>
-                <th className={styles.muted}>--</th>
-                <th style={{ width: 80 }}>{input("id", "Filtrer par ID")}</th>
-                <th style={{ width: "17%" }}>{input("order", "Filtrer par numéro de commande")}</th>
-                <th style={{ width: "17%" }}>{input("client", "Filtrer par nom, e-mail ou téléphone")}</th>
-                <th className={`${styles.right} ${styles.muted}`}>--</th>
-                <th style={{ width: "22%" }}>{input("carrier", "Filtrer par transporteur")}</th>
-                <th style={{ width: 150 }}><div className={styles.dates}>{input("from", "Du", "date")}{input("to", "Au", "date")}</div></th>
-                <th style={{ width: 90 }}>
-                  <select className={styles.field} aria-label="Filtrer par en ligne" value={draft.online} onChange={(event) => setDraft({ ...draft, online: event.target.value as CartFilters["online"] })}>
-                    <option value="">-</option>
-                    <option value="1">Oui</option>
-                    <option value="0">Non</option>
-                  </select>
-                </th>
-                <th className={styles.right}>
-                  <button type="submit" className={styles.button}><Icon d={ICONS.search} />Rechercher</button>
-                  {filtered ? <button type="button" className={styles.button} onClick={reset} style={{ marginTop: 4 }}>Réinitialiser</button> : null}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {!carts.length ? (
-                <tr><td colSpan={9} className={styles.empty}>{loading ? "Chargement des paniers..." : filtered ? "Aucun panier ne correspond à ces filtres." : "Aucun panier pour l’instant."}</td></tr>
-              ) : null}
-              {carts.map((cart) => {
-                const href = `/admin_ben/orders/paniers/${encodeURIComponent(cart.id)}`;
-                return (
-                    <tr key={cart.id} className={styles.row}>
-                      <td><input type="checkbox" aria-label={`Sélectionner le panier ${cart.number}`} checked={selected.includes(cart.id)} onChange={(event) => setSelected(event.target.checked ? [...selected, cart.id] : selected.filter((id) => id !== cart.id))} /></td>
-                      <td className={styles.number}>{cart.number}</td>
-                      <td>
-                        {cart.orderId ? (
-                          <a className={styles.link} href={`/admin_ben/orders/${encodeURIComponent(cart.orderId)}`}>{cart.orderReference ?? cart.orderId.slice(-8)}</a>
-                        ) : cart.orderedAt ? (
-                          "Commandé"
-                        ) : (
-                          <Link className={`${styles.badge} ${cart.online ? styles.live : ""}`} href={href}>{cart.online ? "Panier en cours" : "Panier abandonné"}</Link>
-                        )}
-                      </td>
-                      <td>{shortName(cart.name) || cart.email || cart.phone || "--"}</td>
-                      <td className={`${styles.right} ${styles.number}`}>{euro.format(cart.total)}</td>
-                      <td>{cart.carrier ?? "--"}</td>
-                      <td className={styles.number}>{formatDate(cart.createdAt)}</td>
-                      <td className={styles.center}>{cart.online ? "Oui" : "Non"}</td>
-                      <td className={styles.right}>
-                        <span className={styles.split}>
-                          <Link className={styles.button} aria-label={`Afficher le panier ${cart.number}`} href={href}><Icon d={ICONS.view} />Afficher</Link>
-                          <Popover
-                            active={menu === cart.id}
-                            onClose={() => setMenu(null)}
-                            preferredAlignment="right"
-                            activator={<button type="button" className={`${styles.button} ${styles.more}`} aria-label={`Autres actions pour le panier ${cart.number}`} aria-expanded={menu === cart.id} onClick={() => setMenu(menu === cart.id ? null : cart.id)}><Icon d={ICONS.down} /></button>}>
-                            <ActionList onActionAnyItem={() => setMenu(null)} items={[{ content: "Supprimer", destructive: true, onAction: () => setToDelete([cart]) }]} />
-                          </Popover>
-                        </span>
-                      </td>
-                    </tr>
-                );
-              })}
-            </tbody>
-          </table>
+      {/* A form, so that Enter in any filter searches. */}
+      <form className="or-filters" onSubmit={search}>
+        {input("client", "Client, e-mail, téléphone")}
+        {input("id", "ID")}
+        {input("order", "Commande")}
+        {input("carrier", "Transporteur")}
+        {dateInput("from", "Du")}
+        {dateInput("to", "Au")}
+        <label className="br-field">
+          <span className="br-field-title">En ligne</span>
+          <select className="pm-input" value={draft.online} onChange={(event) => setDraft({ ...draft, online: event.target.value as CartFilters["online"] })}>
+            <option value="">Tous</option>
+            <option value="1">Oui</option>
+            <option value="0">Non</option>
+          </select>
+        </label>
+        <div className="or-filter-actions">
+          <button type="submit" className="or-open">
+            <Search aria-hidden="true" /> Rechercher
+          </button>
+          {filtered ? (
+            <button type="button" className="ct-quiet" onClick={reset}>
+              <X aria-hidden="true" /> Effacer
+            </button>
+          ) : null}
         </div>
       </form>
 
-      <div className={styles.footer}>
-        <button type="button" className={styles.button} disabled={!picked.length} onClick={() => setToDelete(picked)}>Supprimer la sélection{picked.length ? ` (${picked.length})` : ""}</button>
-        <Text as="span" tone="subdued">Page {page} sur {totalPages}</Text>
-        <Pagination hasPrevious={page > 1} hasNext={page < totalPages} onPrevious={() => goTo(page - 1)} onNext={() => goTo(page + 1)} />
-      </div>
+      <section className="ct-sheet or-sheet" aria-label="Paniers abandonnés" aria-busy={loading}>
+        <div className="ct-top or-row is-carts">
+          <input type="checkbox" aria-label="Sélectionner tous les paniers de la page" checked={carts.length > 0 && picked.length === carts.length} onChange={(event) => setSelected(event.target.checked ? carts.map((cart) => cart.id) : [])} />
+          <span>{heading("ID", "id")}</span>
+          <span>{heading("Commande", "order")}</span>
+          <span>{heading("Client", "client")}</span>
+          <span>{heading("Transporteur", "carrier")}</span>
+          <span className="or-right">Total</span>
+          <span>{heading("Date", "date")}</span>
+          <span>{heading("En ligne", "online")}</span>
+          <span />
+        </div>
+        <ul>
+          {carts.map((cart) => {
+            const href = `/admin_ben/orders/paniers/${encodeURIComponent(cart.id)}`;
+            return (
+              <li key={cart.id} className={selected.includes(cart.id) ? "ct-row or-row is-carts is-picked" : "ct-row or-row is-carts"}>
+                <input type="checkbox" aria-label={`Sélectionner le panier ${cart.number}`} checked={selected.includes(cart.id)} onChange={(event) => setSelected(event.target.checked ? [...selected, cart.id] : selected.filter((id) => id !== cart.id))} />
+                <span>{cart.number}</span>
+                <span>
+                  {cart.orderId ? (
+                    <a className="or-ref" href={`/admin_ben/orders/${encodeURIComponent(cart.orderId)}`}>{cart.orderReference ?? cart.orderId.slice(-8)}</a>
+                  ) : cart.orderedAt ? (
+                    "Commandé"
+                  ) : (
+                    <Link className={cart.online ? "or-badge is-live" : "or-badge"} href={href}>{cart.online ? "En cours" : "Abandonné"}</Link>
+                  )}
+                </span>
+                <span className="or-clip">{shortName(cart.name) || cart.email || cart.phone || "--"}</span>
+                <span className="or-clip">{cart.carrier ?? "--"}</span>
+                <span className="or-right or-total">{euro.format(cart.total)}</span>
+                <span><small>{formatDate(cart.createdAt)}</small></span>
+                <span>{cart.online ? "Oui" : "Non"}</span>
+                <span className="or-actions">
+                  <Link className="pm-icon-btn" aria-label={`Afficher le panier ${cart.number}`} title="Afficher" href={href}>
+                    <Eye aria-hidden="true" />
+                  </Link>
+                  <button type="button" className="pm-icon-btn or-bin" aria-label={`Supprimer le panier ${cart.number}`} title="Supprimer" onClick={() => setToDelete([cart])}>
+                    <Trash2 aria-hidden="true" />
+                  </button>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        {!carts.length ? (
+          <p className="ct-none" role="status">{loading ? "Chargement des paniers…" : filtered ? "Aucun panier ne correspond à ces filtres." : "Aucun panier pour l’instant."}</p>
+        ) : null}
+      </section>
 
-      <Modal
-        open={toDelete.length > 0}
-        onClose={() => { if (!deleting) setToDelete([]); }}
-        title={`Supprimer ${toDelete.length} panier(s) ?`}
-        primaryAction={{ content: "Supprimer définitivement", destructive: true, loading: deleting, onAction: () => void remove() }}
-        secondaryActions={[{ content: "Annuler", onAction: () => setToDelete([]), disabled: deleting }]}>
-        <Modal.Section>
-          <Text as="p">Les paniers et les coordonnées qu’ils contiennent seront effacés. Les commandes ne sont pas touchées. <strong>Cette action est irréversible.</strong></Text>
-        </Modal.Section>
-      </Modal>
-    </section>
+      <Pager
+        page={page}
+        totalPages={totalPages}
+        total={response?.meta.total ?? 0}
+        pageSize={pageSize}
+        onChange={goTo}
+        onPageSize={(size) => {
+          setPageSize(size);
+          goTo(1);
+        }}
+      />
+
+      {picked.length > 0 ? (
+        <div className="or-bulk" role="region" aria-label="Actions sur la sélection">
+          <span aria-live="polite">{picked.length} sélectionné{picked.length > 1 ? "s" : ""}</span>
+          <button type="button" className="is-danger" onClick={() => setToDelete(picked)}>
+            <Trash2 aria-hidden="true" /> Supprimer
+          </button>
+          <button type="button" aria-label="Désélectionner" onClick={() => setSelected([])}>
+            <X aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
+
+      {toDelete.length > 0 ? (
+        <Modal
+          title={`Supprimer ${toDelete.length} panier(s) ?`}
+          className="br-xfer"
+          busy={deleting}
+          onClose={() => setToDelete([])}
+          footer={
+            <>
+              <button type="button" className="pm-btn br-cancel" disabled={deleting} onClick={() => setToDelete([])}>Annuler</button>
+              <button type="button" className="pm-btn is-destroy" disabled={deleting} onClick={() => void remove()}>
+                {deleting ? <Loader2 className="pm-spin" aria-hidden="true" /> : <Trash2 aria-hidden="true" />}
+                Supprimer définitivement
+              </button>
+            </>
+          }
+        >
+          <p>Les paniers et les coordonnées qu’ils contiennent seront effacés. Les commandes ne sont pas touchées. <strong>Cette action est irréversible.</strong></p>
+        </Modal>
+      ) : null}
+    </>
   );
 }

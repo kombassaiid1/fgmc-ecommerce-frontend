@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Badge, BlockStack, Box, Button, Card, Divider, InlineStack, Text } from "@shopify/polaris";
+import { Badge, BlockStack, Box, Button, Card, Divider, InlineStack, Text } from "./ui";
 
 /** The frame both carrier cards (GLS, Colissimo) share on the order page: brand, state, settings link, content. */
 export function CarrierCard({
@@ -121,12 +121,12 @@ export function ShipmentBlock({
         <BlockStack gap="150">
           {numbers.map((number) => (
             <InlineStack key={number.id} align="space-between" blockAlign="center" gap="200">
-              <span className="font-mono text-sm text-[#344054]" style={{ fontFamily: "ui-monospace, Consolas, monospace", fontVariantNumeric: "tabular-nums" }}>{number.id}</span>
+              <span className="font-mono text-sm text-[var(--pm-ink)]" style={{ fontFamily: "ui-monospace, Consolas, monospace", fontVariantNumeric: "tabular-nums" }}>{number.id}</span>
               {cancelled ? null : (
                 <InlineStack gap="300">
-                  <a href={number.labelHref} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-[#005bd3] hover:underline">{number.labelText ?? "Étiquette PDF"}</a>
+                  <a href={number.labelHref} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-[var(--pm-blue)] hover:underline">{number.labelText ?? "Étiquette PDF"}</a>
                   {number.extra}
-                  <a href={number.trackHref} target="_blank" rel="noopener noreferrer" className="text-sm text-[#005bd3] hover:underline">{number.trackText}</a>
+                  <a href={number.trackHref} target="_blank" rel="noopener noreferrer" className="text-sm text-[var(--pm-blue)] hover:underline">{number.trackText}</a>
                 </InlineStack>
               )}
             </InlineStack>
@@ -134,13 +134,13 @@ export function ShipmentBlock({
         </BlockStack>
 
         {lastStatus ? (
-          <Text as="p" variant="bodySm">Dernier statut : <strong>{lastStatus}</strong>{lastEvent ? <span style={{ color: "var(--p-color-text-secondary)" }}> ({lastEvent})</span> : null}</Text>
+          <Text as="p" variant="bodySm">Dernier statut : <strong>{lastStatus}</strong>{lastEvent ? <span style={{ color: "var(--pm-muted)" }}> ({lastEvent})</span> : null}</Text>
         ) : null}
         {events?.length ? (
-          <ol className="space-y-1 border-l-2 border-[#dce4ea] pl-3 text-xs text-[#526174]" style={{ margin: 0 }}>
+          <ol className="space-y-1 border-l-2 border-[var(--pm-line)] pl-3 text-xs text-[var(--pm-muted)]" style={{ margin: 0 }}>
             {events.map((event, index) => (
               <li key={`${event.date}-${event.time}-${index}`}>
-                <span className="text-[#8492a3]">{event.date} {event.time}</span> · {event.description}{event.place ? ` · ${event.place}` : ""}
+                <span className="text-[var(--pm-muted)]">{event.date} {event.time}</span> · {event.description}{event.place ? ` · ${event.place}` : ""}
               </li>
             ))}
           </ol>
