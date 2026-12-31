@@ -27,6 +27,7 @@ import { getMyOrders, openMyOrderDocument, type OrderListItem, type StoredOrderP
 import { getClientSession, subscribeToClientSession, type ClientSession } from "@/lib/client-auth";
 
 import "../account.css";
+import { AccountTabs } from "../account-tabs";
 import { ColissimoOrderPanel } from "./colissimo-order-panel";
 import { OrderDocuments } from "./order-documents";
 import "./orders.css";
@@ -153,7 +154,7 @@ export function CommandesClient() {
 
   if (!session) {
     return (
-      <AccountShell current="Mes commandes">
+      <AccountShell>
         <section className="ac-signin" aria-labelledby="oc-signin">
           <h1 id="oc-signin" className="ac-signin-title">Connectez-vous pour voir vos commandes</h1>
           <p>Votre historique est rattaché à votre compte client FGMC.</p>
@@ -168,7 +169,7 @@ export function CommandesClient() {
   const hasFilters = Boolean(query.trim()) || etat !== ALL_VALUE || paymentStatus !== ALL_VALUE;
 
   return (
-    <AccountShell current="Mes commandes">
+    <AccountShell>
       {/* ------------------------------------------------------------ the mat */}
       <section className="ac-hero" aria-labelledby="oc-title">
         <div className="oc-hero-row">
@@ -241,17 +242,11 @@ export function CommandesClient() {
   );
 }
 
-function AccountShell({ children, current }: { children: ReactNode; current: string }) {
+function AccountShell({ children }: { children: ReactNode }) {
   return (
     <main className="ac">
       <div className="ac-wrap is-wide">
-        <nav aria-label="Fil d’Ariane" className="ac-crumbs">
-          <Link href="/">Accueil</Link>
-          <span aria-hidden="true">/</span>
-          <Link href="/mon-compte">Mon compte</Link>
-          <span aria-hidden="true">/</span>
-          <span aria-current="page">{current}</span>
-        </nav>
+        <AccountTabs />
         {children}
       </div>
     </main>

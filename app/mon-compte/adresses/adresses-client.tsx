@@ -34,6 +34,7 @@ import { createClientAddress, deleteClientAddress, getClientAddresses, updateCli
 import { getClientSession, subscribeToClientSession, type ClientSession } from "@/lib/client-auth";
 
 import "../account.css";
+import { AccountTabs } from "../account-tabs";
 import "./adresses.css";
 
 type AddressKind = "livraison" | "facturation" | "mixte";
@@ -444,13 +445,7 @@ export function AdressesClient() {
   return (
     <main className="ac">
       <div className="ac-wrap is-wide">
-        <nav aria-label="Fil d’Ariane" className="ac-crumbs">
-          <Link href="/">Accueil</Link>
-          <span aria-hidden="true">/</span>
-          <Link href="/mon-compte">Mon compte</Link>
-          <span aria-hidden="true">/</span>
-          <span aria-current="page">Mes adresses</span>
-        </nav>
+        <AccountTabs />
 
         {/* ------------------------------------------------------------ the mat */}
         <section className="ac-hero" aria-labelledby="addr-title">

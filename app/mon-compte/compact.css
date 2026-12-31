@@ -1,0 +1,198 @@
+/*
+ * The compact layer of the account's inner pages. It only changes sizes and spacing, on top of each page's own
+ * styles; every selector starts with .ac:has(.mt) so that it wins whatever order the stylesheets load in.
+ */
+.ac:has(.mt) { min-height: 0; padding-bottom: 28px; font-size: 0.8125rem; }
+.ac:has(.mt) .ac-wrap { max-width: 1140px; }
+
+.ac:has(.mt) .mt { display: flex; gap: 4px; overflow-x: auto; padding: 12px 0 10px; scrollbar-width: none; }
+.ac:has(.mt) .mt a {
+  display: inline-flex; min-height: 34px; flex: none; align-items: center; border-radius: 999px; padding: 0 14px;
+  color: var(--ac-muted); font-size: 0.8125rem; font-weight: 600; text-decoration: none;
+}
+.ac:has(.mt) .mt a:hover { background: #fff; color: var(--ac-ink); }
+.ac:has(.mt) .mt a[aria-current] { background: var(--ac-ink); color: #fff; }
+
+/* ------------------------------------------------------------ the header becomes one strip */
+.ac:has(.mt) .ac-hero {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; border-radius: 14px;
+  background-image: none; padding: 14px 18px; box-shadow: none; outline: 1px dashed rgba(255, 255, 255, 0.28); outline-offset: -6px;
+}
+.ac:has(.mt) .ac-hero::before { display: none; }
+.ac:has(.mt) .ac-hero :is(.oc-hero-row, .addr-hero-row, .ai-hero-row) { flex: 1 1 auto; align-items: center; justify-content: flex-start; gap: 10px 14px; }
+.ac:has(.mt) .ac-hero h1 { margin: 0 !important; font-size: 1.125rem !important; font-weight: 600 !important; line-height: 1.3 !important; color: #fff; }
+.ac:has(.mt) .ac-hero :is(.oc-sub, .addr-sub, .ai-sub, .ac-email) { display: none; }
+.ac:has(.mt) .ac-hero .ac-avatar { width: 38px; height: 38px; font-size: 0.8125rem; box-shadow: 0 0 0 2px var(--ac-ink), 0 0 0 3.5px var(--ac-red); }
+.ac:has(.mt) .ac-hero .ac-avatar::after { display: none; }
+.ac:has(.mt) :is(.ac-stats, .al-figures, .rd-figures) { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.ac:has(.mt) :is(.ac-stat, .al-figures li, .rd-figures li) {
+  display: flex; min-width: 0; align-items: baseline; gap: 6px; border-radius: 999px; padding: 4px 12px; box-shadow: none; background: rgba(255, 255, 255, 0.11);
+}
+.ac:has(.mt) :is(.ac-stat-value, .al-figures strong, .rd-figures strong) { margin: 0; font-size: 0.875rem; line-height: 1.4; }
+.ac:has(.mt) :is(.ac-stat-label, .al-figures span, .rd-figures span) { margin: 0; font-size: 0.75rem; }
+
+/* ------------------------------------------------------------ shared pieces */
+.ac:has(.mt) .ac-section { margin-top: 14px; }
+.ac:has(.mt) h2.ac-title { margin: 0 0 10px !important; padding: 0; font-size: 0.875rem !important; font-weight: 600 !important; }
+.ac:has(.mt) h2.ac-title::after { display: none; }
+.ac:has(.mt) .ac-btn { min-height: 38px; padding: 0 16px; font-size: 0.8125rem; font-weight: 600; }
+.ac:has(.mt) .ac-empty { gap: 8px; margin-top: 14px; border-radius: 14px; padding: 18px; }
+.ac:has(.mt) .ac-empty p { font-size: 0.8125rem; }
+.ac:has(.mt) .ac-empty strong { font-size: 0.9375rem; }
+.ac:has(.mt) .ac-signin { gap: 10px; margin-top: 4px; border-radius: 16px; padding: 22px; }
+.ac:has(.mt) h1.ac-signin-title { font-size: 1.25rem !important; }
+.ac:has(.mt) .ac-signin p { font-size: 0.875rem; }
+
+/* ------------------------------------------------------------ orders */
+.ac:has(.mt) .oc-filters { gap: 10px; margin-top: 12px; border-radius: 14px; padding: 12px; }
+.ac:has(.mt) .oc-search input { min-height: 40px; border-width: 1px; border-radius: 10px; font-size: 0.8125rem; }
+.ac:has(.mt) .oc-group { gap: 4px; }
+.ac:has(.mt) .oc-group-label { font-size: 0.75rem; }
+.ac:has(.mt) .oc-chips { gap: 5px; }
+.ac:has(.mt) .oc-chip { min-height: 32px; padding: 0 12px; font-size: 0.75rem; }
+.ac:has(.mt) .oc-list { gap: 12px; margin-top: 12px; }
+.ac:has(.mt) .oc-card { border-radius: 14px; }
+.ac:has(.mt) .oc-card-top { padding: 14px 16px 4px; }
+.ac:has(.mt) h2.oc-order { font-size: 0.9375rem !important; font-weight: 600 !important; }
+.ac:has(.mt) :is(.oc-ref, .oc-date, .oc-total-label) { margin-top: 0; font-size: 0.75rem; }
+.ac:has(.mt) .oc-chips-row { gap: 5px; margin-top: 8px; }
+.ac:has(.mt) .oc-pill { gap: 5px; padding: 2px 9px; font-size: 0.75rem; font-weight: 600; }
+.ac:has(.mt) .oc-pill i { width: 6px; height: 6px; }
+.ac:has(.mt) .oc-track { margin: 12px 14px 2px; }
+.ac:has(.mt) .oc-track::before, .ac:has(.mt) .oc-track::after { top: 9px; height: 2px; }
+.ac:has(.mt) .oc-dot { width: 20px; height: 20px; }
+.ac:has(.mt) .oc-dot svg { width: 11px; height: 11px; }
+.ac:has(.mt) .oc-step { gap: 5px; font-size: 0.6875rem; }
+.ac:has(.mt) .oc-alert { margin: 10px 16px 0; padding: 8px 12px; font-size: 0.75rem; }
+.ac:has(.mt) .oc-items { gap: 10px; padding: 10px 16px 2px; }
+.ac:has(.mt) .oc-thumb { width: 38px; height: 38px; border-radius: 10px; font-size: 0.75rem; }
+.ac:has(.mt) .oc-items-text { font-size: 0.75rem; }
+.ac:has(.mt) .oc-items-text strong { font-size: 0.8125rem; }
+.ac:has(.mt) .oc-card-side { gap: 10px; border-top-width: 1px; padding: 12px 16px; }
+.ac:has(.mt) .oc-total { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.ac:has(.mt) .oc-total-value { margin: 0; font-size: 1.125rem; }
+.ac:has(.mt) .oc-docs-title { margin-bottom: 6px; font-size: 0.75rem; }
+.ac:has(.mt) .oc-doc-list { gap: 5px; }
+.ac:has(.mt) .oc-doc { gap: 8px; border-radius: 10px; padding: 6px 8px; }
+.ac:has(.mt) .oc-doc-text :is(strong, span) { font-size: 0.75rem; }
+.ac:has(.mt) .oc-doc-btn { min-height: 32px; padding: 0 12px; font-size: 0.75rem; }
+.ac:has(.mt) .oc-actions { gap: 6px; padding: 10px 16px; }
+.ac:has(.mt) .oc-btn { min-height: 36px; padding: 0 14px; font-size: 0.75rem; font-weight: 600; }
+.ac:has(.mt) .oc-details > summary { min-height: 36px; margin: 8px 16px 12px; padding: 0 14px; font-size: 0.75rem; box-shadow: inset 0 0 0 1px #b9cbe6; }
+.ac:has(.mt) .oc-details-body { gap: 12px; padding: 4px 16px 16px; }
+.ac:has(.mt) :is(.oc-block-title, .oc-line-title, .oc-fact dd, .oc-return, .oc-timeline li, .oc-msg, .oc-empty-lines, .oc-parcel-id, .oc-parcel-id strong) { font-size: 0.8125rem; }
+.ac:has(.mt) .oc-line-img { width: 46px; height: 46px; }
+.ac:has(.mt) .oc-fact-icon { width: 30px; height: 30px; }
+.ac:has(.mt) :is(.oc-line-meta, .oc-fact dt) { font-size: 0.75rem; }
+.ac:has(.mt) .oc-skeleton { height: 180px; border-radius: 14px; }
+.ac:has(.mt) .oc-empty { gap: 8px; margin-top: 12px; border-radius: 14px; padding: 26px 16px; }
+.ac:has(.mt) .oc-empty-icon { width: 46px; height: 46px; border-radius: 12px; }
+.ac:has(.mt) h2.oc-empty-title { font-size: 1rem !important; }
+.ac:has(.mt) .oc-empty p, .ac:has(.mt) .oc-banner { font-size: 0.8125rem; }
+.ac:has(.mt) .oc-pager { margin: 16px 0 0; }
+
+/* ------------------------------------------------------------ the form fields borrowed from the sign-in pages */
+.ac:has(.mt) .auth-scope label, .ac:has(.mt) .auth-scope [id$="-choice"] { font-size: 0.75rem; }
+.ac:has(.mt) .auth-scope input:not([type="checkbox"]):not([type="radio"]) { height: 40px; border-width: 1px; border-radius: 10px; font-size: 0.8125rem; }
+.ac:has(.mt) .auth-scope [role="radiogroup"] { height: 40px; border-width: 1px; border-radius: 10px; }
+.ac:has(.mt) .auth-scope [role="radiogroup"] button { font-size: 0.8125rem; }
+
+/* ------------------------------------------------------------ addresses */
+.ac:has(.mt) .addr-add { min-height: 36px; margin-left: auto; padding: 0 16px; font-size: 0.8125rem; box-shadow: none; }
+.ac:has(.mt) .addr-layout { gap: 14px; margin-top: 14px; }
+@media (min-width: 1000px) { .ac:has(.mt) .addr-layout { grid-template-columns: minmax(0, 1fr) 350px; } }
+.ac:has(.mt) .addr-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 12px; }
+.ac:has(.mt) .addr-card { border-radius: 14px; }
+.ac:has(.mt) .addr-card-top { padding: 12px 14px 0; }
+.ac:has(.mt) :is(.addr-kind, .addr-default) { gap: 5px; padding: 2px 9px; font-size: 0.6875rem; }
+.ac:has(.mt) .addr-card-body { gap: 2px; padding: 10px 14px; }
+.ac:has(.mt) .addr-label { font-size: 0.75rem; }
+.ac:has(.mt) .addr-name { margin: 0 0 2px; font-size: 0.9375rem; font-weight: 600; }
+.ac:has(.mt) .addr-lines { font-size: 0.8125rem; line-height: 1.45; }
+.ac:has(.mt) .addr-barcode, .ac:has(.mt) .addr-tear::before, .ac:has(.mt) .addr-tear::after, .ac:has(.mt) .addr-seam { display: none; }
+.ac:has(.mt) .addr-actions, .ac:has(.mt) .addr-confirm { gap: 6px; padding: 10px 14px; }
+.ac:has(.mt) .addr-btn { min-height: 32px; gap: 5px; padding: 0 11px; font-size: 0.75rem; box-shadow: inset 0 0 0 1px #cdd7e8; }
+.ac:has(.mt) .addr-confirm p, .ac:has(.mt) .addr-alert, .ac:has(.mt) .addr-loading { font-size: 0.8125rem; }
+.ac:has(.mt) .addr-alert { margin-bottom: 10px; border-radius: 10px; padding: 8px 12px; }
+.ac:has(.mt) .addr-panel { border-radius: 14px; padding: 16px; }
+.ac:has(.mt) .addr-panel-icon { width: 34px; height: 34px; border-radius: 10px; }
+.ac:has(.mt) h2.addr-panel-h { font-size: 0.9375rem !important; font-weight: 600 !important; }
+.ac:has(.mt) .addr-panel-sub { font-size: 0.75rem; }
+.ac:has(.mt) .addr-close { width: 34px; height: 34px; }
+.ac:has(.mt) .addr-panel-head { margin-bottom: 12px; }
+.ac:has(.mt) .addr-form, .ac:has(.mt) .addr-row { gap: 10px; }
+.ac:has(.mt) .addr-switch { min-height: 40px; border-radius: 10px; padding: 6px 12px; font-size: 0.8125rem; box-shadow: inset 0 0 0 1px var(--ac-line); }
+.ac:has(.mt) :is(.addr-submit, .addr-cancel) { min-height: 40px; border-radius: 10px; font-size: 0.8125rem; box-shadow: none; }
+.ac:has(.mt) .addr-cancel { box-shadow: inset 0 0 0 1px #cdd7e8; }
+.ac:has(.mt) .addr-country label.addr-label-strong { font-size: 0.75rem; }
+.ac:has(.mt) .addr-country-box > svg.lead { top: 12px; }
+.ac:has(.mt) .addr-country-toggle { top: 3px; width: 34px; height: 34px; }
+.ac:has(.mt) .addr-option { min-height: 36px; font-size: 0.8125rem; }
+.ac:has(.mt) :is(.addr-empty, .addr-placeholder) { gap: 8px; border-radius: 14px; padding: 22px 16px; font-size: 0.8125rem; }
+.ac:has(.mt) :is(.addr-empty-icon, .addr-placeholder-icon) { width: 44px; height: 44px; border-radius: 12px; }
+.ac:has(.mt) h2.addr-empty-title { font-size: 1rem !important; }
+.ac:has(.mt) .addr-empty p, .ac:has(.mt) .addr-placeholder p { font-size: 0.8125rem; }
+
+/* ------------------------------------------------------------ my information */
+.ac:has(.mt) .ai-layout { gap: 14px; margin-top: 14px; }
+@media (min-width: 1000px) { .ac:has(.mt) .ai-layout { grid-template-columns: minmax(0, 1fr) 280px; } }
+.ac:has(.mt) .ai-form { gap: 12px; padding-bottom: 72px; }
+.ac:has(.mt) .ai-card { border-radius: 14px; padding: 16px; }
+.ac:has(.mt) .ai-card-head { gap: 10px; margin-bottom: 12px; }
+.ac:has(.mt) .ai-card-icon { width: 34px; height: 34px; border-radius: 10px; }
+.ac:has(.mt) .ai-card-icon svg { width: 18px; height: 18px; }
+.ac:has(.mt) h2.ai-card-title { font-size: 0.9375rem !important; font-weight: 600 !important; }
+.ac:has(.mt) .ai-card-text { margin: 0; font-size: 0.75rem; }
+.ac:has(.mt) .ai-seam { display: none; }
+.ac:has(.mt) .ai-fields, .ac:has(.mt) .ai-row { gap: 10px; }
+@media (min-width: 640px) { .ac:has(.mt) .ai-row.is-civ { grid-template-columns: 200px 1fr 1fr; } }
+.ac:has(.mt) .ai-id { border-radius: 14px; }
+.ac:has(.mt) .ai-id-top { gap: 2px; padding: 16px 14px 12px; }
+.ac:has(.mt) .ai-id .ac-avatar { width: 50px; height: 50px; font-size: 1rem; }
+.ac:has(.mt) .ai-id-name { font-size: 0.9375rem; }
+.ac:has(.mt) .ai-id-mail { font-size: 0.75rem; }
+.ac:has(.mt) .ai-id-facts { padding: 0 14px; border-top-width: 1px; }
+.ac:has(.mt) .ai-id-fact { gap: 10px; padding: 8px 0; }
+.ac:has(.mt) .ai-id-fact dt { font-size: 0.6875rem; }
+.ac:has(.mt) .ai-id-fact dd { font-size: 0.8125rem; }
+.ac:has(.mt) .ai-id-links { gap: 5px; padding: 6px 14px 14px; }
+.ac:has(.mt) .ai-pill { min-height: 32px; padding: 0 12px; font-size: 0.75rem; }
+.ac:has(.mt) .ai-note { gap: 8px; margin-top: 10px; border-width: 1px; border-radius: 12px; padding: 10px 12px; font-size: 0.75rem; }
+.ac:has(.mt) .ai-alert { border-radius: 10px; padding: 8px 12px; font-size: 0.8125rem; }
+.ac:has(.mt) .ai-savebar { bottom: 12px; padding: 6px 8px 6px 16px; border-radius: 999px; }
+.ac:has(.mt) .ai-savebar-text { font-size: 0.8125rem; }
+.ac:has(.mt) .ai-bar-btn { min-height: 36px; padding: 0 14px; font-size: 0.75rem; }
+
+/* ------------------------------------------------------------ alerts */
+.ac:has(.mt) .al-list { gap: 8px; }
+.ac:has(.mt) .al-row { grid-template-columns: 56px minmax(0, 1fr) auto 36px; gap: 12px; border-radius: 12px; padding: 8px 10px; }
+.ac:has(.mt) .al-image { width: 56px; height: 56px; border-radius: 10px; }
+.ac:has(.mt) .al-info { gap: 2px; }
+.ac:has(.mt) .al-status { padding: 1px 8px; font-size: 0.6875rem; }
+.ac:has(.mt) .al-title { font-size: 0.8125rem; font-weight: 600; }
+.ac:has(.mt) .al-date, .ac:has(.mt) .al-price :is(s, span) { font-size: 0.75rem; }
+.ac:has(.mt) .al-price strong { font-size: 0.9375rem; }
+.ac:has(.mt) .al-remove { width: 36px; height: 36px; border-radius: 9px; }
+@media (max-width: 640px) {
+  .ac:has(.mt) .al-row { grid-template-columns: 56px minmax(0, 1fr) 36px; }
+}
+.ac:has(.mt) :is(.al-end, .rd-end) { height: 0; }
+
+/* ------------------------------------------------------------ discount codes */
+.ac:has(.mt) .rd-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 10px; }
+.ac:has(.mt) .rd-ticket { grid-template-columns: 92px minmax(0, 1fr); border-radius: 14px; }
+.ac:has(.mt) .rd-stub { padding: 12px 8px; }
+.ac:has(.mt) .rd-stub::after { inset: 5px; border-width: 1px; border-radius: 10px; }
+.ac:has(.mt) .rd-stub strong { font-size: 1.25rem; }
+.ac:has(.mt) .rd-stub span { font-size: 0.6875rem; }
+.ac:has(.mt) .rd-body { gap: 6px; padding: 12px 14px; }
+.ac:has(.mt) .rd-code { font-size: 0.9375rem; }
+.ac:has(.mt) :is(.rd-status, .rd-rules li) { font-size: 0.6875rem; }
+.ac:has(.mt) .rd-validity { font-size: 0.75rem; }
+.ac:has(.mt) .rd-action { min-height: 34px; border-width: 1px; padding: 0 12px; font-size: 0.75rem; font-weight: 600; }
+.ac:has(.mt) .rd-list { border-radius: 14px; }
+.ac:has(.mt) .rd-list li { padding: 9px 14px; font-size: 0.8125rem; }
+.ac:has(.mt) .rd-list li + li { border-top-width: 1px; }
+@media (max-width: 520px) { .ac:has(.mt) .rd-ticket { grid-template-columns: 1fr; } }
+.ac:has(.mt) .auth-scope [role="radiogroup"] button { min-width: 0; padding-inline: 6px; }
+.ac:has(.mt) .ai-id .ac-avatar::after { display: none; }

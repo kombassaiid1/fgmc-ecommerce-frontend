@@ -1,0 +1,392 @@
+/* One customer. */
+
+.cs-wait {
+  display: grid;
+  place-items: center;
+  min-height: 16rem;
+}
+
+.pm .cs-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  color: var(--pm-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.cs-back:hover {
+  color: var(--pm-thread);
+}
+
+.cs svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+
+/* ----------------------------------------------------------------- hero */
+
+.cs-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding: 20px;
+  border-radius: 18px;
+  outline: 1px dashed rgb(255 255 255 / 0.25);
+  outline-offset: -7px;
+  background:
+    repeating-linear-gradient(45deg, rgb(255 255 255 / 0.018) 0 1px, transparent 1px 4px),
+    #0f2350;
+  color: #ffffff;
+}
+
+.cs-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  outline: 1.5px dashed rgb(15 31 69 / 0.45);
+  outline-offset: -5px;
+  background: #ffd23f;
+  color: #0f1f45;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.cs-identity {
+  flex: 1;
+  min-width: 220px;
+}
+
+.pm.cs .cs-identity h1 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 20px;
+}
+
+.cs-identity p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 2px 0 8px;
+  font-size: 12.5px;
+}
+
+.cs-identity p a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #c6d0ea;
+  text-decoration: none;
+}
+
+.cs-identity p a:hover {
+  color: #ffd23f;
+}
+
+.cs-identity ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cs-identity li {
+  padding: 2px 10px;
+  border: 1px dashed rgb(255 255 255 / 0.3);
+  border-radius: 999px;
+  color: #9facd0;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.cs-identity li[data-on="true"] {
+  border: 1px solid transparent;
+  background: rgb(255 255 255 / 0.13);
+  color: #ffffff;
+}
+
+.cs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pm .cs-actions :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.2);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.pm .cs-actions :is(a, button):hover:not(:disabled) {
+  border-color: #ffd23f;
+}
+
+.pm .cs-actions button.is-main {
+  border-color: #ffffff;
+  background: #ffffff;
+  color: #0f1f45;
+}
+
+.pm .cs-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ---------------------------------------------------------------- cards */
+
+.cs-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+
+.cs-columns > div {
+  display: grid;
+  gap: 14px;
+}
+
+@media (max-width: 1000px) {
+  .cs-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.cs-card {
+  overflow: hidden;
+  border: 1px solid var(--pm-line);
+  border-radius: 14px;
+  background: var(--pm-paper);
+}
+
+.cs-card > header {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 16px;
+  border-bottom: 1px dashed var(--pm-line-strong);
+  background: var(--pm-wash);
+}
+
+.cs-card > header > span {
+  display: flex;
+  color: var(--pm-thread);
+}
+
+.pm .cs-card h2 {
+  margin: 0;
+  color: var(--pm-ink);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.cs-card header em {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--pm-blue-wash);
+  color: var(--pm-blue);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 19px;
+  text-align: center;
+}
+
+.cs-body {
+  padding: 6px 16px 10px;
+}
+
+.cs-list {
+  max-height: 26rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.cs-list > li + li {
+  border-top: 1px solid var(--pm-line);
+}
+
+.cs-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 0;
+  color: var(--pm-ink);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+a.cs-line.is-link:hover strong {
+  color: var(--pm-thread);
+}
+
+.cs-grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.cs-grow :is(strong, small) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.cs-line small,
+.cs-message small {
+  color: var(--pm-muted);
+  font-size: 11.5px;
+}
+
+.cs-line code {
+  font-weight: 700;
+}
+
+.cs-amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cs-state,
+.cs-tag {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--pm-wash);
+  color: var(--pm-ink);
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.cs-tag.is-good {
+  background: #e6f4ee;
+  color: var(--pm-green);
+}
+
+.cs-tag.is-warn {
+  background: #fff3c9;
+  color: #7a5200;
+}
+
+.cs-facts {
+  margin: 0;
+  font-size: 13px;
+}
+
+.cs-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 7px 0;
+}
+
+.cs-facts > div + div {
+  border-top: 1px dashed var(--pm-line);
+}
+
+.cs-facts dt {
+  color: var(--pm-muted);
+}
+
+.cs-facts dd {
+  margin: 0;
+  color: var(--pm-ink);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.pm textarea.cs-note {
+  width: 100%;
+  height: auto;
+  margin-top: 6px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+.cs-save {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+  color: var(--pm-green);
+  font-size: 12px;
+}
+
+.cs-save .is-error {
+  color: var(--pm-red);
+}
+
+.pm .cs-save button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #0f2350;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pm .cs-save button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.cs-message {
+  padding: 9px 0;
+  font-size: 13px;
+}
+
+.cs-message small {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.cs-message strong {
+  display: block;
+}
+
+.cs-message p {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--pm-muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.cs-empty {
+  margin: 0;
+  padding: 18px 0;
+  color: var(--pm-muted);
+  font-size: 12.5px;
+  text-align: center;
+}

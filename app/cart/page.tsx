@@ -2,7 +2,8 @@
 
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ChevronRight, Minus, Package, Plus, Trash2 } from "lucide-react";
+import { OrderSteps } from "@/components/cart/order-steps";
+import { AlertCircle, ArrowLeft, ArrowRight, Check, Minus, Package, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { CouponField } from "@/components/cart/coupon-field";
@@ -52,9 +53,9 @@ function BigPrice({ value, size = "md" }: { value: number; size?: "md" | "lg" })
     <span
       className="whitespace-nowrap font-semibold leading-none tracking-tight tabular-nums"
       aria-label={formatEuro(value)}>
-      <span className={size === "lg" ? "text-[44px]" : "text-[30px]"} aria-hidden="true">{euros}</span>
-      <span className={size === "lg" ? "align-top text-2xl" : "align-top text-lg"} aria-hidden="true">,{cents}</span>
-      <span className={size === "lg" ? "ml-1 text-xl" : "ml-1 text-sm"} aria-hidden="true">€</span>
+      <span className={size === "lg" ? "text-[34px]" : "text-[21px]"} aria-hidden="true">{euros}</span>
+      <span className={size === "lg" ? "align-top text-lg" : "align-top text-[13px]"} aria-hidden="true">,{cents}</span>
+      <span className={size === "lg" ? "ml-1 text-base" : "ml-0.5 text-xs"} aria-hidden="true">€</span>
     </span>
   );
 }
@@ -90,7 +91,7 @@ function QtyInput({
         if (event.key === "Enter") event.currentTarget.blur();
         if (event.key === "Escape") setDraft(null);
       }}
-      className="h-10 w-14 rounded bg-transparent text-center text-lg font-semibold tabular-nums outline-none focus:bg-[var(--cart-linen)] focus-visible:ring-2 focus-visible:ring-[var(--cart-royal)]"
+      className="h-8 w-10 rounded-full bg-transparent text-center text-sm font-semibold tabular-nums outline-none focus:bg-[var(--cart-linen)] focus-visible:ring-2 focus-visible:ring-[var(--cart-royal)]"
     />
   );
 }
@@ -116,6 +117,7 @@ function CheckoutAction({ pricing, className }: { pricing: ReturnType<typeof use
   return (
     <Link href="/checkout" className={className}>
       Passer la commande
+      <ArrowRight className="ml-2 size-4 transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true" />
     </Link>
   );
 }
@@ -184,9 +186,12 @@ export default function CartPage() {
   // On phones the fixed bottom bar is taller while the congé message is in it.
   const vacationMessage = useVacationMessage();
 
+  const checkoutClass =
+    "group min-h-12 items-center justify-center rounded-full bg-[#ffd23f] px-6 text-sm font-semibold text-[#0f1f45] transition-colors duration-200 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffd23f] disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/70";
+
   return (
     <main
-      className={`min-h-screen bg-[var(--cart-linen)] text-[var(--cart-ink)] lg:pb-0 ${vacationMessage ? "pb-60" : "pb-28"}`}
+      className={`bg-[var(--cart-linen)] text-[var(--cart-ink)] lg:pb-0 ${hasItems ? (vacationMessage ? "pb-56" : "pb-24") : ""}`}
       style={
         {
           "--cart-ink": "#0f1f45",
@@ -198,53 +203,37 @@ export default function CartPage() {
           "--cart-muted": "#5b6b8a",
         } as React.CSSProperties
       }>
-      {/* Same tailor's tape as the category pages: the item count is pinned to it. */}
-      <header className="relative bg-[var(--cart-ink)] text-white">
-        <div className="mx-auto w-full max-w-[1360px] px-4 pb-20 pt-6 sm:px-6 lg:px-10">
-          <nav aria-label="Breadcrumb">
-            <ol className="flex items-center gap-1.5 text-sm text-white/70">
-              <li>
-                <Link
-                  href="/"
-                  className="-mx-1 rounded px-1 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
-                  Accueil
-                </Link>
-              </li>
-              <li aria-hidden className="flex items-center">
-                <ChevronRight className="size-3.5" />
-              </li>
-              <li aria-current="page" className="font-medium text-white">Panier</li>
-            </ol>
-          </nav>
-          <h1 className="mt-6 text-5xl! font-semibold! leading-[0.95]! tracking-tight sm:text-6xl!">
-            Votre panier
-          </h1>
-        </div>
-        <div className="cat-tape absolute inset-x-0 bottom-0" aria-hidden="true" />
-        {hasItems ? (
-          <p className="absolute bottom-2.5 left-4 rounded-[3px] bg-[var(--cart-thread)] px-3 py-1 text-sm font-medium tabular-nums text-white shadow-[0_2px_0_rgba(15,31,69,0.35)] sm:left-6 lg:left-10">
-            {unitCount} article{unitCount !== 1 ? "s" : ""}
-          </p>
-        ) : null}
-      </header>
+      <div className="mx-auto w-full max-w-[1120px] px-4 py-6 sm:px-6 lg:py-8">
+        <header className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <div className="flex items-baseline gap-3">
+            <h1 className="text-2xl! font-semibold! leading-none! tracking-tight">Votre panier</h1>
+            {hasItems ? (
+              <p className="text-sm tabular-nums text-[var(--cart-muted)]">
+                {unitCount} article{unitCount !== 1 ? "s" : ""}
+              </p>
+            ) : null}
+          </div>
+          {hasItems ? <OrderSteps current={0} /> : null}
+        </header>
 
-      <div className="mx-auto w-full max-w-[1360px] px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
         {!hasItems ? (
-          <section className="mx-auto max-w-xl py-16 text-center">
-            <h2 className="text-3xl! font-semibold!">Votre panier est vide</h2>
-            <p className="mt-3 text-base text-[var(--cart-muted)]">
-              Ajoutez des produits depuis une catégorie : ils apparaîtront ici avec leur prix TTC et HT.
-            </p>
+          <section className="mx-auto max-w-md rounded-2xl border border-dashed border-[var(--cart-seam)] bg-white px-6 py-12 text-center">
+            <span className="mx-auto grid size-14 place-items-center rounded-full bg-[var(--cart-ink)] text-[#ffd23f]">
+              <ShoppingBag className="size-6" aria-hidden="true" />
+            </span>
+            <h2 className="mt-4 text-lg! font-semibold!">Votre panier est vide</h2>
+            <p className="mt-1.5 text-sm text-[var(--cart-muted)]">Les produits que vous ajoutez apparaîtront ici.</p>
             <Link
               href="/categorie-produit"
-              className="mt-8 inline-flex min-h-12 items-center rounded-[4px] bg-[var(--cart-royal)] px-8 text-base font-medium text-white transition-colors duration-200 hover:bg-[var(--cart-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+              className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--cart-royal)] px-6 text-sm font-semibold text-white transition-colors duration-200 hover:bg-[var(--cart-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
               Voir les produits
+              <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           </section>
         ) : (
-          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start xl:gap-12">
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
             <section className="min-w-0" aria-label="Articles du panier">
-              <ul className="space-y-3">
+              <ul className="divide-y divide-dashed divide-[var(--cart-line)] overflow-hidden rounded-2xl bg-white shadow-[0_0_0_1px_var(--cart-line),0_24px_48px_-36px_rgba(15,31,69,0.55)]">
                 {items.map((item) => {
                   const image = item.image?.trim() ? getImageUrl(item.image) : null;
                   const unitHt = parsePrice(item.price);
@@ -257,19 +246,19 @@ export default function CartPage() {
                   return (
                     <li
                       key={item.key}
-                      className={`grid grid-cols-[88px_minmax(0,1fr)] gap-x-4 gap-y-4 rounded-[4px] border border-[var(--cart-line)] bg-white p-3 transition-[opacity,transform,border-color] duration-200 hover:border-[var(--cart-seam)] motion-reduce:transition-none sm:grid-cols-[120px_minmax(0,1fr)_auto] sm:gap-x-6 sm:p-4 ${
+                      className={`grid grid-cols-[72px_minmax(0,1fr)] gap-x-4 gap-y-3 p-3 transition-[opacity,transform,background-color] duration-200 hover:bg-[#fafbfe] motion-reduce:transition-none sm:grid-cols-[88px_minmax(0,1fr)_auto] sm:p-4 ${
                         leaving.has(item.key) ? "-translate-x-3 opacity-0" : ""
                       }`}>
                       <Link
                         href={href}
                         aria-label={item.title}
-                        className="block size-[88px] shrink-0 overflow-hidden rounded-[3px] bg-[var(--cart-linen)] sm:size-[120px]">
+                        className="group/photo block size-[72px] shrink-0 overflow-hidden rounded-xl border border-[var(--cart-line)] bg-white sm:size-[88px]">
                         {image ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={image} alt="" loading="lazy" className="size-full bg-white object-contain" />
+                          <img src={image} alt="" loading="lazy" className="size-full object-contain transition-transform duration-300 group-hover/photo:scale-110 motion-reduce:transition-none" />
                         ) : (
                           <span className="grid size-full place-items-center text-[#9fb0cc]">
-                            <Package className="size-8" aria-hidden="true" />
+                            <Package className="size-6" aria-hidden="true" />
                           </span>
                         )}
                       </Link>
@@ -277,18 +266,16 @@ export default function CartPage() {
                       <div className="flex min-w-0 flex-col">
                         <Link
                           href={href}
-                          className="line-clamp-2 text-base font-medium leading-snug transition-colors duration-200 hover:text-[var(--cart-royal)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 sm:text-lg">
+                          className="line-clamp-2 text-sm font-semibold leading-snug transition-colors duration-200 hover:text-[var(--cart-royal)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                           {item.title}
                         </Link>
-                        {item.variantLabel ? (
-                          <p className="mt-1 text-sm text-[var(--cart-muted)]">{item.variantLabel}</p>
-                        ) : null}
-                        <p className="mt-1 text-sm tabular-nums text-[var(--cart-muted)]">
+                        {item.variantLabel ? <p className="mt-0.5 text-xs text-[var(--cart-muted)]">{item.variantLabel}</p> : null}
+                        <p className="mt-0.5 text-xs tabular-nums text-[var(--cart-muted)]">
                           {formatEuro(unitTtc)} TTC · {formatEuro(unitHt)} HT l’unité
                         </p>
                         {issue ? (
-                          <p role="alert" className="mt-2 flex items-start gap-2 text-sm font-medium text-[var(--cart-thread)]">
-                            <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                          <p role="alert" className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-[var(--cart-thread)]">
+                            <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                             <span>
                               {issue.message}
                               {issue.code === "INSUFFICIENT_STOCK" && issue.available ? (
@@ -303,63 +290,47 @@ export default function CartPage() {
                           </p>
                         ) : null}
 
-                        <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-4">
-                          <div className="flex min-h-12 items-center rounded border-2 border-[var(--cart-royal)] bg-white p-1">
+                        <div className="mt-auto flex flex-wrap items-center gap-2 pt-2.5">
+                          <div className="flex items-center rounded-full bg-[var(--cart-linen)] p-0.5">
                             <button
                               type="button"
-                              onClick={() =>
-                                item.qty <= 1
-                                  ? removeWithUndo(item)
-                                  : setItemQty(item.key, item.qty - 1)
-                              }
-                              aria-label={
-                                item.qty <= 1
-                                  ? `Retirer ${item.title} du panier`
-                                  : `Diminuer la quantité de ${item.title}`
-                              }
-                              className={`grid size-10 cursor-pointer place-items-center rounded transition-colors duration-200 focus-visible:outline focus-visible:outline-2 ${
-                                item.qty <= 1
-                                  ? "text-[var(--cart-thread)] hover:bg-[#fdecee]"
-                                  : "text-[var(--cart-royal)] hover:bg-[var(--cart-linen)]"
+                              onClick={() => (item.qty <= 1 ? removeWithUndo(item) : setItemQty(item.key, item.qty - 1))}
+                              aria-label={item.qty <= 1 ? `Retirer ${item.title} du panier` : `Diminuer la quantité de ${item.title}`}
+                              className={`grid size-8 cursor-pointer place-items-center rounded-full bg-white shadow-sm transition-colors duration-200 focus-visible:outline focus-visible:outline-2 ${
+                                item.qty <= 1 ? "text-[var(--cart-thread)] hover:bg-[#fdecee]" : "text-[var(--cart-royal)] hover:bg-[var(--cart-royal)] hover:text-white"
                               }`}>
-                              {item.qty <= 1 ? (
-                                <Trash2 className="size-4" aria-hidden="true" />
-                              ) : (
-                                <Minus className="size-4" aria-hidden="true" />
-                              )}
+                              {item.qty <= 1 ? <Trash2 className="size-3.5" aria-hidden="true" /> : <Minus className="size-3.5" aria-hidden="true" />}
                             </button>
-                            <QtyInput
-                              value={item.qty}
-                              label={`Quantité de ${item.title}`}
-                              onCommit={(qty) => setItemQty(item.key, qty)}
-                            />
+                            <QtyInput value={item.qty} label={`Quantité de ${item.title}`} onCommit={(qty) => setItemQty(item.key, qty)} />
                             <button
                               type="button"
                               onClick={() => setItemQty(item.key, item.qty + 1)}
                               aria-label={`Augmenter la quantité de ${item.title}`}
-                              className="grid size-10 cursor-pointer place-items-center rounded text-[var(--cart-royal)] transition-colors duration-200 hover:bg-[var(--cart-linen)] focus-visible:outline focus-visible:outline-2">
-                              <Plus className="size-4" aria-hidden="true" />
+                              className="grid size-8 cursor-pointer place-items-center rounded-full bg-white text-[var(--cart-royal)] shadow-sm transition-colors duration-200 hover:bg-[var(--cart-royal)] hover:text-white focus-visible:outline focus-visible:outline-2">
+                              <Plus className="size-3.5" aria-hidden="true" />
                             </button>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => removeWithUndo(item)}
-                            aria-label={`Retirer ${item.title} du panier`}
-                            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded px-2 text-sm font-medium text-[var(--cart-muted)] transition-colors duration-200 hover:text-[var(--cart-thread)] focus-visible:outline focus-visible:outline-2">
-                            <Trash2 className="size-4" aria-hidden="true" />
-                            Retirer
-                          </button>
+                          {/* At one piece the stepper already shows a bin. */}
+                          {item.qty > 1 ? (
+                            <button
+                              type="button"
+                              onClick={() => removeWithUndo(item)}
+                              aria-label={`Retirer ${item.title} du panier`}
+                              className="inline-flex min-h-9 cursor-pointer items-center rounded-full px-2 text-xs font-medium text-[var(--cart-muted)] transition-colors duration-200 hover:text-[var(--cart-thread)] focus-visible:outline focus-visible:outline-2">
+                              Retirer
+                            </button>
+                          ) : null}
                         </div>
                       </div>
 
-                      <div className="col-span-2 flex items-baseline justify-between gap-3 border-t border-dashed border-[var(--cart-seam)] pt-3 sm:col-span-1 sm:flex-col sm:items-end sm:justify-start sm:border-t-0 sm:pt-0">
-                        <span className="text-sm text-[var(--cart-muted)] sm:hidden">Total de la ligne</span>
-                        <div className="sm:text-right">
-                          <div className="flex items-baseline gap-x-1.5 sm:justify-end">
+                      <div className="col-span-2 flex items-baseline justify-between gap-3 sm:col-span-1 sm:flex-col sm:items-end sm:justify-center sm:gap-1">
+                        <span className="text-xs text-[var(--cart-muted)] sm:hidden">Total de la ligne</span>
+                        <div className="text-right">
+                          <div className="flex items-baseline justify-end gap-x-1">
                             <BigPrice value={lineTtc} />
-                            <span className="text-sm font-medium text-[var(--cart-muted)]">TTC</span>
+                            <span className="text-[11px] font-medium text-[var(--cart-muted)]">TTC</span>
                           </div>
-                          <p className="mt-1.5 text-sm tabular-nums text-[var(--cart-muted)]">{formatEuro(lineHt)} HT</p>
+                          <p className="mt-1 text-xs tabular-nums text-[var(--cart-muted)]">{formatEuro(lineHt)} HT</p>
                         </div>
                       </div>
                     </li>
@@ -367,79 +338,69 @@ export default function CartPage() {
                 })}
               </ul>
 
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
                 <Link
                   href="/categorie-produit"
-                  className="inline-flex min-h-11 items-center gap-1 rounded text-base font-medium text-[var(--cart-royal)] underline decoration-2 underline-offset-[6px] transition-opacity duration-200 hover:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded text-sm font-semibold text-[var(--cart-royal)] transition-opacity duration-200 hover:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                  <ArrowLeft className="size-4" aria-hidden="true" />
                   Continuer mes achats
                 </Link>
                 <button
                   type="button"
                   onClick={emptyCart}
-                  className="inline-flex min-h-11 cursor-pointer items-center rounded px-2 text-sm font-medium text-[var(--cart-muted)] transition-colors duration-200 hover:text-[var(--cart-thread)] focus-visible:outline focus-visible:outline-2">
+                  className="inline-flex min-h-10 cursor-pointer items-center rounded px-2 text-xs font-medium text-[var(--cart-muted)] transition-colors duration-200 hover:text-[var(--cart-thread)] focus-visible:outline focus-visible:outline-2">
                   Vider le panier
                 </button>
               </div>
             </section>
 
-            {/* Order summary: a till receipt, torn along a stitched edge. */}
-            <aside aria-label="Récapitulatif" className="lg:sticky lg:top-6">
-              <div className="rounded-t-[4px] border border-b-0 border-[var(--cart-line)] bg-white p-5 sm:p-6">
-                <h2 className="text-2xl! font-semibold!">Récapitulatif</h2>
-
-                <dl className="mt-5 space-y-3 text-base">
+            {/* Order summary: the details on white, the total on the navy cutting mat below. */}
+            <aside aria-label="Récapitulatif" className="lg:sticky lg:top-[11.5rem] lg:flex lg:max-h-[calc(100dvh-12.25rem)] lg:flex-col">
+              <div className="rounded-t-2xl border border-b-0 border-[var(--cart-line)] bg-white p-4 lg:min-h-0 lg:overflow-y-auto">
+                <h2 className="text-sm! font-semibold!">Récapitulatif</h2>
+                <dl className="mt-3 space-y-2 text-sm">
                   <div className="flex items-baseline justify-between gap-4">
-                    <dt className="text-[var(--cart-muted)]">
-                      Articles ({unitCount})
-                    </dt>
+                    <dt className="text-[var(--cart-muted)]">Articles ({unitCount})</dt>
                     <dd className="tabular-nums">{formatEuro(productsSubtotalTtc)}</dd>
                   </div>
                   {discount > 0 ? (
-                    <div className="flex items-baseline justify-between gap-4 text-emerald-800">
+                    <div className="flex items-baseline justify-between gap-4 font-semibold text-emerald-800">
                       <dt>Code {pricing.quote?.couponCode}</dt>
                       <dd className="tabular-nums">−{formatEuro(discount)}</dd>
                     </div>
                   ) : null}
                   <div className="flex items-baseline justify-between gap-4">
                     <dt className="text-[var(--cart-muted)]">Livraison</dt>
-                    <dd className="text-right text-[var(--cart-muted)]">
-                      {pricing.quote?.freeShipping ? "Offerte" : "Calculée à la caisse"}
+                    <dd className="flex items-center gap-1 text-right text-[var(--cart-muted)]">
+                      {pricing.quote?.freeShipping ? (
+                        <>
+                          <Check className="size-3.5 text-emerald-700" aria-hidden="true" />
+                          Offerte
+                        </>
+                      ) : (
+                        "Calculée à la caisse"
+                      )}
                     </dd>
                   </div>
                 </dl>
-
-                {hasItems ? <CouponField pricing={pricing} className="mt-4" /> : null}
-
-                <div className="my-5 border-t-2 border-dashed border-[var(--cart-seam)]" aria-hidden="true" />
-
-                <div className="flex items-end justify-between gap-4">
-                  <span className="pb-1 text-base font-medium">Total TTC</span>
-                  <BigPrice value={payableTtc} size="lg" />
-                </div>
-                <p className="mt-2 text-sm text-[var(--cart-muted)]">
-                  Hors frais de livraison, calculés à la caisse selon votre adresse.
-                </p>
-
+                <CouponField pricing={pricing} className="mt-3" />
                 {pricing.status === "error" ? (
-                  <p role="alert" className="mt-4 text-sm text-[var(--cart-thread)]">
+                  <p role="alert" className="mt-3 text-xs text-[var(--cart-thread)]">
                     Les prix n’ont pas pu être vérifiés. {pricing.error}
                   </p>
                 ) : null}
-                <VacationReminder className="mt-6" />
-                <CheckoutAction
-                  pricing={pricing}
-                  className="mt-3 hidden min-h-14 w-full items-center justify-center rounded-[4px] bg-[var(--cart-royal)] text-lg font-medium text-white transition-colors duration-200 hover:bg-[var(--cart-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-[var(--cart-royal)] lg:flex"
-                />
+                <VacationReminder className="mt-3" />
               </div>
-              {/* Torn edge of the receipt. */}
-              <div
-                aria-hidden="true"
-                className="h-3 border-x border-[var(--cart-line)]"
-                style={{
-                  background:
-                    "radial-gradient(circle at 50% 0, var(--cart-linen) 0 6px, #fff 6.5px) 0 0 / 16px 12px repeat-x",
-                }}
-              />
+
+              <div className="relative shrink-0 rounded-b-2xl bg-[var(--cart-ink)] p-4 text-white">
+                <div aria-hidden="true" className="absolute inset-x-0 -top-px border-t-2 border-dashed border-[var(--cart-thread)]" />
+                <div className="flex items-end justify-between gap-4 pt-1" aria-live="polite">
+                  <span className="pb-0.5 text-sm font-medium text-white/75">Total TTC</span>
+                  <BigPrice value={payableTtc} size="lg" />
+                </div>
+                <p className="mt-1.5 text-xs text-white/65">Hors frais de livraison, calculés selon votre adresse.</p>
+                <CheckoutAction pricing={pricing} className={`mt-4 hidden w-full lg:flex ${checkoutClass}`} />
+              </div>
             </aside>
           </div>
         )}
@@ -447,16 +408,13 @@ export default function CartPage() {
 
       {/* Phone: the total and the order button stay in reach. */}
       {hasItems ? (
-        <div className="fixed inset-x-0 bottom-0 z-40 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--cart-line)] bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(15,31,69,0.08)] lg:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-40 flex flex-wrap items-center justify-between gap-4 bg-[var(--cart-ink)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-white shadow-[0_-8px_24px_rgba(15,31,69,0.25)] lg:hidden">
           <VacationReminder className="-mb-1 w-full" />
           <div>
-            <p className="text-xs text-[var(--cart-muted)]">Total TTC hors livraison</p>
+            <p className="text-[11px] text-white/70">Total TTC hors livraison</p>
             <BigPrice value={payableTtc} />
           </div>
-          <CheckoutAction
-            pricing={pricing}
-            className="inline-flex min-h-12 flex-1 items-center justify-center rounded-[4px] bg-[var(--cart-royal)] px-6 text-base font-medium text-white transition-colors duration-200 hover:bg-[var(--cart-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-[var(--cart-royal)]"
-          />
+          <CheckoutAction pricing={pricing} className={`inline-flex flex-1 ${checkoutClass}`} />
         </div>
       ) : null}
     </main>

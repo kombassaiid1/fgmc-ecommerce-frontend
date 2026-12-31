@@ -21,6 +21,8 @@ export type AdminClient = {
 };
 
 export type AdminClientFilters = {
+  /** Name, e-mail, username, company or tax number. */
+  search: string;
   id: string;
   titre: string;
   firstName: string;
@@ -35,6 +37,7 @@ export type AdminClientFilters = {
 };
 
 export const EMPTY_CLIENT_FILTERS: AdminClientFilters = {
+  search: "",
   id: "",
   titre: "",
   firstName: "",

@@ -1,17 +1,14 @@
 "use client";
 
+import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
+
 import { DateInput } from "@/components/admin/date-input";
-import { useEffect, useState } from "react";
-import {
-  Banner,
-  BlockStack,
-  Checkbox,
-  InlineGrid,
-  Modal,
-  Select,
-  TextField,
-} from "@shopify/polaris";
 import { updateAdminClient, type AdminClient } from "@/lib/api/admin-clients";
+import { pmFonts } from "../products/fonts";
+import { Modal } from "../products/modal";
+import "../products/products-table.css";
+import "./client-edit-modal.css";
 
 type Form = {
   Titre: "M" | "Mme" | "Autre";
@@ -47,29 +44,41 @@ function toForm(client: AdminClient): Form {
   };
 }
 
-export function ClientEditModal({
-  client,
-  onClose,
-  onSaved,
-}: {
-  client: AdminClient | null;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const [form, setForm] = useState<Form | null>(null);
+const TITLES: Array<[Form["Titre"], string]> = [["M", "M."], ["Mme", "Mme"], ["Autre", "Autre"]];
+
+const SWITCHES: Array<{ key: "isActive" | "newsletter" | "partnerOffers"; label: string; help: string }> = [
+  { key: "isActive", label: "Compte activé", help: "Désactivé, il ne peut plus se connecter à la boutique." },
+  { key: "newsletter", label: "Newsletter", help: "Reçoit la lettre d’informations." },
+  { key: "partnerOffers", label: "Offres partenaires", help: "Accepte les offres des partenaires." },
+];
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <fieldset className="ce-group">
+      <legend>{title}</legend>
+      <div>{children}</div>
+    </fieldset>
+  );
+}
+
+type Props = { client: AdminClient | null; onClose: () => void; onSaved: () => void };
+
+export function ClientEditModal({ client, ...rest }: Props) {
+  // Each opening starts from the client as it is now.
+  return client ? <EditDialog key={client.id} client={client} {...rest} /> : null;
+}
+
+function EditDialog({ client, onClose, onSaved }: Props & { client: AdminClient }) {
+  const formId = useId();
+  const [form, setForm] = useState<Form>(() => toForm(client));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
-  useEffect(() => {
-    setForm(client ? toForm(client) : null);
-    setError(null);
-  }, [client]);
+  const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((current) => ({ ...current, [key]: value }));
 
-  const set = <K extends keyof Form>(key: K, value: Form[K]) =>
-    setForm((current) => (current ? { ...current, [key]: value } : current));
-
-  const save = async () => {
-    if (!client || !form) return;
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
     if (!form.email.trim()) {
       setError("L'adresse e-mail est obligatoire.");
       return;
@@ -101,67 +110,80 @@ export function ClientEditModal({
     }
   };
 
+  const text = (key: "firstName" | "lastName" | "email" | "phoneNumber" | "company" | "numberIdFiscale" | "username", label: string, type = "text") => (
+    <label className="ce-field">
+      <span>{label}</span>
+      <input type={type} className="pm-input" autoComplete="off" value={form[key]} onChange={(event) => set(key, event.target.value)} />
+    </label>
+  );
+
   return (
     <Modal
-      open={client !== null}
-      size="large"
-      title={client ? `Modifier le client #${client.id.slice(-6)}` : "Modifier le client"}
-      onClose={() => !saving && onClose()}
-      primaryAction={{ content: "Enregistrer", loading: saving, onAction: () => void save() }}
-      secondaryActions={[{ content: "Annuler", onAction: onClose, disabled: saving }]}>
-      <Modal.Section>
-        {form ? (
-          <BlockStack gap="300">
-            {error ? <Banner tone="critical">{error}</Banner> : null}
-            <InlineGrid columns={{ xs: 1, sm: "120px 1fr 1fr" }} gap="300">
-              <Select
-                label="Titre"
-                options={[
-                  { label: "M.", value: "M" },
-                  { label: "Mme", value: "Mme" },
-                  { label: "Autre", value: "Autre" },
-                ]}
-                value={form.Titre}
-                onChange={(value) => set("Titre", value as "M" | "Mme" | "Autre")}
-              />
-              <TextField label="Prénom" value={form.firstName} autoComplete="off"
-                onChange={(value) => set("firstName", value)} />
-              <TextField label="Nom" value={form.lastName} autoComplete="off"
-                onChange={(value) => set("lastName", value)} />
-            </InlineGrid>
-            <InlineGrid columns={{ xs: 1, sm: 2 }} gap="300">
-              <TextField label="E-mail" type="email" value={form.email} autoComplete="off"
-                onChange={(value) => set("email", value)} />
-              <TextField label="Téléphone" value={form.phoneNumber} autoComplete="off"
-                onChange={(value) => set("phoneNumber", value)} />
-              <TextField label="Société" value={form.company} autoComplete="off"
-                onChange={(value) => set("company", value)} />
-              <TextField label="ID fiscal" value={form.numberIdFiscale} autoComplete="off"
-                onChange={(value) => set("numberIdFiscale", value)} />
-              <TextField label="Identifiant" value={form.username} autoComplete="off"
-                onChange={(value) => set("username", value)} />
-              <DateInput label="Date de naissance" value={form.dateOfBirth} onChange={(value) => set("dateOfBirth", value)} />
-            </InlineGrid>
-            <TextField
-              label="Nouveau mot de passe"
-              type="password"
-              value={form.password}
-              autoComplete="new-password"
-              helpText="Laissez vide pour conserver le mot de passe actuel."
-              onChange={(value) => set("password", value)}
-            />
-            <BlockStack gap="100">
-              <Checkbox label="Compte activé" checked={form.isActive}
-                helpText="Un compte désactivé ne peut plus se connecter à la boutique."
-                onChange={(value) => set("isActive", value)} />
-              <Checkbox label="Inscrit à la newsletter" checked={form.newsletter}
-                onChange={(value) => set("newsletter", value)} />
-              <Checkbox label="Accepte les offres des partenaires" checked={form.partnerOffers}
-                onChange={(value) => set("partnerOffers", value)} />
-            </BlockStack>
-          </BlockStack>
-        ) : null}
-      </Modal.Section>
+      title={`Modifier le client #${client.id.slice(-6)}`}
+      wide
+      className={`ce-dialog ${pmFonts}`}
+      busy={saving}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="ce-btn" disabled={saving} onClick={onClose}>Annuler</button>
+          <button type="submit" form={formId} className="ce-btn is-main" disabled={saving}>
+            {saving ? <Loader2 className="pm-spin" aria-hidden="true" /> : null}
+            Enregistrer
+          </button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={(event) => void save(event)} noValidate>
+        {error ? <p className="pm-alert" role="alert">{error}</p> : null}
+
+        <Group title="Identité">
+          <div className="ce-titles is-wide" role="radiogroup" aria-label="Titre">
+            {TITLES.map(([value, label]) => (
+              <label key={value}>
+                <input type="radio" name={`${formId}-titre`} checked={form.Titre === value} onChange={() => set("Titre", value)} />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+          {text("firstName", "Prénom")}
+          {text("lastName", "Nom")}
+          <div className="ce-field"><DateInput label="Date de naissance" value={form.dateOfBirth} onChange={(value) => set("dateOfBirth", value)} /></div>
+        </Group>
+
+        <Group title="Contact et société">
+          {text("email", "E-mail", "email")}
+          {text("phoneNumber", "Téléphone", "tel")}
+          {text("company", "Société")}
+          {text("numberIdFiscale", "ID fiscal")}
+        </Group>
+
+        <Group title="Connexion">
+          {text("username", "Identifiant")}
+          <div className="ce-field">
+            <label htmlFor={`${formId}-password`}>Nouveau mot de passe</label>
+            <span className="ce-password">
+              <input id={`${formId}-password`} type={showPassword ? "text" : "password"} className="pm-input" autoComplete="new-password" value={form.password} onChange={(event) => set("password", event.target.value)} />
+              <button type="button" aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"} aria-pressed={showPassword} onClick={() => setShowPassword((value) => !value)}>
+                {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+              </button>
+            </span>
+            <small>Laissez vide pour garder l’actuel.</small>
+          </div>
+        </Group>
+
+        <div className="ce-switches">
+          {SWITCHES.map((item) => (
+            <label key={item.key}>
+              <span>
+                <strong>{item.label}</strong>
+                <small>{item.help}</small>
+              </span>
+              <input type="checkbox" role="switch" checked={form[item.key]} onChange={(event) => set(item.key, event.target.checked)} />
+            </label>
+          ))}
+        </div>
+      </form>
     </Modal>
   );
 }

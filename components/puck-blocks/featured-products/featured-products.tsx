@@ -94,14 +94,6 @@ const COLUMN_CLASS: Record<FeaturedProductsProps["columns"], string> = {
 };
 
 // With a picture, it takes the place of one card on desktop: the carousel next to it shows one card less.
-const IMAGE_GRID_CLASS: Record<FeaturedProductsProps["columns"], string> = {
-  2: "lg:grid-cols-[50%_minmax(0,1fr)]",
-  3: "lg:grid-cols-[33.333%_minmax(0,1fr)]",
-  4: "lg:grid-cols-[25%_minmax(0,1fr)]",
-  5: "lg:grid-cols-[25%_minmax(0,1fr)] xl:grid-cols-[20%_minmax(0,1fr)]",
-  6: "lg:grid-cols-[25%_minmax(0,1fr)] xl:grid-cols-[16.666%_minmax(0,1fr)]",
-};
-
 const COLUMN_CLASS_WITH_IMAGE: Record<FeaturedProductsProps["columns"], string> = {
   2: "lg:basis-full",
   3: "lg:basis-1/2",
@@ -109,6 +101,19 @@ const COLUMN_CLASS_WITH_IMAGE: Record<FeaturedProductsProps["columns"], string> 
   5: "lg:basis-1/3 xl:basis-1/4",
   6: "lg:basis-1/3 xl:basis-1/5",
 };
+
+// The number of cards beside the picture on desktop (same steps as COLUMN_CLASS_WITH_IMAGE).
+const FRAME_CARDS_CLASS: Record<FeaturedProductsProps["columns"], string> = {
+  2: "lg:[--cards:1]",
+  3: "lg:[--cards:2]",
+  4: "lg:[--cards:3]",
+  5: "lg:[--cards:3] xl:[--cards:4]",
+  6: "lg:[--cards:3] xl:[--cards:5]",
+};
+
+// The picture is 2:3 and as tall as a card. A card is its square photo plus about 246px of text,
+// so the width follows from the row's width alone. Never measure the cards: their height depends on it.
+const FRAME_WIDTH_CLASS = "lg:w-[calc((200%/var(--cards)+460px)/(3+2/var(--cards)))]";
 
 const INK = "#0f1f45";
 const STITCH = "#b4c2dc";
@@ -320,17 +325,19 @@ export function FeaturedProducts(props: Partial<FeaturedProductsProps> & { isEdi
           </div>
         </div>
 
-        <div className={cn(image && "grid gap-4", image && IMAGE_GRID_CLASS[columns])}>
+        <div className={cn(image && "flex flex-col gap-4 lg:flex-row")}>
         {/* Not shown on phones. Above the products on a tablet; on desktop it takes the height of the cards without stretching them. */}
         {image ? (
-          <div className="relative hidden overflow-hidden border bg-white sm:block sm:aspect-[21/9] lg:aspect-auto" style={{ borderColor: LINE, borderRadius: cardRadius }}>
+          <div
+            className={cn("relative hidden shrink-0 overflow-hidden border bg-white sm:mx-auto sm:block sm:aspect-[2/3] sm:w-80 lg:mx-0 lg:mb-1 lg:aspect-auto", FRAME_WIDTH_CLASS, FRAME_CARDS_CLASS[columns])}
+            style={{ borderColor: LINE, borderRadius: cardRadius }}>
             {/* Goes to the block's category, unless another link was typed in the builder. */}
             <Link
               href={imageHref?.trim() || viewAllHref}
               onClick={guardClick}
               aria-label={imageAlt || title}
               className="absolute inset-0 block cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px]">
-              <OptimizedImage src={image} alt={imageAlt} fill sizes="(min-width: 1024px) 25vw, 100vw" className="object-cover" />
+              <OptimizedImage src={image} alt={imageAlt} fill sizes="(min-width: 1024px) 340px, 320px" className="object-cover" />
             </Link>
           </div>
         ) : null}
@@ -338,7 +345,7 @@ export function FeaturedProducts(props: Partial<FeaturedProductsProps> & { isEdi
         {/* Carousel */}
         <div
           ref={emblaRef}
-          className="-mx-1 min-w-0 overflow-hidden px-1 pb-1"
+          className="-mx-1 min-w-0 flex-1 overflow-hidden px-1 pb-1"
           role="region"
           aria-roledescription="carousel"
           aria-label={title}>

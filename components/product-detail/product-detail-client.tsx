@@ -42,7 +42,7 @@ import { FollowButton } from "./follow-button";
 import { FavoriteButton } from "@/components/favorite-button";
 import { QuoteRequest } from "@/components/product-detail/quote-request";
 import { getProductById, getProducts } from "@/lib/api/products";
-import { toast } from "sonner";
+import { cartToast } from "@/components/shared/cart-toast";
 import { getClientSession, subscribeToClientSession, type ClientSession } from "@/lib/client-auth";
 
 import "./product.css";
@@ -605,7 +605,7 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
     );
   const handleAdd = () => {
     addToCart();
-    toast.success("Ajouté au panier", { description: `${effectiveQuantity} × ${product.title}` });
+    cartToast({ detail: `${effectiveQuantity} × ${product.title}`, image: product.images?.[selectedImageIndex] ?? product.images?.[0] });
     setJustAdded(true);
     window.setTimeout(() => setJustAdded(false), 1800);
   };

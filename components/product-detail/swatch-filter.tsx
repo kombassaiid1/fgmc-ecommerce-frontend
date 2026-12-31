@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { PiMagnifyingGlassBold as Search, PiMinusBold as Minus, PiPlusBold as Plus, PiShoppingCartSimpleDuotone as Cart } from "react-icons/pi";
-import { toast } from "sonner";
+import { cartToast } from "@/components/shared/cart-toast";
 
 import { OptimizedImage } from "@/components/shared/optimized-image";
 import { apiFetch, getImageUrl } from "@/lib/api";
@@ -107,7 +107,7 @@ export function SwatchFilter({ categorySlug, currentProductId }: Props) {
         quantities[product.id],
       );
     }
-    toast.success("Ajouté au panier", { description: `${pickedCount} article${pickedCount > 1 ? "s" : ""}, ${picked.length} couleur${picked.length > 1 ? "s" : ""}` });
+    cartToast({ detail: `${pickedCount} article${pickedCount > 1 ? "s" : ""}, ${picked.length} couleur${picked.length > 1 ? "s" : ""}`, image: picked[0]?.image });
     setQuantities({});
   };
 

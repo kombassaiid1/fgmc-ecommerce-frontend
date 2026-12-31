@@ -4,6 +4,7 @@ import { useMemo, type MouseEvent } from "react";
 import Link from "next/link";
 import { ArrowRight, Minus, Package, Plus } from "lucide-react";
 import { toast } from "sonner";
+import { cartToast } from "@/components/shared/cart-toast";
 
 import { FavoriteButton } from "@/components/favorite-button";
 import { OptimizedImage } from "@/components/shared/optimized-image";
@@ -254,7 +255,7 @@ export function ProductCard({
         },
         1,
       );
-      toast.success("Ajouté au panier", { description: product.title });
+      cartToast({ detail: product.title, image: product.images?.[0] });
       return;
     }
     setItemQty(key, quantity + 1);

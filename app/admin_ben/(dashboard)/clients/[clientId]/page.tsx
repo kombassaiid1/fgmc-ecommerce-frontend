@@ -1,14 +1,17 @@
 "use client";
 
-import { type ReactNode, use, useEffect, useState } from "react";
+import { type ReactNode, use, useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Badge, Banner, Button, Card, Spinner, Text, TextField } from "@shopify/polaris";
-import { ArrowLeft, Eye, ExternalLink, Mail, MapPin, MessageSquare, Pencil, ShoppingBasket, ShoppingCart, Tag, User, Package } from "lucide-react";
+import { ArrowLeft, ChevronRight, ExternalLink, Loader2, Mail, MapPin, MessageSquare, NotebookPen, Package, Pencil, Phone, ShoppingBag, ShoppingCart, Tag, UserRound } from "lucide-react";
 import { useAdminSession } from "@/components/admin/admin-session";
 import { getAdminClientOverview, openClientAccount, saveAdminClientNote } from "@/lib/api/admin-clients";
 import { useOrderStates } from "@/lib/use-order-states";
+import { pmFonts } from "../../products/fonts";
 import { ClientEditModal } from "../client-edit-modal";
+import "../../products/products-table.css";
+import "../clients.css";
+import "./client-sheet.css";
 
 const euro = (value: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(value);
 
@@ -28,32 +31,27 @@ const PAYMENT_LABELS: Record<string, string> = { COD: "Paiement à la livraison"
 
 function Section({ icon, title, count, action, children }: { icon: ReactNode; title: string; count?: number; action?: ReactNode; children: ReactNode }) {
   return (
-    <Card padding="0">
-      <div className="flex items-center justify-between gap-3 border-b border-[#e3e8ee] px-4 py-3">
-        <div className="flex items-center gap-2.5 text-[#363a41]">
-          <span className="text-[#6c868e]" aria-hidden="true">{icon}</span>
-          <h2 className="text-base font-semibold">{title}</h2>
-          {count !== undefined ? <span className="rounded bg-[#25b9d7] px-1.5 text-xs font-bold leading-5 text-white">{count}</span> : null}
-        </div>
+    <section className="cs-card" aria-label={title}>
+      <header>
+        <span aria-hidden="true">{icon}</span>
+        <h2>{title}</h2>
+        {count !== undefined ? <em>{count}</em> : null}
         {action}
-      </div>
-      <div className="px-4 py-3">{children}</div>
-    </Card>
+      </header>
+      <div className="cs-body">{children}</div>
+    </section>
   );
 }
 
-const th = "border-b-2 border-[#25b9d7] px-2 py-2 text-left text-xs font-semibold text-[#363a41]";
-const td = "border-b border-[#e3e8ee] px-2 py-2 text-sm text-[#363a41]";
-
 function Empty({ children }: { children: ReactNode }) {
-  return <p className="py-5 text-center text-sm text-[#6c868e]">{children}</p>;
+  return <p className="cs-empty">{children}</p>;
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[minmax(0,10rem)_1fr] gap-4 py-1.5 text-sm">
-      <dt className="text-right text-[#6c868e]">{label}</dt>
-      <dd className="min-w-0 break-words text-[#363a41]">{children}</dd>
+    <div>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
     </div>
   );
 }
@@ -71,16 +69,26 @@ export default function AdminClientSheetPage({ params }: { params: Promise<{ cli
   const [noteState, setNoteState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [actionError, setActionError] = useState<string | null>(null);
   const savedNote = query.data?.client.privateNote ?? "";
-  useEffect(() => setNote(savedNote), [savedNote]);
+  // The note on screen follows the saved one when that changes.
+  const [loadedNote, setLoadedNote] = useState("");
+  if (loadedNote !== savedNote) {
+    setLoadedNote(savedNote);
+    setNote(savedNote);
+  }
 
   if (query.isLoading) {
-    return <div className="grid min-h-64 place-items-center"><Spinner accessibilityLabel="Chargement du client" /></div>;
+    return (
+      <div className="cs-wait" role="status">
+        <Loader2 className="pm-spin" aria-hidden="true" />
+        <span className="visually-hidden">Chargement du client</span>
+      </div>
+    );
   }
   if (query.isError || !query.data) {
     return (
-      <div className="space-y-4">
-        <Link href="/admin_ben/clients" className="inline-flex items-center gap-1.5 text-sm text-[#168ca8] hover:underline"><ArrowLeft className="size-4" aria-hidden="true" />Clients</Link>
-        <Banner tone="critical">{query.error instanceof Error ? query.error.message : "Client introuvable."}</Banner>
+      <div className={`pm cs ${pmFonts}`}>
+        <Link href="/admin_ben/clients" className="cs-back"><ArrowLeft aria-hidden="true" />Clients</Link>
+        <p className="pm-alert" role="alert">{query.error instanceof Error ? query.error.message : "Client introuvable."}</p>
       </div>
     );
   }
@@ -110,196 +118,192 @@ export default function AdminClientSheetPage({ params }: { params: Promise<{ cli
     }
   }
 
+  const initials = `${client.firstName.charAt(0)}${client.lastName.charAt(0)}`.toUpperCase() || "?";
+  const figures = [
+    { label: "Commandes valides", value: totals.validCount.toLocaleString("fr-FR") },
+    { label: "Montant total", value: euro(totals.validAmount) },
+    { label: "Panier moyen", value: totals.validCount ? euro(totals.validAmount / totals.validCount) : "—" },
+    { label: "Commandes non valides", value: totals.invalidCount.toLocaleString("fr-FR") },
+  ];
+
   return (
-    <div className="space-y-4">
-      <div>
-        <Link href="/admin_ben/clients" className="inline-flex items-center gap-1.5 text-sm text-[#168ca8] hover:underline"><ArrowLeft className="size-4" aria-hidden="true" />Clients</Link>
-        <h1 className="mt-1 text-2xl font-semibold text-[#363a41]">Informations sur le client {client.firstName.charAt(0)}. {client.lastName.toUpperCase()}</h1>
-      </div>
+    <div className={`pm cs ${pmFonts}`}>
+      <Link href="/admin_ben/clients" className="cs-back"><ArrowLeft aria-hidden="true" />Clients</Link>
 
-      {actionError ? <Banner tone="critical" onDismiss={() => setActionError(null)}>{actionError}</Banner> : null}
-
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <div className="space-y-4">
-          <Section
-            icon={<User className="size-5" />}
-            title={`${fullName} - ${client.email}`}
-            action={canEdit ? <Button icon={<Pencil className="size-4" aria-hidden="true" />} accessibilityLabel="Modifier le client" onClick={() => setEditing(true)} /> : undefined}>
-            <dl>
-              <Row label="Titre de civilité">{title}</Row>
-              <Row label="Âge">{client.age !== null ? `${client.age} ans (date de naissance : ${day(client.birthDate)})` : "—"}</Row>
-              <Row label="Téléphone">{client.phoneNumber ? <a href={`tel:${client.phoneNumber.replace(/\s/g, "")}`} className="text-[#168ca8] hover:underline">{client.phoneNumber}</a> : "—"}</Row>
-              {client.company ? <Row label="Société">{client.company}</Row> : null}
-              {client.numberIdFiscale ? <Row label="Matricule fiscal">{client.numberIdFiscale}</Row> : null}
-              <Row label="Date d’inscription">{dayTime(client.createdAt)}</Row>
-              <Row label="Dernière visite">{dayTime(client.lastVisitAt)}</Row>
-              <Row label="Inscriptions">
-                <span className="flex flex-wrap gap-1.5">
-                  <Badge tone={client.newsletter ? "success" : "critical"}>{`${client.newsletter ? "Oui" : "Non"} · Lettre d’informations`}</Badge>
-                  <Badge tone={client.partnerOffers ? "success" : "critical"}>{`${client.partnerOffers ? "Oui" : "Non"} · Offres partenaires`}</Badge>
-                </span>
-              </Row>
-              <Row label="Dernière mise à jour">{dayTime(client.updatedAt)}</Row>
-              <Row label="État"><Badge tone={client.isActive ? "success" : "critical"}>{client.isActive ? "Activé" : "Désactivé"}</Badge></Row>
-            </dl>
-          </Section>
-
-          <Section icon={<ShoppingBasket className="size-5" />} title="Commandes" count={orders.length}>
-            {orders.length === 0 ? <Empty>Ce client n’a pas encore passé de commande.</Empty> : (
-              <>
-                <div className="mb-3 flex flex-wrap gap-x-8 gap-y-2 rounded border border-[#e3e8ee] px-4 py-3 text-sm">
-                  <span>Commandes valides : <b className="rounded bg-[#70b580] px-1.5 text-white">{totals.validCount}</b> pour un montant total de <b>{euro(totals.validAmount)}</b></span>
-                  <span>Commandes non valides : <b className="rounded bg-[#f54c3e] px-1.5 text-white">{totals.invalidCount}</b></span>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[34rem] border-collapse">
-                    <thead><tr><th className={th}>Réf.</th><th className={th}>Date</th><th className={th}>Paiement</th><th className={th}>État</th><th className={th}>Produits</th><th className={`${th} text-right`}>Total payé</th><th className={th}><span className="sr-only">Actions</span></th></tr></thead>
-                    <tbody>
-                      {orders.map((order) => {
-                        const color = colors[order.etat];
-                        return (
-                          <tr key={order.id}>
-                            <td className={`${td} font-medium`}>{order.reference || `…${order.id.slice(-6)}`}</td>
-                            <td className={`${td} whitespace-nowrap`}>{day(order.createdAt)}</td>
-                            <td className={td}>{order.paymentType || PAYMENT_LABELS[order.paymentMethod] || order.paymentMethod}</td>
-                            <td className={td}>
-                              <span className="inline-block rounded px-2 py-0.5 text-xs font-semibold" style={{ backgroundColor: color?.backgroundColor ?? "#eef1f5", color: color?.textColor ?? "#363a41" }}>{order.etat.replace(/_/g, " ")}</span>
-                            </td>
-                            <td className={td}>{order.itemCount}</td>
-                            <td className={`${td} whitespace-nowrap text-right`}>{euro(order.total)}</td>
-                            <td className={td}><Link href={`/admin_ben/orders/${order.id}`} aria-label={`Voir la commande ${order.reference || order.id}`} title="Voir la commande" className="grid size-8 place-items-center rounded text-[#6c868e] hover:bg-[#f2f5f8] hover:text-[#168ca8]"><Eye className="size-4" aria-hidden="true" /></Link></td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )}
-          </Section>
-
-          <Section icon={<ShoppingCart className="size-5" />} title="Paniers abandonnés" count={carts.length}>
-            {carts.length === 0 ? <Empty>Aucun panier abandonné pour le numéro de ce client.</Empty> : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[28rem] border-collapse">
-                  <thead><tr><th className={th}>Date</th><th className={th}>Produit</th><th className={th}>Qté</th><th className={`${th} text-right`}>Total</th><th className={th}>État</th></tr></thead>
-                  <tbody>
-                    {carts.map((cart) => (
-                      <tr key={cart.id}>
-                        <td className={`${td} whitespace-nowrap`}>{day(cart.createdAt)}</td>
-                        <td className={td}>{cart.productTitle}</td>
-                        <td className={td}>{cart.quantity}</td>
-                        <td className={`${td} whitespace-nowrap text-right`}>{euro(cart.unitPrice * cart.quantity)}</td>
-                        <td className={td}><Badge tone={cart.converted ? "success" : "attention"}>{cart.converted ? "Commandé" : "Abandonné"}</Badge></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Section>
-
-          <Section icon={<Package className="size-5" />} title="Produits achetés" count={products.length}>
-            {products.length === 0 ? <Empty>Aucun produit acheté.</Empty> : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[24rem] border-collapse">
-                  <thead><tr><th className={th}>Dernier achat</th><th className={th}>Nom</th><th className={`${th} text-right`}>Quantité</th></tr></thead>
-                  <tbody>
-                    {products.map((product, index) => (
-                      <tr key={`${product.title}-${index}`}>
-                        <td className={`${td} whitespace-nowrap`}>{day(product.lastAt)}</td>
-                        <td className={td}>{product.title}{product.variantLabel ? <span className="text-[#6c868e]"> · {product.variantLabel}</span> : null}</td>
-                        <td className={`${td} text-right`}>{product.quantity}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Section>
+      <header className="cs-hero">
+        <span className="cs-avatar" aria-hidden="true">{initials}</span>
+        <div className="cs-identity">
+          <h1>{title === "Autre" ? "" : `${title} `}{fullName || client.email}</h1>
+          <p>
+            <a href={`mailto:${client.email}`}>{client.email}</a>
+            {client.phoneNumber ? <a href={`tel:${client.phoneNumber.replace(/\s/g, "")}`}><Phone aria-hidden="true" />{client.phoneNumber}</a> : null}
+          </p>
+          <ul>
+            <li data-on={client.isActive}>{client.isActive ? "Compte activé" : "Compte désactivé"}</li>
+            <li data-on={client.newsletter}>{client.newsletter ? "Lettre d’informations" : "Sans lettre d’informations"}</li>
+            <li data-on={client.partnerOffers}>{client.partnerOffers ? "Offres partenaires" : "Sans offres partenaires"}</li>
+          </ul>
         </div>
+        <div className="cs-actions">
+          <Link href={`/admin_ben/email?to=${encodeURIComponent(client.email)}`}><Mail aria-hidden="true" />Écrire</Link>
+          {canEdit ? (
+            <>
+              <button type="button" onClick={() => setEditing(true)}><Pencil aria-hidden="true" />Modifier</button>
+              <button type="button" className="is-main" disabled={!client.isActive} title={`Ouvre la boutique dans un nouvel onglet avec la session de ${fullName}.`} onClick={() => void loginAs()}>
+                <ExternalLink aria-hidden="true" />Se connecter en tant que ce client
+              </button>
+            </>
+          ) : null}
+        </div>
+      </header>
 
-        <div className="space-y-4">
-          <Section icon={<Pencil className="size-5" />} title="Note privée">
-            <div className="mb-3 rounded border border-[#25b9d7] bg-[#f4fbfd] px-3 py-2.5 text-sm text-[#363a41]">Cette note sera visible par tous les employés, mais pas par le client.</div>
-            <TextField
-              label="Note privée"
-              labelHidden
-              multiline={3}
-              autoComplete="off"
-              placeholder="Ajoutez une note concernant ce client. Elle ne sera visible que par vous."
-              value={note}
-              disabled={!canEdit}
-              onChange={(value) => { setNote(value); setNoteState("idle"); }}
-              maxLength={4000}
-            />
-            {canEdit ? (
-              <div className="mt-3 flex items-center justify-end gap-3">
-                {noteState === "saved" ? <span className="text-sm text-[#2e7d4f]" role="status">Note enregistrée.</span> : null}
-                {noteState === "error" ? <span className="text-sm text-[#c0392b]" role="alert">Enregistrement impossible.</span> : null}
-                <Button variant="primary" loading={noteState === "saving"} disabled={note === savedNote} onClick={() => void saveNote()}>Enregistrer</Button>
-              </div>
-            ) : null}
+      {actionError ? <p className="pm-alert" role="alert">{actionError}</p> : null}
+
+      <dl className="cl-figures">
+        {figures.map((figure) => (
+          <div key={figure.label}>
+            <dt>{figure.label}</dt>
+            <dd>{figure.value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="cs-columns">
+        <div>
+          <Section icon={<ShoppingBag />} title="Commandes" count={orders.length}>
+            {orders.length === 0 ? <Empty>Ce client n’a pas encore passé de commande.</Empty> : (
+              <ul className="cs-list">
+                {orders.map((order) => {
+                  const color = colors[order.etat];
+                  return (
+                    <li key={order.id}>
+                      <Link href={`/admin_ben/orders/${order.id}`} className="cs-line is-link">
+                        <span className="cs-grow">
+                          <strong>{order.reference || `…${order.id.slice(-6)}`}</strong>
+                          <small>{day(order.createdAt)} · {order.itemCount} produit{order.itemCount > 1 ? "s" : ""} · {order.paymentType || PAYMENT_LABELS[order.paymentMethod] || order.paymentMethod}</small>
+                        </span>
+                        <span className="cs-state" style={{ backgroundColor: color?.backgroundColor, color: color?.textColor }}>{order.etat.replace(/_/g, " ")}</span>
+                        <b className="cs-amount">{euro(order.total)}</b>
+                        <ChevronRight aria-hidden="true" />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </Section>
 
-          <Section icon={<MessageSquare className="size-5" />} title="Messages" count={messages.length}>
-            {messages.length === 0 ? <Empty>{fullName} ne vous a jamais contacté.</Empty> : (
-              <ul className="divide-y divide-[#e3e8ee]">
-                {messages.map((message) => (
-                  <li key={message.id} className="py-2.5 text-sm">
-                    <div className="flex items-center justify-between gap-3 text-xs text-[#6c868e]"><span>{dayTime(message.createdAt)}</span>{!message.isRead ? <Badge tone="attention">Non lu</Badge> : null}</div>
-                    <p className="mt-0.5 font-medium text-[#363a41]">{message.subject || "Sans objet"}</p>
-                    <p className="line-clamp-2 text-[#6c868e]">{message.message}</p>
+          <Section icon={<Package />} title="Produits achetés" count={products.length}>
+            {products.length === 0 ? <Empty>Aucun produit acheté.</Empty> : (
+              <ul className="cs-list">
+                {products.map((product, index) => (
+                  <li key={`${product.title}-${index}`} className="cs-line">
+                    <span className="cs-grow">
+                      <strong>{product.title}</strong>
+                      <small>{product.variantLabel ? `${product.variantLabel} · ` : ""}Dernier achat le {day(product.lastAt)}</small>
+                    </span>
+                    <b className="cs-amount">× {product.quantity}</b>
                   </li>
                 ))}
               </ul>
             )}
-            <div className="mt-2 flex justify-end">
-              <Link href={`/admin_ben/email?to=${encodeURIComponent(client.email)}`} className="inline-flex items-center gap-1.5 text-sm text-[#168ca8] hover:underline"><Mail className="size-4" aria-hidden="true" />Écrire à ce client</Link>
-            </div>
           </Section>
 
-          <Section icon={<Tag className="size-5" />} title="Bons de réduction" count={coupons.length}>
-            {coupons.length === 0 ? <Empty>{fullName} n’a pas utilisé de bon de réduction.</Empty> : (
-              <ul className="divide-y divide-[#e3e8ee]">
-                {coupons.map((coupon) => (
-                  <li key={coupon.code} className="flex items-center justify-between py-2 text-sm"><span className="font-mono font-semibold">{coupon.code}</span><span className="text-[#6c868e]">{coupon.uses} commande{coupon.uses > 1 ? "s" : ""}</span></li>
+          <Section icon={<ShoppingCart />} title="Paniers abandonnés" count={carts.length}>
+            {carts.length === 0 ? <Empty>Aucun panier abandonné pour le numéro de ce client.</Empty> : (
+              <ul className="cs-list">
+                {carts.map((cart) => (
+                  <li key={cart.id} className="cs-line">
+                    <span className="cs-grow">
+                      <strong>{cart.productTitle}</strong>
+                      <small>{day(cart.createdAt)} · quantité {cart.quantity}</small>
+                    </span>
+                    <span className={cart.converted ? "cs-tag is-good" : "cs-tag is-warn"}>{cart.converted ? "Commandé" : "Abandonné"}</span>
+                    <b className="cs-amount">{euro(cart.unitPrice * cart.quantity)}</b>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+        </div>
+
+        <div>
+          <Section icon={<UserRound />} title="Informations">
+            <dl className="cs-facts">
+              <Row label="Titre de civilité">{title}</Row>
+              <Row label="Âge">{client.age !== null ? `${client.age} ans (né(e) le ${day(client.birthDate)})` : "—"}</Row>
+              {client.company ? <Row label="Société">{client.company}</Row> : null}
+              {client.numberIdFiscale ? <Row label="Matricule fiscal">{client.numberIdFiscale}</Row> : null}
+              <Row label="Inscription">{dayTime(client.createdAt)}</Row>
+              <Row label="Dernière visite">{dayTime(client.lastVisitAt)}</Row>
+              <Row label="Mise à jour">{dayTime(client.updatedAt)}</Row>
+            </dl>
+          </Section>
+
+          <Section icon={<NotebookPen />} title="Note privée">
+            <textarea
+              className="pm-input cs-note"
+              rows={3}
+              maxLength={4000}
+              aria-label="Note privée"
+              placeholder="Visible par les employés, jamais par le client."
+              value={note}
+              disabled={!canEdit}
+              onChange={(event) => { setNote(event.target.value); setNoteState("idle"); }}
+            />
+            {canEdit ? (
+              <div className="cs-save">
+                {noteState === "saved" ? <span role="status">Note enregistrée.</span> : null}
+                {noteState === "error" ? <span className="is-error" role="alert">Enregistrement impossible.</span> : null}
+                <button type="button" disabled={note === savedNote || noteState === "saving"} onClick={() => void saveNote()}>
+                  {noteState === "saving" ? <Loader2 className="pm-spin" aria-hidden="true" /> : null}
+                  Enregistrer
+                </button>
+              </div>
+            ) : null}
+          </Section>
+
+          <Section icon={<MapPin />} title="Adresses" count={addresses.length}>
+            {addresses.length === 0 ? <Empty>Aucune adresse enregistrée.</Empty> : (
+              <ul className="cs-list">
+                {addresses.map((address) => (
+                  <li key={address.id} className="cs-line">
+                    <span className="cs-grow">
+                      <strong>{address.street}</strong>
+                      <small>{[[address.zipCode, address.City].filter(Boolean).join(" "), address.state, address.country].filter(Boolean).join(", ")}</small>
+                    </span>
+                  </li>
                 ))}
               </ul>
             )}
           </Section>
 
-          <Section icon={<MapPin className="size-5" />} title="Adresses" count={addresses.length}>
-            {addresses.length === 0 ? <Empty>Aucune adresse enregistrée.</Empty> : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[26rem] border-collapse">
-                  <thead><tr><th className={th}>Nom</th><th className={th}>Adresse</th><th className={th}>Pays</th><th className={th}>Téléphone</th></tr></thead>
-                  <tbody>
-                    {addresses.map((address) => (
-                      <tr key={address.id}>
-                        <td className={td}>{fullName}</td>
-                        <td className={td}>{[address.street, [address.zipCode, address.City].filter(Boolean).join(" "), address.state].filter(Boolean).join(", ")}</td>
-                        <td className={td}>{address.country}</td>
-                        <td className={`${td} whitespace-nowrap`}>{client.phoneNumber || "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+          <Section icon={<MessageSquare />} title="Messages" count={messages.length}>
+            {messages.length === 0 ? <Empty>{fullName} ne vous a jamais contacté.</Empty> : (
+              <ul className="cs-list">
+                {messages.map((message) => (
+                  <li key={message.id} className="cs-message">
+                    <small>{dayTime(message.createdAt)}{!message.isRead ? <span className="cs-tag is-warn">Non lu</span> : null}</small>
+                    <strong>{message.subject || "Sans objet"}</strong>
+                    <p>{message.message}</p>
+                  </li>
+                ))}
+              </ul>
             )}
           </Section>
 
-          {canEdit ? (
-            <Card>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <Text as="h2" variant="headingSm">Se connecter en tant que ce client</Text>
-                  <Text as="p" tone="subdued">Ouvre la boutique dans un nouvel onglet avec la session de {fullName}.</Text>
-                </div>
-                <Button icon={<ExternalLink className="size-4" aria-hidden="true" />} disabled={!client.isActive} onClick={() => void loginAs()}>Se connecter</Button>
-              </div>
-            </Card>
-          ) : null}
+          <Section icon={<Tag />} title="Bons de réduction" count={coupons.length}>
+            {coupons.length === 0 ? <Empty>{fullName} n’a pas utilisé de bon de réduction.</Empty> : (
+              <ul className="cs-list">
+                {coupons.map((coupon) => (
+                  <li key={coupon.code} className="cs-line">
+                    <code className="cs-grow">{coupon.code}</code>
+                    <small>{coupon.uses} commande{coupon.uses > 1 ? "s" : ""}</small>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
         </div>
       </div>
 

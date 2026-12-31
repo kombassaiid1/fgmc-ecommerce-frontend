@@ -10,6 +10,7 @@ import { getClientSession, subscribeToClientSession, type ClientSession } from "
 import { useCartStore } from "@/lib/stores/cart-store";
 
 import "../account.css";
+import { AccountTabs } from "../account-tabs";
 import "./reductions.css";
 
 let cachedSession: ClientSession | null = null;
@@ -104,13 +105,7 @@ export function ReductionsClient() {
   return (
     <main className="ac">
       <div className="ac-wrap">
-        <nav aria-label="Fil d’Ariane" className="ac-crumbs">
-          <Link href="/">Accueil</Link>
-          <span aria-hidden="true">/</span>
-          <Link href="/mon-compte">Mon compte</Link>
-          <span aria-hidden="true">/</span>
-          <span aria-current="page">Bons de réduction</span>
-        </nav>
+        <AccountTabs />
 
         <header className="ac-hero rd-hero">
           <div>

@@ -1,0 +1,81 @@
+/*
+ * The account's front page: one screen. A navy stitched card for who you are, the last order on one line,
+ * and every part of the account as a short row. Colours come from account.css.
+ */
+.ac .mc-wrap { max-width: 1040px; padding-bottom: 28px; }
+.ac .mc-wrap .ac-crumbs { padding: 12px 0 10px; font-size: 0.8125rem; }
+.mc { display: grid; gap: 14px; }
+@media (min-width: 860px) { .mc { grid-template-columns: 248px minmax(0, 1fr); } }
+
+.mc-card {
+  display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 12px; border-radius: 18px; padding: 20px;
+  background: var(--ac-ink); color: #fff; outline: 1px dashed rgba(255, 255, 255, 0.28); outline-offset: -7px;
+}
+.mc-avatar {
+  display: grid; width: 46px; height: 46px; flex: none; place-items: center; border-radius: 50%; background: #fff; color: var(--ac-ink);
+  font-size: 0.9375rem; font-weight: 700; box-shadow: 0 0 0 2px var(--ac-ink), 0 0 0 3.5px var(--ac-red);
+}
+.mc-who { min-width: 0; flex: 1; }
+.mc-hello { margin: 0; font-size: 0.75rem; color: rgba(255, 255, 255, 0.7); }
+.ac h1.mc-name { margin: 0 !important; font-size: 1.25rem !important; font-weight: 600 !important; line-height: 1.25 !important; color: #fff; overflow-wrap: anywhere; }
+.mc-email { margin: 0; font-size: 0.75rem; color: rgba(255, 255, 255, 0.7); overflow-wrap: anywhere; }
+.mc-facts { display: grid; width: 100%; gap: 0; margin: 4px 0 0; }
+.mc-facts div { display: flex; justify-content: space-between; gap: 12px; border-top: 1px dashed rgba(255, 255, 255, 0.22); padding: 8px 0; font-size: 0.8125rem; }
+.mc-facts dt { color: rgba(255, 255, 255, 0.65); }
+.mc-facts dd { margin: 0; text-align: right; font-weight: 600; }
+.mc-logout {
+  display: inline-flex; width: 100%; min-height: 40px; cursor: pointer; align-items: center; justify-content: center; gap: 8px; border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 999px; background: none; font: inherit; font-size: 0.8125rem; font-weight: 600; color: #fff; transition: background 0.15s, border-color 0.15s;
+}
+@media (min-width: 860px) { .mc-logout { margin-top: auto; } }
+.mc-logout:hover { border-color: var(--ac-red); background: var(--ac-red); }
+.mc-card button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.mc-main { display: grid; min-width: 0; align-content: start; gap: 10px; }
+.mc-last { border-radius: 16px; background: #fff; padding: 14px 16px; box-shadow: 0 0 0 1px var(--ac-line); }
+.ac h2.mc-title { margin: 0 0 8px !important; font-size: 0.75rem !important; font-weight: 600 !important; color: var(--ac-muted); }
+.mc-order { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.mc-order > :first-child { min-width: 0; flex: 1 1 200px; }
+.mc-order-date { margin: 0; font-size: 0.9375rem; font-weight: 600; }
+.mc-note { margin: 0; font-size: 0.8125rem; color: var(--ac-muted); }
+.mc-status { border-radius: 999px; background: #e3effc; padding: 3px 11px; font-size: 0.75rem; font-weight: 600; color: var(--ac-blue); }
+.mc-total { font-size: 1.0625rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ac .mc-btn {
+  display: inline-flex; min-height: 40px; align-items: center; gap: 7px; border-radius: 999px; background: var(--ac-ink); padding: 0 18px;
+  font-size: 0.8125rem; font-weight: 600; color: #fff; text-decoration: none; transition: background 0.15s;
+}
+.ac .mc-btn:hover { background: var(--ac-blue); }
+
+.mc-rooms { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 560px) { .mc-rooms { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.mc-room {
+  display: flex; height: 100%; min-height: 60px; align-items: center; gap: 12px; border-radius: 14px; background: #fff; padding: 9px 14px 9px 10px;
+  color: var(--ac-ink); text-decoration: none; box-shadow: 0 0 0 1px var(--ac-line); transition: box-shadow 0.15s, background 0.15s;
+}
+a.mc-room:hover { box-shadow: 0 0 0 1px var(--ac-blue), 0 12px 22px -18px rgba(11, 31, 77, 0.6); }
+.mc-icon { display: grid; width: 40px; height: 40px; flex: none; place-items: center; border-radius: 11px; background: #eef2f9; color: var(--ac-blue); transition: background 0.15s, color 0.15s; }
+.mc-icon svg { width: 21px; height: 21px; }
+a.mc-room:hover .mc-icon { background: var(--ac-ink); color: #fff; }
+.mc-text { display: grid; min-width: 0; flex: 1; }
+.mc-text strong { font-size: 0.875rem; font-weight: 600; line-height: 1.3; }
+.mc-text small { font-size: 0.75rem; color: var(--ac-muted); }
+.mc-count { min-width: 24px; border-radius: 999px; background: #eef2f9; padding: 1px 8px; text-align: center; font-size: 0.75rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mc-go { width: 13px; height: 13px; flex: none; color: var(--ac-muted); }
+.mc-logout svg, .mc-btn svg { width: 14px; height: 14px; }
+.mc-room.is-soon { background: transparent; box-shadow: none; border: 1px dashed #b6c3da; }
+.mc-room.is-soon .mc-icon, .mc-room.is-soon strong { color: var(--ac-muted); }
+.mc-soon { font-size: 0.75rem; font-weight: 600; color: var(--ac-muted); }
+.mc-room.is-help { background: transparent; }
+
+@media (prefers-reduced-motion: reduce) { .mc-logout, .mc-btn, .mc-room, .mc-icon { transition: none; } }
+
+/* No forced full-screen height: the page ends where its content does. */
+.ac:has(.mc) { min-height: 0; }
+
+/* On a phone the card is a single strip: who you are, and a round button to sign out. */
+@media (max-width: 559px) {
+  .mc-card { flex-wrap: nowrap; align-items: center; padding: 16px; }
+  .mc-facts { display: none; }
+  .mc-logout { width: 40px; flex: none; gap: 0; font-size: 0; }
+  .mc-logout svg { width: 17px; height: 17px; }
+}

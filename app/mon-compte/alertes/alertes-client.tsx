@@ -11,6 +11,7 @@ import { getMyAlerts, unfollowProduct, type AlertStatus, type ProductAlert } fro
 import { getClientSession, subscribeToClientSession } from "@/lib/client-auth";
 
 import "../account.css";
+import { AccountTabs } from "../account-tabs";
 import "./alertes.css";
 
 const tokenSnapshot = () => getClientSession()?.token ?? "";
@@ -69,13 +70,7 @@ export function AlertesClient() {
   return (
     <main className="ac">
       <div className="ac-wrap">
-        <nav aria-label="Fil d’Ariane" className="ac-crumbs">
-          <Link href="/">Accueil</Link>
-          <span aria-hidden="true">/</span>
-          <Link href="/mon-compte">Mon compte</Link>
-          <span aria-hidden="true">/</span>
-          <span aria-current="page">Mes alertes</span>
-        </nav>
+        <AccountTabs />
 
         <header className="ac-hero al-hero">
           <div>

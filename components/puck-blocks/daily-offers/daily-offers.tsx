@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import useEmblaCarousel from "embla-carousel-react";
 import { ChevronLeft, ChevronRight, Minus, Package, Plus, ShoppingCart } from "lucide-react";
-import { toast } from "sonner";
+import { cartToast } from "@/components/shared/cart-toast";
 
 import { ProductCardGallery } from "@/components/product-card-gallery";
 import { getImageUrl } from "@/lib/api";
@@ -494,7 +494,7 @@ function OfferCard({
       },
       1,
     );
-    toast.success("Ajouté au panier", { description: product.title });
+    cartToast({ detail: product.title, image: product.images?.[0] });
   };
 
   const change = (next: number) => {

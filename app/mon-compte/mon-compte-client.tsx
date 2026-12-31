@@ -7,13 +7,12 @@ import type { ComponentType } from "react";
 import {
   PiArrowRightBold,
   PiBellRingingDuotone,
-  PiBuildingsDuotone,
+  PiCaretRightBold,
   PiHeadsetDuotone,
   PiHeartDuotone,
   PiMapPinAreaDuotone,
   PiPackageDuotone,
   PiReceiptDuotone,
-  PiSealCheckDuotone,
   PiSignOutBold,
   PiTicketDuotone,
   PiUserCircleDuotone,
@@ -23,33 +22,27 @@ import { getClientAddresses, getMyOrders, type OrderListItem } from "@/lib/api/o
 import { clearClientSession, getClientSession, subscribeToClientSession, type ClientSession } from "@/lib/client-auth";
 
 import "./account.css";
+import "./overview.css";
 
-type Tone = "blue" | "red" | "green" | "amber";
-
-type AccountRoom = {
+type Room = {
   id: string;
   title: string;
   description: string;
+  /** No page yet: shown, but not as a link, so no one lands on a dead end. */
   href: string | null;
   icon: ComponentType<{ className?: string }>;
-  tone: Tone;
-  /** Which figure to show as a badge on the tag. */
+  /** Which figure to show at the end of the row. */
   badge?: "orders" | "addresses";
-  cta: string;
 };
 
-/** The rooms of the account. The ones without a page yet are shown, but not as links, so no one lands on a dead end. */
-const PURCHASES: AccountRoom[] = [
-  { id: "commandes", title: "Mes commandes", description: "Suivi, factures et achats passés.", href: "/mon-compte/commandes", icon: PiPackageDuotone, tone: "blue", badge: "orders", cta: "Voir mes commandes" },
-  { id: "avoirs", title: "Avoirs", description: "Les crédits disponibles sur votre compte.", href: null, icon: PiReceiptDuotone, tone: "green", cta: "" },
-  { id: "reductions", title: "Bons de réduction", description: "Vos codes actifs et avantages client.", href: "/mon-compte/reductions", icon: PiTicketDuotone, tone: "red", cta: "Voir mes codes" },
-  { id: "favoris", title: "Mes favoris", description: "Les produits que vous avez mis de côté.", href: "/favoris", icon: PiHeartDuotone, tone: "red", cta: "Voir mes favoris" },
-  { id: "alertes", title: "Mes alertes", description: "Disponibilités et baisses de prix des produits suivis.", href: "/mon-compte/alertes", icon: PiBellRingingDuotone, tone: "amber", cta: "Voir mes alertes" },
-];
-
-const PROFILE: AccountRoom[] = [
-  { id: "informations", title: "Mes informations", description: "Identité, e-mail et mot de passe.", href: "/mon-compte/informations", icon: PiUserCircleDuotone, tone: "blue", cta: "Modifier" },
-  { id: "adresses", title: "Mes adresses", description: "Vos adresses de livraison et de facturation.", href: "/mon-compte/adresses", icon: PiMapPinAreaDuotone, tone: "red", badge: "addresses", cta: "Gérer mes adresses" },
+const ROOMS: Room[] = [
+  { id: "commandes", title: "Mes commandes", description: "Suivi et factures", href: "/mon-compte/commandes", icon: PiPackageDuotone, badge: "orders" },
+  { id: "informations", title: "Mes informations", description: "Identité, e-mail, mot de passe", href: "/mon-compte/informations", icon: PiUserCircleDuotone },
+  { id: "adresses", title: "Mes adresses", description: "Livraison et facturation", href: "/mon-compte/adresses", icon: PiMapPinAreaDuotone, badge: "addresses" },
+  { id: "favoris", title: "Mes favoris", description: "Produits mis de côté", href: "/favoris", icon: PiHeartDuotone },
+  { id: "alertes", title: "Mes alertes", description: "Stock et baisses de prix", href: "/mon-compte/alertes", icon: PiBellRingingDuotone },
+  { id: "reductions", title: "Bons de réduction", description: "Vos codes actifs", href: "/mon-compte/reductions", icon: PiTicketDuotone },
+  { id: "avoirs", title: "Avoirs", description: "Vos crédits", href: null, icon: PiReceiptDuotone },
 ];
 
 function getServerSessionSnapshot() {
@@ -163,139 +156,104 @@ export function MonCompteClient() {
   const user = session.user;
   const loaded = overview !== null;
   const last = overview?.last ?? null;
-  const countOf = (badge?: "orders" | "addresses") => (badge === "orders" ? overview?.orders : badge === "addresses" ? overview?.addresses : null);
+  const countOf = (badge?: Room["badge"]) => {
+    if (badge === "orders") return overview?.orders == null ? null : `${overview.orders}${overview.moreOrders ? "+" : ""}`;
+    return badge === "addresses" ? (overview?.addresses ?? null) : null;
+  };
   const sinceDate = user?.createdAt ? formatDate(user.createdAt, { month: "long", year: "numeric" }) : "";
 
   return (
     <main className="ac">
-      <div className="ac-wrap">
+      <div className="ac-wrap mc-wrap">
         {crumbs}
 
-        {/* ------------------------------------------------------------ the mat */}
-        <section className="ac-hero" aria-labelledby="ac-name">
-          <div className="ac-hero-top">
-            <div className="ac-id">
-              <span className="ac-avatar" aria-hidden="true">{initials(session)}</span>
-              <div className="min-w-0">
-                <p className="ac-hello">Bonjour</p>
-                <h1 id="ac-name" className="ac-name">{firstName(session) || "à vous"}</h1>
-                {user?.email ? <p className="ac-email">{user.email}</p> : null}
-                <div className="ac-chips">
-                  {user?.company ? <span className="ac-chip"><PiBuildingsDuotone className="size-4" aria-hidden="true" />{user.company}</span> : null}
-                  {sinceDate ? <span className="ac-chip"><PiSealCheckDuotone className="size-4" aria-hidden="true" />Client depuis {sinceDate}</span> : null}
-                </div>
-              </div>
+        <div className="mc">
+          <aside className="mc-card" aria-labelledby="mc-name">
+            <span className="mc-avatar" aria-hidden="true">{initials(session)}</span>
+            <div className="mc-who">
+              <p className="mc-hello">Bonjour</p>
+              <h1 id="mc-name" className="mc-name">{firstName(session) || "à vous"}</h1>
+              {user?.email ? <p className="mc-email">{user.email}</p> : null}
             </div>
-            <button type="button" className="ac-logout" onClick={logout}>
-              <PiSignOutBold className="size-4" aria-hidden="true" />
+            {user?.company || sinceDate ? (
+              <dl className="mc-facts">
+                {user?.company ? <div><dt>Société</dt><dd>{user.company}</dd></div> : null}
+                {sinceDate ? <div><dt>Client depuis</dt><dd>{sinceDate}</dd></div> : null}
+              </dl>
+            ) : null}
+            <button type="button" className="mc-logout" onClick={logout}>
+              <PiSignOutBold aria-hidden="true" />
               Se déconnecter
             </button>
-          </div>
+          </aside>
 
-          <ul className="ac-stats" aria-label="Votre compte en chiffres">
-            <Stat label="Commandes" value={overview?.orders} suffix={overview?.moreOrders ? "+" : ""} loaded={loaded} />
-            <Stat label="Adresses" value={overview?.addresses} loaded={loaded} />
-            <li className="ac-stat">
-              <p className="ac-stat-value">{!loaded ? <span className="ac-skeleton" style={{ width: "6ch" }} /> : last ? formatDate(last.createdAt, { day: "numeric", month: "short" }) : "–"}</p>
-              <p className="ac-stat-label">Dernière commande</p>
-            </li>
-          </ul>
-        </section>
-
-        {/* ------------------------------------------------------------ the last order */}
-        <section className="ac-section" aria-labelledby="ac-last">
-          <h2 id="ac-last" className="ac-title">Ma dernière commande</h2>
-          {!loaded ? (
-            <div className="ac-empty" aria-busy="true"><p>Chargement de votre dernière commande…</p></div>
-          ) : last ? (
-            <article className="ac-ticket">
-              <div className="ac-ticket-main">
-                <p className="ac-ref">Commande n° {last.reference ?? last.id.slice(-8).toUpperCase()}</p>
-                <p className="ac-order-title">{formatDate(last.createdAt)}</p>
-                <span className="ac-status"><i aria-hidden="true" />{sentence(readable(last.etat) || "en cours")}</span>
-                <p className="ac-order-meta">
-                  <span>{orderCount(last.products)} article{orderCount(last.products) > 1 ? "s" : ""}</span>
-                  {last.paymentStatus ? <span>Paiement : {readable(last.paymentStatus)}</span> : null}
-                </p>
-              </div>
-              <div className="ac-ticket-side">
-                <div>
-                  <p className="ac-total-label">Total</p>
-                  <p className="ac-total">{formatEuro(last.total)}</p>
+          <div className="mc-main">
+            <section className="mc-last" aria-labelledby="mc-last">
+              <h2 id="mc-last" className="mc-title">Dernière commande</h2>
+              {!loaded ? (
+                <p className="mc-note" aria-busy="true">Chargement…</p>
+              ) : last ? (
+                <div className="mc-order">
+                  <div>
+                    <p className="mc-order-date">{formatDate(last.createdAt)}</p>
+                    <p className="mc-note">
+                      N° {last.reference ?? last.id.slice(-8).toUpperCase()} · {orderCount(last.products)} article{orderCount(last.products) > 1 ? "s" : ""}
+                      {last.paymentStatus ? ` · Paiement : ${readable(last.paymentStatus)}` : ""}
+                    </p>
+                  </div>
+                  <span className="mc-status">{sentence(readable(last.etat) || "en cours")}</span>
+                  <strong className="mc-total">{formatEuro(last.total)}</strong>
+                  <Link href="/mon-compte/commandes" className="mc-btn">Suivre<PiArrowRightBold aria-hidden="true" /></Link>
                 </div>
-                <Link href="/mon-compte/commandes" className="ac-btn">Suivre mes commandes<PiArrowRightBold className="size-4" aria-hidden="true" /></Link>
-              </div>
-            </article>
-          ) : (
-            <div className="ac-empty">
-              <strong>Pas encore de commande</strong>
-              <p>Quand vous commanderez, le suivi apparaîtra ici.</p>
-              <Link href="/categorie-produit" className="ac-btn is-red">Découvrir la boutique<PiArrowRightBold className="size-4" aria-hidden="true" /></Link>
-            </div>
-          )}
-        </section>
+              ) : (
+                <div className="mc-order">
+                  <p className="mc-note">Pas encore de commande. Le suivi apparaîtra ici.</p>
+                  <Link href="/categorie-produit" className="mc-btn">Voir la boutique<PiArrowRightBold aria-hidden="true" /></Link>
+                </div>
+              )}
+            </section>
 
-        {/* ------------------------------------------------------------ the rooms */}
-        <Rooms title="Mes achats" rooms={PURCHASES} countOf={countOf} />
-        <Rooms title="Mon profil" rooms={PROFILE} countOf={countOf} />
-
-        <aside className="ac-help" aria-label="Aide">
-          <div className="ac-help-text">
-            <span className="ac-help-icon" aria-hidden="true"><PiHeadsetDuotone className="size-7" /></span>
-            <p>
-              <strong>Une question sur votre compte ou une commande ?</strong>
-              <span className="sub">Notre équipe vous répond avec une proposition claire.</span>
-            </p>
+            <nav aria-label="Rubriques de mon compte">
+              <ul className="mc-rooms">
+                {ROOMS.map((room) => {
+                  const Icon = room.icon;
+                  const count = countOf(room.badge);
+                  const inner = (
+                    <>
+                      <span className="mc-icon" aria-hidden="true"><Icon /></span>
+                      <span className="mc-text">
+                        <strong>{room.title}</strong>
+                        <small>{room.description}</small>
+                      </span>
+                      {!room.href ? <span className="mc-soon">Bientôt</span> : (
+                        <>
+                          {count != null ? <span className="mc-count">{count}</span> : null}
+                          <PiCaretRightBold className="mc-go" aria-hidden="true" />
+                        </>
+                      )}
+                    </>
+                  );
+                  return (
+                    <li key={room.id}>
+                      {room.href ? <Link href={room.href} className="mc-room">{inner}</Link> : <div className="mc-room is-soon">{inner}</div>}
+                    </li>
+                  );
+                })}
+                <li>
+                  <Link href="/informations" className="mc-room is-help">
+                    <span className="mc-icon" aria-hidden="true"><PiHeadsetDuotone /></span>
+                    <span className="mc-text">
+                      <strong>Besoin d’aide ?</strong>
+                      <small>Nous contacter</small>
+                    </span>
+                    <PiCaretRightBold className="mc-go" aria-hidden="true" />
+                  </Link>
+                </li>
+              </ul>
+            </nav>
           </div>
-          <Link href="/informations" className="ac-btn is-line">Nous contacter</Link>
-        </aside>
+        </div>
       </div>
     </main>
-  );
-}
-
-function Stat({ label, value, suffix = "", loaded }: { label: string; value: number | null | undefined; suffix?: string; loaded: boolean }) {
-  return (
-    <li className="ac-stat">
-      <p className="ac-stat-value">{!loaded ? <span className="ac-skeleton" /> : value == null ? "–" : `${value}${suffix}`}</p>
-      <p className="ac-stat-label">{label}</p>
-    </li>
-  );
-}
-
-function Rooms({ title, rooms, countOf }: { title: string; rooms: AccountRoom[]; countOf: (badge?: "orders" | "addresses") => number | null | undefined }) {
-  const headingId = `ac-${title.replace(/\W+/g, "-").toLowerCase()}`;
-  return (
-    <section className="ac-section" aria-labelledby={headingId}>
-      <h2 id={headingId} className="ac-title">{title}</h2>
-      <ul className="ac-grid">
-        {rooms.map((room) => {
-          const Icon = room.icon;
-          const count = countOf(room.badge);
-          const inner = (
-            <>
-              <div className="ac-tag-head">
-                <span className="ac-tag-icon" aria-hidden="true"><Icon className="size-7" /></span>
-                {room.href ? (count != null ? <span className="ac-count" aria-label={`${count}`}>{count}</span> : null) : <span className="ac-soon">Bientôt</span>}
-              </div>
-              <div>
-                <h3 className="ac-tag-title">{room.title}</h3>
-                <p className="ac-tag-text">{room.description}</p>
-              </div>
-              {room.href ? <span className="ac-tag-go">{room.cta}<PiArrowRightBold className="size-4" aria-hidden="true" /></span> : null}
-            </>
-          );
-          return (
-            <li key={room.id}>
-              {room.href ? (
-                <Link href={room.href} className={`ac-tag is-${room.tone}`}>{inner}</Link>
-              ) : (
-                <div className={`ac-tag is-soon is-${room.tone}`} aria-disabled="true">{inner}</div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
   );
 }

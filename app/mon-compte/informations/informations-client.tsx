@@ -31,6 +31,7 @@ import { updateMyProfile, type ClientAuthUser, type ClientTitre, type UpdateClie
 import { getClientSession, saveClientSession, subscribeToClientSession, type ClientSession } from "@/lib/client-auth";
 
 import "../account.css";
+import { AccountTabs } from "../account-tabs";
 import "./infos.css";
 
 type InformationFormState = {
@@ -194,13 +195,7 @@ export function InformationsClient() {
   return (
     <main className="ac">
       <div className="ac-wrap">
-        <nav aria-label="Fil d’Ariane" className="ac-crumbs">
-          <Link href="/">Accueil</Link>
-          <span aria-hidden="true">/</span>
-          <Link href="/mon-compte">Mon compte</Link>
-          <span aria-hidden="true">/</span>
-          <span aria-current="page">Mes informations</span>
-        </nav>
+        <AccountTabs />
 
         {/* ------------------------------------------------------------ the mat */}
         <section className="ac-hero" aria-labelledby="ai-title">

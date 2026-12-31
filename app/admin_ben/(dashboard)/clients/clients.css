@@ -1,0 +1,242 @@
+/* The customers list. */
+
+.pm.cl h1 {
+  font-size: 20px;
+}
+
+.cl-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 0 0 14px;
+}
+
+.cl-figures > div {
+  padding: 12px 16px;
+  border: 1px solid var(--pm-line);
+  border-radius: 14px;
+  outline: 1px dashed var(--pm-line-strong);
+  outline-offset: -5px;
+  background: var(--pm-paper);
+}
+
+.cl-figures dt {
+  color: var(--pm-muted);
+  font-size: 12px;
+}
+
+.cl-figures dd {
+  margin: 2px 0 0;
+  color: var(--pm-ink);
+  font-family: var(--pm-display);
+  font-size: 19px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cl-figures dd.cl-note {
+  margin: 0;
+  color: var(--pm-muted);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.cl-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cl-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 8px 14px;
+  border: 1px dashed var(--pm-line-strong);
+  border-radius: 14px;
+  background: var(--pm-blue-wash);
+}
+
+.cl-selection strong {
+  margin-right: auto;
+  font-size: 13px;
+}
+
+.pm .ct-quiet.cl-danger {
+  color: var(--pm-red);
+}
+
+.cl-row.cl-row {
+  display: grid;
+  grid-template-columns: 16px minmax(220px, 2fr) minmax(90px, 1fr) 90px 168px 108px 104px 32px;
+  gap: 12px;
+  min-width: 940px;
+}
+
+li.cl-row.cl-row {
+  min-height: 70px;
+  padding-block: 8px;
+  font-size: 13px;
+}
+
+li.cl-row.is-link {
+  cursor: pointer;
+}
+
+.cl-row > span {
+  min-width: 0;
+}
+
+.cl-sorts {
+  display: flex;
+  gap: 14px;
+}
+
+.cl-row small,
+.cl-who a[href^="tel"] {
+  display: block;
+  overflow: hidden;
+  color: var(--pm-muted);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cl-who {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.cl-who > span:last-child {
+  min-width: 0;
+}
+
+.cl-who a:not([href^="tel"]) {
+  display: block;
+  overflow: hidden;
+  color: var(--pm-ink);
+  font-weight: 700;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cl-who a:not([href^="tel"]):hover {
+  color: var(--pm-thread);
+}
+
+.cl-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px dashed var(--pm-line-strong);
+  border-radius: 50%;
+  background: var(--pm-wash);
+  color: var(--pm-ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cl-avatar[data-online]::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--pm-paper);
+  border-radius: 50%;
+  background: var(--pm-green);
+}
+
+.cl-sales {
+  color: var(--pm-green);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cl-flags {
+  display: flex;
+  gap: 4px;
+}
+
+.pm .cl-flags button {
+  min-height: 26px;
+  padding: 0 9px;
+  border: 1px dashed var(--pm-line-strong);
+  border-radius: 999px;
+  background: none;
+  color: var(--pm-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: line-through;
+  cursor: pointer;
+}
+
+.pm .cl-flags button[aria-pressed="true"] {
+  border: 1px solid transparent;
+  background: var(--pm-blue-wash);
+  color: var(--pm-blue);
+  text-decoration: none;
+}
+
+.pm .cl-flags button:hover:not(:disabled) {
+  border: 1px solid var(--pm-blue);
+}
+
+.pm .cl-flags button:disabled {
+  cursor: default;
+}
+
+.cl-date {
+  color: var(--pm-muted);
+  font-size: 12px;
+}
+
+.cl-presence {
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--pm-muted);
+}
+
+.cl-presence[data-online] {
+  color: var(--pm-green);
+}
+
+.cl-menu [role="menuitem"] {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  outline: 0;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.cl-menu [role="menuitem"] svg {
+  width: 15px;
+  height: 15px;
+}
+
+.cl-menu [role="menuitem"][data-highlighted] {
+  background: var(--pm-wash);
+}
+
+.cl-menu [role="menuitem"][data-disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.cl-menu [role="menuitem"].is-danger {
+  color: var(--pm-red);
+}

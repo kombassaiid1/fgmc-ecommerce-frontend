@@ -92,6 +92,14 @@ const categorySelectField: CustomField<string> = {
   ),
 };
 
+// Works with any picture the shop owner attaches: the margins keep everything clear of the frame.
+const START_IMAGE_PROMPT = `À partir de l’image jointe, crée une affiche verticale au format 2:3, en 600 × 900 px.
+Garde les produits, les logos et les textes d’origine, sans les déformer ni les réinventer.
+Laisse une marge vide tout autour : au moins 8 % à gauche et à droite, et au moins 7 % en haut et en bas.
+Rien d’important (produit, logo, texte) ne doit toucher ni dépasser les bords.
+Prolonge le fond de l’image jusqu’aux quatre bords : pas de cadre, pas de bandes blanches.
+Centre la composition et garde les textes lisibles.`;
+
 const FIELDS = {
   // ---- Content
   title: { type: "text", label: "Titre de la section (vide = nom de la catégorie)" },
@@ -104,7 +112,7 @@ const FIELDS = {
     ],
   },
   categoryId: categorySelectField,
-  imageUrl: mediaImageField("Image au début du bloc (facultatif)", "Format vertical conseillé, environ 600 × 900 px (les bords sont rognés si besoin)."),
+  imageUrl: mediaImageField("Image au début du bloc (facultatif)", "Format vertical 600 × 900 px (2:3).", START_IMAGE_PROMPT),
   imageAlt: { type: "text", label: "Description de l’image" },
   imageHref: { type: "text", label: "Lien de l’image (vide = page de la catégorie)" },
   maxProducts: { type: "number", label: "Nombre maximum de produits", min: 1, max: 100 },

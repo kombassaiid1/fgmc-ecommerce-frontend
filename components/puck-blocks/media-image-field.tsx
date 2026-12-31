@@ -17,9 +17,35 @@ type MediaImageInputProps = {
   readOnly?: boolean;
   /** Short help text under the picker, e.g. the recommended image size. */
   hint?: string;
+  /** A request to paste into ChatGPT, so that it draws a picture that fits this place. */
+  prompt?: string;
 };
 
-function MediaImageInput({ label, value, onChange, readOnly, hint }: MediaImageInputProps) {
+function PromptHelp({ prompt }: { prompt: string }) {
+  const [copied, setCopied] = useState<boolean | null>(null);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+    window.setTimeout(() => setCopied(null), 2500);
+  };
+
+  return (
+    <div className={styles.prompt}>
+      <strong>Prompt pour ChatGPT</strong>
+      <p>Joignez votre image dans ChatGPT, puis collez ce texte.</p>
+      <pre>{prompt}</pre>
+      <button type="button" onClick={() => void copy()} aria-live="polite">
+        {copied === null ? "Copier le prompt" : copied ? "Copié" : "Copie impossible : sélectionnez le texte"}
+      </button>
+    </div>
+  );
+}
+
+function MediaImageInput({ label, value, onChange, readOnly, hint, prompt }: MediaImageInputProps) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -51,6 +77,8 @@ function MediaImageInput({ label, value, onChange, readOnly, hint }: MediaImageI
           {hint ? <p className={styles.hint}>{hint}</p> : null}
         </div>
       </FieldLabel>
+      {/* Outside the label, so that a click on the text does not open the library. */}
+      {prompt ? <PromptHelp prompt={prompt} /> : null}
       {open ? (
         <AppProvider i18n={fr}>
           <MediaPickerDialog
@@ -70,12 +98,12 @@ function MediaImageInput({ label, value, onChange, readOnly, hint }: MediaImageI
   );
 }
 
-export function mediaImageField(label = "Image", hint?: string): CustomField<string> {
+export function mediaImageField(label = "Image", hint?: string, prompt?: string): CustomField<string> {
   return {
     type: "custom",
     label,
     render: ({ value, onChange, field, readOnly }) => (
-      <MediaImageInput label={field.label ?? label} value={value ?? ""} onChange={onChange} readOnly={readOnly} hint={hint} />
+      <MediaImageInput label={field.label ?? label} value={value ?? ""} onChange={onChange} readOnly={readOnly} hint={hint} prompt={prompt} />
     ),
   };
 }

@@ -17,7 +17,7 @@ import {
   PiSpinnerGapBold as Spinner,
   PiXBold as X,
 } from "react-icons/pi";
-import { toast } from "sonner";
+import { cartToast } from "@/components/shared/cart-toast";
 
 import {
   buildProductHref,
@@ -635,7 +635,7 @@ function SuggestionRow({
   const add = () => {
     if (quantity > 0) {
       setItemQty(key, quantity + 1);
-      toast.success("Panier mis à jour", { description: `${product.title} × ${quantity + 1}` });
+      cartToast({ title: "Panier mis à jour", detail: `${product.title} × ${quantity + 1}`, image: product.images?.[0] });
       return;
     }
     addItem(
@@ -651,7 +651,7 @@ function SuggestionRow({
       },
       1,
     );
-    toast.success("Ajouté au panier", { description: product.title });
+    cartToast({ detail: product.title, image });
   };
 
   const cartClass = cn(

@@ -1,12 +1,12 @@
 "use client";
 
+import { OrderSteps } from "@/components/cart/order-steps";
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { KeyboardEvent } from "react";
 import countries from "world-countries";
 import flags from "react-phone-number-input/flags";
-import { ChevronRight,
-  AlertCircle,
+import { AlertCircle,
   Building2,
   Check,
   CheckCircle2,
@@ -21,7 +21,6 @@ import { ChevronRight,
   Loader2,
   Mail,
   MapPin,
-  PackageCheck,
   Pencil,
   Phone,
   Plus,
@@ -557,7 +556,7 @@ export function CheckoutClient() {
   const [colissimoPhoneRequired, setColissimoPhoneRequired] = useState(false);
   /** How many steps the customer has confirmed, in order: a confirmed step folds into a summary, the next one opens. */
   const [doneUpTo, setDoneUpTo] = useState(0);
-  const [stepError, setStepError] = useState<{ step: number; message: string } | null>(null);
+  const [stepError, setStepError] = useState<{ step: number; message: string; fromPay?: boolean } | null>(null);
 
   useEffect(() => {
     if (!shippingCountryCode || items.length === 0) return;
@@ -584,10 +583,14 @@ export function CheckoutClient() {
   const quoteLoading = Boolean(shippingCountryCode) && items.length > 0 && quoteState?.key !== quoteKey;
   /** Once a carrier exists, prices come from the server rather than the flat rate. */
   const carrierMode = Boolean(quote?.configured);
+  // Preselected: a delivery, never the store pickup, and a paid one when there is one.
+  const deliveries = quote?.options.filter((option) => !option.isPickup) ?? [];
+  const preferred = deliveries.filter((option) => !option.free);
+  const candidates = preferred.length > 0 ? preferred : deliveries;
   const chosenOption = carrierMode
     ? (quote?.options.find((option) => option.carrierId === chosenCarrierId) ??
-      quote?.options.find((option) => option.carrierId === quote.defaultCarrierId) ??
-      quote?.options[0] ??
+      candidates.find((option) => option.carrierId === quote?.defaultCarrierId) ??
+      candidates[0] ??
       null)
     : null;
   useEffect(() => {
@@ -823,7 +826,7 @@ export function CheckoutClient() {
     if (step === 3) {
       if (carrierMode) {
         if (quoteLoading) return "Le calcul des frais de livraison est en cours. Réessayez dans un instant.";
-        if (!chosenOption) return "Aucun mode de livraison n’est disponible pour cette commande. Vérifiez votre adresse.";
+        if (!chosenOption) return quote?.options.length ? "Choisissez un mode de livraison." : "Aucun mode de livraison n’est disponible pour cette commande. Vérifiez votre adresse.";
         if (chosenOption.glsType === "RELAY" && !glsRelay) return "Choisissez un point relais GLS pour cette livraison.";
         if ((chosenOption.glsType === "RELAY" || chosenOption.glsType === "FLEX") && !/^\+?[0-9 ().-]{6,20}$/.test(glsMobile.trim())) return "Indiquez un numéro de mobile valide : GLS vous envoie un SMS pour cette livraison.";
         if (chosenOption.colissimoType === "RELAY" && !colissimoRelay) return "Choisissez un point de retrait Colissimo pour cette livraison.";
@@ -877,7 +880,12 @@ export function CheckoutClient() {
     if (items.length === 0) return;
     if (doneUpTo < 3) {
       const first = [1, 2, 3].find((step) => step > doneUpTo) ?? 1;
-      setStepError({ step: first, message: "Validez cette étape avant de passer au paiement." });
+      setStepError({ step: first, message: "Validez cette étape avant de passer au paiement.", fromPay: true });
+      // The customer pressed the button far from the unfinished step: take them to it.
+      window.requestAnimationFrame(() => {
+        const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        document.getElementById(`checkout-error-${first}`)?.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
+      });
       return;
     }
 
@@ -1012,14 +1020,17 @@ export function CheckoutClient() {
 
   if (completedOrderId) {
     return (
-      <main className="min-h-[calc(100dvh-5rem)] bg-[#f2f5fa] px-4 py-16 text-[#0f1f45]">
-        <div className="mx-auto max-w-xl text-center">
+      <main className="bg-[#f2f5fa] px-4 py-10 text-[#0f1f45]">
+        <div className="mx-auto max-w-md rounded-2xl bg-white px-6 py-10 text-center shadow-[0_0_0_1px_#d5deee,0_24px_48px_-36px_rgba(15,31,69,0.55)]">
+          <div className="mb-6 flex justify-center">
+            <OrderSteps current={2} />
+          </div>
           <CheckCircle2 className="mx-auto size-10 text-[#153675]" aria-hidden="true" />
-          <h1 className="mt-5! text-3xl! font-semibold!">Commande confirmée</h1>
+          <h1 className="mt-4! text-2xl! font-semibold!">Commande confirmée</h1>
           <p className="mt-3! text-base! leading-6 text-[#5b6b8a]">
             Votre commande a bien été enregistrée.
           </p>
-          <p className="mx-auto mt-6! w-fit rounded-[4px] border border-dashed border-[#b4c2dc] bg-white px-5 py-3 text-base font-medium tabular-nums">
+          <p className="mx-auto mt-6! w-fit rounded-full border border-dashed border-[#b4c2dc] bg-[#f2f5fa] px-5 py-2 text-sm font-medium tabular-nums">
             Référence : {completedReference ?? completedOrderId}
           </p>
           {paymentNotice ? (
@@ -1034,7 +1045,7 @@ export function CheckoutClient() {
           ) : null}
           <Link
             href="/categorie-produit"
-            className="mt-8 inline-flex min-h-12 items-center rounded-[4px] bg-[#153675] px-8 text-base font-medium text-white transition-colors duration-200 hover:bg-[#0f1f45] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+            className="mt-6 inline-flex min-h-11 items-center rounded-full bg-[#153675] px-8 text-sm font-medium text-white transition-colors duration-200 hover:bg-[#0f1f45] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
             Continuer mes achats
           </Link>
         </div>
@@ -1050,18 +1061,18 @@ export function CheckoutClient() {
 
   if (items.length === 0) {
     return (
-      <main className="min-h-[calc(100dvh-5rem)] bg-muted px-4 py-12">
-        <div className="mx-auto flex max-w-xl flex-col items-center rounded-lg border border-border bg-background px-6 py-12 text-center shadow-sm">
-          <div className="grid size-14 place-items-center rounded-full bg-primary/10 text-primary">
+      <main className="bg-[#f2f5fa] px-4 py-10 text-[#0f1f45]">
+        <div className="mx-auto flex max-w-md flex-col items-center rounded-2xl border border-dashed border-[#b4c2dc] bg-white px-6 py-12 text-center">
+          <div className="grid size-14 place-items-center rounded-full bg-[#0f1f45] text-[#ffd23f]">
             <ShoppingCart className="size-6" />
           </div>
-          <h1 className="mt-5 text-2xl font-bold text-foreground">
+          <h1 className="mt-4! text-lg! font-semibold!">
             Votre panier est vide
           </h1>
           <p className="mt-3 text-sm leading-6 text-muted-foreground">
-            Ajoutez des produits avant de passer a la caisse.
+            Ajoutez des produits avant de passer à la caisse.
           </p>
-          <Button asChild className="mt-6 bg-destructive hover:bg-destructive/90">
+          <Button asChild className="mt-6 h-11 rounded-full bg-[#153675] px-6 text-white hover:bg-[#0f1f45]">
             <Link href="/">Continuer mes achats</Link>
           </Button>
         </div>
@@ -1083,60 +1094,31 @@ export function CheckoutClient() {
           "--co-muted": "#5b6b8a",
         } as React.CSSProperties
       }>
-      {/* Same tailor's tape as the cart: the red pin slides along it as the steps are confirmed. */}
-      <header className="relative bg-[var(--co-ink)] text-white">
-        <div className="mx-auto w-full max-w-7xl px-4 pb-20 pt-6 sm:px-6 lg:px-8">
-          <nav aria-label="Breadcrumb">
-            <ol className="flex items-center gap-1.5 text-sm text-white/70">
-              <li>
-                <Link href="/" className="-mx-1 rounded px-1 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
-                  Accueil
-                </Link>
-              </li>
-              <li aria-hidden className="flex items-center"><ChevronRight className="size-3.5" /></li>
-              <li>
-                <Link href="/cart" className="-mx-1 rounded px-1 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
-                  Panier
-                </Link>
-              </li>
-              <li aria-hidden className="flex items-center"><ChevronRight className="size-3.5" /></li>
-              <li aria-current="page" className="font-medium text-white">Commande</li>
-            </ol>
-          </nav>
-          <h1 className="mt-6 text-5xl! font-semibold! leading-[0.95]! tracking-tight sm:text-6xl!">
-            Finaliser la commande
-          </h1>
-        </div>
-        <div className="cat-tape absolute inset-x-0 bottom-0" aria-hidden="true" />
-        <div className="absolute inset-x-4 bottom-2.5 h-7 sm:inset-x-6 lg:inset-x-8">
-          <p
-            className="absolute bottom-0 whitespace-nowrap rounded-[3px] bg-[var(--co-thread)] px-3 py-1 text-sm font-medium text-white shadow-[0_2px_0_rgba(15,31,69,0.35)] transition-[left,transform] duration-500 ease-out motion-reduce:transition-none"
-            style={{ left: `${progress}%`, transform: `translateX(-${progress}%)` }}
-            aria-live="polite">
+      <header className="mx-auto flex w-full max-w-[1120px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 pt-6 sm:px-6 lg:pt-8">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h1 className="text-2xl! font-semibold! leading-none! tracking-tight">Finaliser la commande</h1>
+          <p className="text-sm text-[var(--co-muted)]" aria-live="polite">
             {progressLabel}
           </p>
+        </div>
+        <OrderSteps current={1} />
+        {/* The red thread is stitched further with every confirmed step. */}
+        <div aria-hidden="true" className="h-1 w-full overflow-hidden rounded-full bg-[var(--co-line)]">
+          <div className="h-full rounded-full bg-[var(--co-thread)] transition-[width] duration-500 ease-out motion-reduce:transition-none" style={{ width: `${progress}%` }} />
         </div>
       </header>
       <form
         onSubmit={handleSubmit}
-        className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_390px] lg:px-8">
-        <section className="min-w-0 space-y-6">
-          <div className="flex justify-end">
-            <Link
-              href="/cart"
-              className="inline-flex min-h-11 items-center rounded-md px-1 text-base font-medium text-[var(--co-royal)] underline decoration-2 underline-offset-[6px] hover:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--co-royal)]">
-              Modifier le panier
-            </Link>
-          </div>
-
+        className="mx-auto grid w-full max-w-[1120px] gap-4 px-4 py-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:pb-8">
+        <section className="min-w-0 space-y-3">
           {!session ? (
             <>
-              <div className="flex flex-col gap-3 rounded-lg border border-primary/20 bg-background p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-3 rounded-2xl border border-dashed border-[var(--co-seam)] bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-start gap-3">
                   <LockKeyhole className="mt-0.5 size-5 text-primary" aria-hidden="true" />
                   <div>
-                    <p className="font-semibold">Déjà client ?</p>
-                    <p className="mt-1 text-sm text-muted-foreground">
+                    <p className="text-sm font-semibold">Déjà client ?</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                       Connectez-vous pour remplir vos informations. Sinon, votre compte est créé avec cette commande.
                     </p>
                   </div>
@@ -1144,7 +1126,7 @@ export function CheckoutClient() {
                 <Button
                   type="button"
                   variant="outline"
-                  className="shrink-0"
+                  className="shrink-0 rounded-full"
                   onClick={() => {
                     setShowLoginForm((open) => !open);
                     setLoginEmail(visibleForm.email);
@@ -1155,7 +1137,7 @@ export function CheckoutClient() {
               </div>
               {showLoginForm ? (
                 <div
-                  className="mt-4 grid gap-4 rounded-lg border border-border bg-background p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+                  className="grid gap-4 rounded-2xl border border-[var(--co-line)] bg-white p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
                   onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
                     if (event.key === "Enter") {
                       event.preventDefault();
@@ -1179,12 +1161,12 @@ export function CheckoutClient() {
               ) : null}
             </>
           ) : (
-            <div className="flex items-center gap-3 rounded-lg border border-primary/20 bg-background p-4">
-              <div className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground">
+            <div className="flex items-center gap-3 rounded-2xl border border-[var(--co-line)] bg-white px-4 py-3">
+              <div className="grid size-9 place-items-center rounded-full bg-[var(--co-ink)] text-[#ffd23f]">
                 <User className="size-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">
+                <p className="truncate text-sm font-semibold">
                   {session.user?.firstName || session.user?.lastName
                     ? `${session.user?.firstName ?? ""} ${
                         session.user?.lastName ?? ""
@@ -1205,7 +1187,7 @@ export function CheckoutClient() {
             </div>
           )}
 
-          <div className="divide-y divide-dashed divide-[var(--co-seam)] overflow-hidden rounded-[4px] border border-[var(--co-line)] bg-white">
+          <div className="divide-y divide-dashed divide-[var(--co-seam)] overflow-hidden rounded-2xl bg-white shadow-[0_0_0_1px_var(--co-line),0_24px_48px_-36px_rgba(15,31,69,0.55)]">
           <CheckoutPanel
             step={1}
             icon={User}
@@ -1477,20 +1459,20 @@ export function CheckoutClient() {
           </div>
         </section>
 
-        <aside className="lg:sticky lg:top-28 lg:self-start">
-          <div className="rounded-t-[4px] border border-b-0 border-[var(--co-line)] bg-white">
-            <div className="border-b border-dashed border-border p-5">
+        <aside aria-label="Récapitulatif" className="lg:sticky lg:top-[11.5rem] lg:flex lg:max-h-[calc(100dvh-12.25rem)] lg:flex-col lg:self-start">
+          <div className="overflow-hidden rounded-t-2xl border border-b-0 border-[var(--co-line)] bg-white lg:min-h-0 lg:overflow-y-auto">
+            <div className="border-b border-dashed border-border px-4 py-3">
               <div className="flex items-center justify-between gap-3">
-                <h2 className="text-2xl! font-semibold!">Votre commande</h2>
-                <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-                  <PackageCheck className="size-4" aria-hidden="true" />
+                <h2 className="text-sm! font-semibold!">Votre commande</h2>
+                <Link href="/cart" className="rounded text-xs font-semibold text-[var(--co-royal)] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                  Modifier ·{" "}
                   {items.reduce((sum, item) => sum + item.qty, 0)} article
                   {items.reduce((sum, item) => sum + item.qty, 0) > 1 ? "s" : ""}
-                </span>
+                </Link>
               </div>
             </div>
 
-            <div className="max-h-[360px] space-y-4 overflow-y-auto p-5">
+            <div className="max-h-[236px] space-y-3 overflow-y-auto px-4 py-3">
               {items.map((item) => {
                 const image = item.image?.trim()
                   ? getImageUrl(item.image)
@@ -1499,7 +1481,7 @@ export function CheckoutClient() {
 
                 return (
                   <div key={item.key} className="flex gap-3">
-                    <div className="relative size-16 shrink-0 overflow-hidden rounded-md bg-muted">
+                    <div className="relative size-14 shrink-0 overflow-hidden rounded-lg border border-[var(--co-line)] bg-white">
                       {image ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -1526,7 +1508,7 @@ export function CheckoutClient() {
                           {item.variantLabel}
                         </p>
                       ) : null}
-                      <div className="mt-2 flex items-end justify-between gap-3">
+                      <div className="mt-1 flex items-end justify-between gap-3">
                         <span className="text-xs text-muted-foreground">
                           {formatEuro(totalsForItem.unitHt)} HT
                         </span>
@@ -1540,7 +1522,7 @@ export function CheckoutClient() {
               })}
             </div>
 
-            <div className="space-y-3 border-t border-dashed border-border p-5 text-sm">
+            <div className="space-y-2 border-t border-dashed border-border px-4 py-3 text-sm">
               <SummaryRow label="Produits HT" value={formatEuro(totals.productsHt)} />
               <SummaryRow
                 label="Produits TTC"
@@ -1560,15 +1542,6 @@ export function CheckoutClient() {
                 <SummaryRow label={`Code ${pricing.quote?.couponCode ?? ""}`} value={`−${formatEuro(totals.discount)}`} />
               ) : null}
               <CouponField pricing={pricing} />
-              <div className="border-t border-border pt-4">
-                <div className="flex items-baseline justify-between gap-4">
-                  <span className="text-lg font-semibold">Total TTC</span>
-                  <span className="text-4xl font-semibold leading-none tabular-nums text-[var(--co-ink)]">
-                    {formatEuro(totals.subtotalTtc)}
-                  </span>
-                </div>
-              </div>
-
               {submitError ? (
                 <div
                   role="alert"
@@ -1576,11 +1549,7 @@ export function CheckoutClient() {
                   <AlertCircle className="mt-0.5 size-4 shrink-0" />
                   <span>{submitError}</span>
                 </div>
-              ) : (
-                <p className="text-xs leading-5 text-muted-foreground">
-                  Le total est affiché TTC, avec le détail HT pour contrôle.
-                </p>
-              )}
+              ) : null}
 
               {/* The order is only possible once the server has checked the prices and the stock. */}
               {pricing.issues.length > 0 ? (
@@ -1600,14 +1569,28 @@ export function CheckoutClient() {
                   </button>
                 </p>
               ) : pricing.status === "loading" ? (
-                <p className="text-sm text-muted-foreground" aria-live="polite">Vérification des prix…</p>
+                <p className="text-xs text-muted-foreground" aria-live="polite">Vérification des prix…</p>
               ) : null}
 
               <VacationReminder />
+            </div>
+          </div>
+          <div className="relative shrink-0 rounded-b-2xl bg-[var(--co-ink)] p-4 text-white">
+            <div aria-hidden="true" className="absolute inset-x-0 -top-px border-t-2 border-dashed border-[var(--co-thread)]" />
+            <div className="mb-3 flex items-baseline justify-between gap-4 pt-1" aria-live="polite">
+              <span className="text-sm font-medium text-white/75">Total TTC</span>
+              <span className="text-[34px] font-semibold leading-none tabular-nums">{formatEuro(totals.subtotalTtc)}</span>
+            </div>
+            {stepError?.fromPay ? (
+              <p role="alert" className="mb-3! flex items-center gap-2 rounded-xl bg-white px-3 py-2.5 text-sm! font-semibold text-[#c4121f]">
+                <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+                Validez d’abord l’étape {stepError.step} : {["Vos coordonnées", "Adresse de livraison", "Livraison"][stepError.step - 1]}.
+              </p>
+            ) : null}
               <Button
                 type="submit"
                 disabled={isSubmitting || isRedirecting || pricing.blocking || (carrierMode && (quoteLoading || !chosenOption))}
-                className="h-14 w-full rounded-[4px] bg-[#153675] text-lg font-medium text-white hover:bg-[#0f1f45] focus-visible:ring-[#153675]/40">
+                className="h-12 w-full rounded-full bg-[#ffd23f] text-sm font-semibold text-[#0f1f45] hover:bg-white focus-visible:ring-[#ffd23f]/60 disabled:bg-white/15 disabled:text-white/70 disabled:opacity-100">
                 {isSubmitting ? (
                   <>
                     <Loader2 className="size-4 animate-spin" />
@@ -1625,20 +1608,11 @@ export function CheckoutClient() {
                 )}
               </Button>
 
-              <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
-                <CreditCard className="size-4" aria-hidden="true" />
-                <span>Commande et données client protégées</span>
-              </div>
-            </div>
+            <p className="mt-2.5 flex items-center justify-center gap-1.5 text-xs text-white/65">
+              <LockKeyhole className="size-3.5" aria-hidden="true" />
+              Commande et données client protégées
+            </p>
           </div>
-          <div
-            aria-hidden="true"
-            className="h-2 w-full"
-            style={{
-              background:
-                "radial-gradient(circle at 8px 0, #f2f5fa 5px, #fff 5.5px) 0 0 / 16px 8px repeat-x",
-            }}
-          />
         </aside>
       </form>
     </main>
@@ -1735,16 +1709,16 @@ function CheckoutPanel({
 
   if (status === "done") {
     return (
-      <section aria-labelledby={`checkout-step-${step}`} className="flex items-center gap-4 p-5 sm:px-7">
-        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-[#153675] text-white">
-          <Check className="size-5" />
+      <section aria-labelledby={`checkout-step-${step}`} className="flex items-center gap-3 px-4 py-3 sm:px-5">
+        <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-[#153675] text-white">
+          <Check className="size-4" />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 id={`checkout-step-${step}`} ref={heading} tabIndex={-1} className="text-lg! font-bold! leading-tight outline-none">
+          <h2 id={`checkout-step-${step}`} ref={heading} tabIndex={-1} className="text-sm! font-semibold! leading-tight outline-none">
             {title}
             <span className="sr-only"> : étape confirmée</span>
           </h2>
-          {summary ? <p className="mt-0.5! truncate text-sm! text-muted-foreground">{summary}</p> : null}
+          {summary ? <p className="mt-0.5! truncate text-xs! text-muted-foreground">{summary}</p> : null}
         </div>
         <button
           type="button"
@@ -1760,9 +1734,9 @@ function CheckoutPanel({
 
   if (status === "locked") {
     return (
-      <section aria-labelledby={`checkout-step-${step}`} className="flex items-center gap-4 p-5 opacity-60 sm:px-7">
-        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center text-2xl font-bold tabular-nums text-muted-foreground">{step}</span>
-        <h2 id={`checkout-step-${step}`} className="text-lg! font-bold! leading-tight text-muted-foreground">{title}</h2>
+      <section aria-labelledby={`checkout-step-${step}`} className="flex items-center gap-3 px-4 py-3 opacity-60 sm:px-5">
+        <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full border border-dashed border-[#b4c2dc] text-xs font-semibold tabular-nums text-muted-foreground">{step}</span>
+        <h2 id={`checkout-step-${step}`} className="text-sm! font-semibold! leading-tight text-muted-foreground">{title}</h2>
       </section>
     );
   }
@@ -1770,22 +1744,22 @@ function CheckoutPanel({
   return (
     <section
       aria-labelledby={`checkout-step-${step}`}
-      className="grid gap-5 p-5 sm:p-7 md:grid-cols-[3rem_minmax(0,1fr)]">
+      className="grid gap-3 p-4 sm:p-5 md:grid-cols-[1.75rem_minmax(0,1fr)]">
       <span
         aria-hidden="true"
-        className="text-5xl font-semibold leading-none text-[#b4c2dc] tabular-nums">
+        className="hidden size-7 place-items-center rounded-full bg-[#d6202e] text-xs font-semibold tabular-nums text-white ring-4 ring-[#d6202e]/15 md:grid">
         {step}
       </span>
       <div className="min-w-0">
-        <h2 id={`checkout-step-${step}`} ref={heading} tabIndex={-1} className="text-2xl! font-bold! leading-tight outline-none">
+        <h2 id={`checkout-step-${step}`} ref={heading} tabIndex={-1} className="scroll-mt-48 text-lg! font-semibold! leading-7! outline-none">
           {title}
         </h2>
-        <p className="mt-1! text-sm! leading-6 text-muted-foreground">{description}</p>
-        <div className="mt-5 space-y-4">{children}</div>
-        {error ? <p role="alert" className="mt-4! rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm! leading-6 text-destructive">{error}</p> : null}
+        <p className="text-xs! leading-5 text-muted-foreground">{description}</p>
+        <div className="mt-4 space-y-4">{children}</div>
+        {error ? <p id={`checkout-error-${step}`} role="alert" className="mt-4! rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm! leading-6 text-destructive">{error}</p> : null}
         {onContinue ? (
-          <div className="mt-5">
-            <Button type="button" onClick={onContinue} className="h-12 rounded-[4px] bg-[#153675] px-8 text-base text-white hover:bg-[#0f1f45]">Continuer</Button>
+          <div className="mt-4 flex justify-end">
+            <Button type="button" onClick={onContinue} className="h-11 w-full rounded-full bg-[#153675] px-8 text-sm font-semibold text-white hover:bg-[#0f1f45] sm:w-auto">Continuer</Button>
           </div>
         ) : null}
       </div>
@@ -1825,7 +1799,7 @@ function TicketChoices({
   return (
     <fieldset className="min-w-0">
       <legend className="mb-3 text-sm font-medium">{legend}</legend>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2">
         {options.map((option) => {
           const selected = option.value === value;
           const id = `${name}-${option.value}`;
@@ -1835,7 +1809,7 @@ function TicketChoices({
               key={option.value}
               htmlFor={id}
               className={cn(
-                "relative grid min-h-[5.5rem] cursor-pointer grid-cols-[4.5rem_minmax(0,1fr)] rounded-xl border bg-background transition-[border-color,box-shadow] duration-200 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary motion-reduce:transition-none",
+                "relative grid min-h-16 cursor-pointer grid-cols-[3.5rem_minmax(0,1fr)] rounded-xl border bg-background transition-[border-color,box-shadow] duration-200 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary motion-reduce:transition-none",
                 selected
                   ? "border-primary shadow-md ring-1 ring-primary"
                   : "border-border hover:border-primary/50",
@@ -1866,12 +1840,12 @@ function TicketChoices({
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={option.image} alt="" className="max-h-10 max-w-12 object-contain" />
                 ) : (
-                  <Icon className="size-7" strokeWidth={1.75} />
+                  <Icon className="size-5" strokeWidth={1.75} />
                 )}
               </span>
-              <span className="flex min-w-0 flex-col justify-center gap-1 px-4 py-3">
+              <span className="flex min-w-0 flex-col justify-center gap-0.5 px-3 py-2.5">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="text-base font-semibold leading-tight">{option.label}</span>
+                  <span className="text-sm font-semibold leading-tight">{option.label}</span>
                   {option.badge ? (
                     <span className="rounded-sm bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">
                       {option.badge}
@@ -1880,7 +1854,7 @@ function TicketChoices({
                 </span>
                 <span className="text-xs leading-5 text-muted-foreground">{option.hint}</span>
                 {option.aside ? (
-                  <span className="text-lg font-bold leading-none tabular-nums">{option.aside}</span>
+                  <span className="text-sm font-bold leading-none tabular-nums">{option.aside}</span>
                 ) : null}
               </span>
             </label>
@@ -2286,7 +2260,7 @@ function TitleChoice({ value, onChange }: { value: CheckoutForm["title"]; onChan
       <span id="checkout-title-label" className="block text-sm leading-none font-medium">
         Civilité
       </span>
-      <div role="radiogroup" aria-labelledby="checkout-title-label" className="flex gap-3">
+      <div role="radiogroup" aria-labelledby="checkout-title-label" className="flex flex-wrap gap-2">
         {options.map((option) => {
           const selected = option.value === value;
           return (
@@ -2297,7 +2271,7 @@ function TitleChoice({ value, onChange }: { value: CheckoutForm["title"]; onChan
               aria-checked={selected}
               onClick={() => onChange(option.value)}
               className={cn(
-                "inline-flex min-h-12 min-w-32 cursor-pointer items-center justify-center gap-2 rounded-md border-2 px-5 text-base font-medium transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#153675]",
+                "inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3 text-sm sm:min-w-24 sm:flex-none sm:px-4 font-medium transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#153675]",
                 selected ? "border-[#153675] bg-[#153675] text-white" : "border-[#d5deee] bg-white text-[#0f1f45] hover:border-[#153675]",
               )}>
               {selected ? <Check className="size-4" aria-hidden="true" /> : null}
@@ -2347,7 +2321,7 @@ function TextField({
           autoComplete={autoComplete}
           minLength={minLength}
           required={required}
-          className={cn("h-12 pl-10", type === "date" && "pr-3")}
+          className={cn("h-11 pl-10", type === "date" && "pr-3")}
         />
       </div>
     </div>
