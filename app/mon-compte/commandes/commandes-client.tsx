@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import {
   PiArrowRightBold,
   PiArrowsClockwiseBold,
-  PiCalendarBlankDuotone,
   PiCaretDownBold,
   PiCaretLeftBold,
   PiCaretRightBold,
@@ -24,6 +24,7 @@ import {
 import { getImageUrl } from "@/lib/api";
 import { getMyOrders, openMyOrderDocument, type OrderListItem, type StoredOrderProduct } from "@/lib/api/orders";
 import { getClientSession, subscribeToClientSession, type ClientSession } from "@/lib/client-auth";
+import { paymentLabel } from "@/lib/payment-label";
 
 import "../account.css";
 import { AccountTabs } from "../account-tabs";
@@ -83,6 +84,8 @@ export function CommandesClient() {
   const [page, setPage] = useState(1);
   const [meta, setMeta] = useState(EMPTY_META);
   const [refreshKey, setRefreshKey] = useState(0);
+  // The order named in the address (`?order=`), such as from the confirmation screen: shown open.
+  const focusId = useSearchParams().get("order");
 
   const customerSearch = getCustomerSearch(session);
 
@@ -149,7 +152,7 @@ export function CommandesClient() {
           <h1 id="oc-signin" className="ac-signin-title">Connectez-vous pour voir vos commandes</h1>
           <p>Votre historique est rattaché à votre compte client FGMC.</p>
           <div className="ac-signin-actions">
-            <Link href="/login?returnTo=/mon-compte/commandes" className="ac-btn is-red">Se connecter<PiArrowRightBold className="size-4" aria-hidden="true" /></Link>
+            <Link href={`/login?returnTo=${encodeURIComponent(focusId ? `/mon-compte/commandes?order=${focusId}` : "/mon-compte/commandes")}`} className="ac-btn is-red">Se connecter<PiArrowRightBold className="size-4" aria-hidden="true" /></Link>
           </div>
         </section>
       </AccountShell>
@@ -204,16 +207,31 @@ export function CommandesClient() {
       {/* ------------------------------------------------------------ the orders */}
       {loading ? (
         <div className="oc-list" aria-busy="true" aria-label="Chargement des commandes">
-          {Array.from({ length: 3 }).map((_, index) => <div key={index} className="oc-skeleton" />)}
+          {Array.from({ length: 3 }).map((_, index) => <div key={index} className="oc-skeleton-row" />)}
         </div>
       ) : customerOrders.length === 0 ? (
         <EmptyOrdersState hasFilters={hasFilters} />
       ) : (
-        <ul className="oc-list">
-          {customerOrders.map((order) => (
-            <li key={order.id} className="oc-item"><OrderCard order={order} defaultOpen={false} /></li>
-          ))}
-        </ul>
+        <div className="oc-table-wrap">
+          <table className="oc-table">
+            <caption className="sr-only">Mes commandes</caption>
+            <thead>
+              <tr>
+                <th scope="col">Commande</th>
+                <th scope="col">Articles</th>
+                <th scope="col">Statut</th>
+                <th scope="col">Paiement</th>
+                <th scope="col" className="is-num">Total TTC</th>
+                <th scope="col"><span className="sr-only">Détail</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {customerOrders.map((order) => (
+                <OrderRow key={order.id} order={order} defaultOpen={order.id === focusId} />
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       <div className="oc-pager">
@@ -272,29 +290,75 @@ function progressOf(etat: string, paid = false): { kind: "steps"; step: number }
   return { kind: "steps", step: 1 };
 }
 
-function OrderCard({ order, defaultOpen }: { order: OrderListItem; defaultOpen: boolean }) {
+function OrderRow({ order, defaultOpen }: { order: OrderListItem; defaultOpen: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
+  const row = useRef<HTMLTableRowElement>(null);
+  useEffect(() => {
+    if (defaultOpen) row.current?.scrollIntoView({ block: "start" });
+  }, [defaultOpen]);
   const products = getProducts(order);
   const address = getDeliveryAddress(order);
   const progress = progressOf(order.etat, order.etatPaid);
   const pieces = products.reduce((sum, product) => sum + Math.max(1, Number(product.quantity ?? 1)), 0);
   const reference = order.reference ?? shortOrderId(order.id);
   const first = products[0]?.title?.trim();
+  const detailId = `order-detail-${order.id}`;
 
   return (
-    <article className="oc-card" aria-labelledby={`order-${order.id}`}>
-      <div className="oc-card-main">
-      <div className="oc-card-top">
-        <div className="min-w-0">
-          <p className="oc-ref">Commande</p>
-          <h2 id={`order-${order.id}`} className="oc-order">{reference}</h2>
-          <p className="oc-date"><PiCalendarBlankDuotone className="size-5" aria-hidden="true" />{formatDate(order.createdAt)}</p>
-          <div className="oc-chips-row">
-            <StatusPill value={order.etat} color={order.etatColor} textColor={order.etatTextColor} />
+    <>
+      {/* The whole row opens the order for a pointer; the button is what the keyboard reaches. */}
+      <tr ref={row} className={`oc-row scroll-mt-48 ${open ? "is-open" : ""}`} onClick={() => setOpen((value) => !value)}>
+        <th scope="row" className="oc-cell-ref">
+          <span className="oc-order">{reference}</span>
+          <span className="oc-date">{formatDate(order.createdAt)}</span>
+        </th>
+        <td className="oc-cell-items">
+          <div className="oc-items">
+            <div className="oc-thumbs" aria-hidden="true">
+              {products.slice(0, 3).map((product, index) => {
+                const image = product.image?.trim() ? getImageUrl(product.image) : null;
+                return (
+                  <span key={`${product.id ?? product.title ?? "p"}-${index}`} className="oc-thumb">
+                    {image ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={image} alt="" loading="lazy" />
+                    ) : (
+                      <PiShoppingBagDuotone className="size-5" />
+                    )}
+                  </span>
+                );
+              })}
+              {products.length > 3 ? <span className="oc-thumb is-more">+{products.length - 3}</span> : null}
+            </div>
+            <p className="oc-items-text">
+              <strong>{first || "Produit"}</strong>
+              {pieces} pièce{pieces > 1 ? "s" : ""}
+            </p>
           </div>
-        </div>
-      </div>
-
+        </td>
+        <td className="oc-cell-status">
+          <StatusPill value={order.etat} color={order.etatColor} textColor={order.etatTextColor} />
+        </td>
+        <td className="oc-cell-pay">{paymentLabel(order)}</td>
+        <td className="oc-cell-total is-num">{formatEuro(order.total)}</td>
+        <td className="oc-cell-toggle">
+          <button
+            type="button"
+            className="oc-toggle"
+            aria-expanded={open}
+            aria-controls={open ? detailId : undefined}
+            aria-label={`${open ? "Masquer" : "Voir"} le détail de la commande ${reference}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              setOpen((value) => !value);
+            }}>
+            <PiCaretDownBold className="size-4" aria-hidden="true" />
+          </button>
+        </td>
+      </tr>
+      {open ? (
+        <tr id={detailId} className="oc-detail-row">
+          <td colSpan={6}>
       {progress.kind === "steps" ? (
         <ol className="oc-track" style={{ "--p": (progress.step - 1) / 3 } as React.CSSProperties} aria-label={`Avancement : ${STEPS[progress.step - 1]}`}>
           {STEPS.map((label, index) => (
@@ -311,46 +375,6 @@ function OrderCard({ order, defaultOpen }: { order: OrderListItem; defaultOpen: 
         </p>
       )}
 
-      {products.length > 0 ? (
-        <div className="oc-items">
-          <div className="oc-thumbs" aria-hidden="true">
-            {products.slice(0, 4).map((product, index) => {
-              const image = product.image?.trim() ? getImageUrl(product.image) : null;
-              return (
-                <span key={`${product.id ?? product.title ?? "p"}-${index}`} className="oc-thumb">
-                  {image ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={image} alt="" loading="lazy" />
-                  ) : (
-                    <PiShoppingBagDuotone className="size-6" />
-                  )}
-                </span>
-              );
-            })}
-            {products.length > 4 ? <span className="oc-thumb is-more">+{products.length - 4}</span> : null}
-          </div>
-          <p className="oc-items-text">
-            <strong>{first || "Produit"}{products.length > 1 ? ` et ${products.length - 1} autre${products.length > 2 ? "s" : ""}` : ""}</strong>
-            {pieces} pièce{pieces > 1 ? "s" : ""}
-          </p>
-        </div>
-      ) : null}
-      </div>
-
-      <aside className="oc-card-side">
-        <div className="oc-total">
-          <p className="oc-total-label">Total TTC</p>
-          <p className="oc-total-value">{formatEuro(order.total)}</p>
-        </div>
-        <OrderDocuments order={order} />
-      </aside>
-
-      <details className="oc-details" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-        <summary>
-          {open ? "Masquer le détail" : "Voir le détail et le suivi"}
-          <PiCaretDownBold className="size-4" aria-hidden="true" />
-        </summary>
-        {open ? (
           <div className="oc-details-body">
             <div>
               <h3 className="oc-block-title"><PiPackageDuotone className="size-5" aria-hidden="true" />Articles commandés</h3>
@@ -371,7 +395,7 @@ function OrderCard({ order, defaultOpen }: { order: OrderListItem; defaultOpen: 
                 icon={PiReceiptDuotone}
                 label="Facture"
                 value={
-                  order.dolibarrInvoice ? (
+                  order.dolibarrInvoice && order.etatInvoice !== false ? (
                     <>
                       {order.dolibarrInvoice.reference} · {sentence(readableStatus(order.dolibarrInvoice.status ?? "validated"))}
                       {!/^\(?PROV/i.test(order.dolibarrInvoice.reference) ? (
@@ -394,14 +418,16 @@ function OrderCard({ order, defaultOpen }: { order: OrderListItem; defaultOpen: 
               />
             </dl>
 
+            <OrderDocuments order={order} />
+
             <div className="oc-wide">
               <ColissimoOrderPanel orderId={order.id} />
             </div>
           </div>
-        ) : null}
-      </details>
-
-    </article>
+          </td>
+        </tr>
+      ) : null}
+    </>
   );
 }
 

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { CheckoutClient } from "./checkout-client";
 import { StripeReturn } from "./stripe-return";
 import { PayPalPayment } from "./paypal-payment";
+import { OrderConfirmationFromAddress } from "./order-confirmation";
 
 export const metadata: Metadata = {
   title: "Commande",
@@ -28,6 +29,8 @@ export default async function CheckoutPage({
   const dueOrderId = first(params.stripe_pay);
 
   const paypalOrderId = first(params.paypal_pay);
+  // Written into the address once an order is placed.
+  const placedOrderId = first(params.ref);
 
   if (paypalOrderId) {
     return <PayPalPayment key={paypalOrderId} orderId={paypalOrderId} />;
@@ -40,6 +43,9 @@ export default async function CheckoutPage({
   }
   if (dueOrderId) {
     return <StripeReturn kind="due" orderId={dueOrderId} />;
+  }
+  if (placedOrderId) {
+    return <OrderConfirmationFromAddress key={placedOrderId} orderId={placedOrderId} />;
   }
   return <CheckoutClient />;
 }

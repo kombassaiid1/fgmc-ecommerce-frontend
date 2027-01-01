@@ -50,12 +50,6 @@
 .ac:has(.mt) .oc-group-label { font-size: 0.75rem; }
 .ac:has(.mt) .oc-chips { gap: 5px; }
 .ac:has(.mt) .oc-chip { min-height: 32px; padding: 0 12px; font-size: 0.75rem; }
-.ac:has(.mt) .oc-list { gap: 12px; margin-top: 12px; }
-.ac:has(.mt) .oc-card { border-radius: 14px; }
-.ac:has(.mt) .oc-card-top { padding: 14px 16px 4px; }
-.ac:has(.mt) h2.oc-order { font-size: 0.9375rem !important; font-weight: 600 !important; }
-.ac:has(.mt) :is(.oc-ref, .oc-date, .oc-total-label) { margin-top: 0; font-size: 0.75rem; }
-.ac:has(.mt) .oc-chips-row { gap: 5px; margin-top: 8px; }
 .ac:has(.mt) .oc-pill { gap: 5px; padding: 2px 9px; font-size: 0.75rem; font-weight: 600; }
 .ac:has(.mt) .oc-pill i { width: 6px; height: 6px; }
 .ac:has(.mt) .oc-track { margin: 12px 14px 2px; }
@@ -64,27 +58,17 @@
 .ac:has(.mt) .oc-dot svg { width: 11px; height: 11px; }
 .ac:has(.mt) .oc-step { gap: 5px; font-size: 0.6875rem; }
 .ac:has(.mt) .oc-alert { margin: 10px 16px 0; padding: 8px 12px; font-size: 0.75rem; }
-.ac:has(.mt) .oc-items { gap: 10px; padding: 10px 16px 2px; }
-.ac:has(.mt) .oc-thumb { width: 38px; height: 38px; border-radius: 10px; font-size: 0.75rem; }
-.ac:has(.mt) .oc-items-text { font-size: 0.75rem; }
-.ac:has(.mt) .oc-items-text strong { font-size: 0.8125rem; }
-.ac:has(.mt) .oc-card-side { gap: 10px; border-top-width: 1px; padding: 12px 16px; }
-.ac:has(.mt) .oc-total { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.ac:has(.mt) .oc-total-value { margin: 0; font-size: 1.125rem; }
 .ac:has(.mt) .oc-docs-title { margin-bottom: 6px; font-size: 0.75rem; }
 .ac:has(.mt) .oc-doc-list { gap: 5px; }
 .ac:has(.mt) .oc-doc { gap: 8px; border-radius: 10px; padding: 6px 8px; }
 .ac:has(.mt) .oc-doc-text :is(strong, span) { font-size: 0.75rem; }
 .ac:has(.mt) .oc-doc-btn { min-height: 32px; padding: 0 12px; font-size: 0.75rem; }
-.ac:has(.mt) .oc-actions { gap: 6px; padding: 10px 16px; }
 .ac:has(.mt) .oc-btn { min-height: 36px; padding: 0 14px; font-size: 0.75rem; font-weight: 600; }
-.ac:has(.mt) .oc-details > summary { min-height: 36px; margin: 8px 16px 12px; padding: 0 14px; font-size: 0.75rem; box-shadow: inset 0 0 0 1px #b9cbe6; }
 .ac:has(.mt) .oc-details-body { gap: 12px; padding: 4px 16px 16px; }
 .ac:has(.mt) :is(.oc-block-title, .oc-line-title, .oc-fact dd, .oc-return, .oc-timeline li, .oc-msg, .oc-empty-lines, .oc-parcel-id, .oc-parcel-id strong) { font-size: 0.8125rem; }
 .ac:has(.mt) .oc-line-img { width: 46px; height: 46px; }
 .ac:has(.mt) .oc-fact-icon { width: 30px; height: 30px; }
 .ac:has(.mt) :is(.oc-line-meta, .oc-fact dt) { font-size: 0.75rem; }
-.ac:has(.mt) .oc-skeleton { height: 180px; border-radius: 14px; }
 .ac:has(.mt) .oc-empty { gap: 8px; margin-top: 12px; border-radius: 14px; padding: 26px 16px; }
 .ac:has(.mt) .oc-empty-icon { width: 46px; height: 46px; border-radius: 12px; }
 .ac:has(.mt) h2.oc-empty-title { font-size: 1rem !important; }

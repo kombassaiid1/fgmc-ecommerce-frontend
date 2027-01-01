@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import { CommandesClient } from "./commandes-client";
 
@@ -8,5 +9,9 @@ export const metadata: Metadata = {
 };
 
 export default function MonCompteCommandesPage() {
-  return <CommandesClient />;
+  return (
+    <Suspense>
+      <CommandesClient />
+    </Suspense>
+  );
 }

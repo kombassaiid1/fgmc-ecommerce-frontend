@@ -46,7 +46,8 @@ export function OrderDocuments({ order }: { order: OrderListItem }) {
   }
 
   const loaded = docs !== null && docs !== "failed" ? docs : null;
-  const invoice = order.dolibarrInvoice;
+  const invoiceAllowed = loaded?.invoiceAllowed !== false;
+  const invoice = invoiceAllowed ? order.dolibarrInvoice : null;
 
   return (
     <section className="oc-docs" aria-label="Documents de la commande">
@@ -60,9 +61,9 @@ export function OrderDocuments({ order }: { order: OrderListItem }) {
         <ul className="oc-doc-list">
           <DocRow
             title="Facture pro-forma"
-            text={loaded?.proForma.reference ? invoiceNumber(loaded.proForma.reference) : "PDF"}
+            text={!invoiceAllowed ? "Pas encore disponible" : loaded?.proForma.reference ? invoiceNumber(loaded.proForma.reference) : "PDF"}
             busy={opening === "pro-forma"}
-            onOpen={() => void open("pro-forma")}
+            onOpen={invoiceAllowed ? () => void open("pro-forma") : undefined}
           />
           <DocRow
             title="Bon de livraison"

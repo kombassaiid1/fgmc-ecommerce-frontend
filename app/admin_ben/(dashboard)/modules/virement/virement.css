@@ -1,0 +1,57 @@
+/* Bank details: the fields, and beside them what the customer will read. Builds on the PayPal module's kit. */
+
+.vr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  align-items: start;
+  gap: 14px;
+}
+
+.vr-panel {
+  min-width: 0;
+  padding: 14px 18px;
+}
+
+.vr-panel h2 {
+  margin-bottom: 12px !important;
+}
+
+.pm .pm-input.vr-area {
+  width: 100%;
+  min-height: 108px;
+  padding-block: 8px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.vr-preview {
+  border-style: dashed;
+}
+
+.vr-preview p,
+.vr-preview dt {
+  margin: 0;
+  color: var(--pm-muted);
+  font-size: 12.5px;
+}
+
+.vr-preview dl {
+  margin: 0;
+}
+
+.vr-preview dl > div {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px dashed var(--pm-line-strong);
+}
+
+.vr-preview dd {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}

@@ -90,7 +90,7 @@ export type OrderTotalsPayload = {
   couponCode?: string;
   paymentMethod?: "En_ligne" | "COD";
   /** How the customer chose to pay, shown in the admin order list. */
-  paymentType?: "Paiement par carte bancaire" | "Paiement à la livraison" | "Virement bancaire" | "PayPal";
+  paymentType?: "Paiement par carte bancaire" | "Paiement à la livraison" | "Virement bancaire" | "PayPal" | "Paiement par chèque";
   /** Carrier chosen at checkout. The server recomputes and checks its price. */
   shipping?: { carrierId: string; countryCode: string };
 };
@@ -184,6 +184,8 @@ export type OrderListItem = {
   etatTextColor?: string;
   /** True when the status is one that sets the order as paid. */
   etatPaid?: boolean;
+  /** False when the order's status does not let the customer see invoices. */
+  etatInvoice?: boolean;
   id: string;
   /** The order number the shop shows (null on orders made before references existed). */
   reference?: string | null;
@@ -252,7 +254,7 @@ export type OrdersResponse = {
 };
 
 /** The documents a customer may open for one of their orders. */
-export type MyOrderDocuments = { proForma: { reference: string | null }; deliverySlip: { reference: string | null } | null; /** The invoice, once Dolibarr has validated it. */ invoice: { reference: string } | null };
+export type MyOrderDocuments = { /** False when the order's status does not let the customer see invoices. */ invoiceAllowed?: boolean; proForma: { reference: string | null }; deliverySlip: { reference: string | null } | null; /** The invoice, once Dolibarr has validated it. */ invoice: { reference: string } | null };
 
 export function getMyOrderDocuments(token: string, orderId: string): Promise<MyOrderDocuments> {
   return apiRequest<MyOrderDocuments>({ path: `/my/orders/${encodeURIComponent(orderId)}/documents`, method: "GET", headers: authHeaders(token) });
@@ -325,6 +327,7 @@ export type PublicOrder = {
   priceTTC?: number | null;
   deliveryFee?: number | null;
   paymentMethod?: string | null;
+  paymentType?: string | null;
   /** True once the order counts as paid (see its order status or the recorded payments). */
   paid?: boolean;
   etat?: string | null;

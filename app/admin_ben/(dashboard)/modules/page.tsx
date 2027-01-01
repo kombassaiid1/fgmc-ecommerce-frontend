@@ -7,7 +7,7 @@ import { Badge, Button, Icon, Text } from "@shopify/polaris";
 import { AppsIcon, SearchIcon } from "@shopify/polaris-icons";
 import "./modules-page.css";
 
-type ModuleId = "prestashop" | "dolibarr" | "stripe" | "paypal" | "gls" | "colissimo";
+type ModuleId = "prestashop" | "dolibarr" | "stripe" | "paypal" | "virement" | "gls" | "colissimo";
 type ModuleFilter = "all" | "configured" | "needs-setup";
 type ModuleCategory = "all" | "erp" | "catalog" | "payment" | "shipping";
 
@@ -74,6 +74,18 @@ const modules: ModuleEntry[] = [
     accent: "indigo",
   },
   {
+    id: "virement",
+    name: "Virement bancaire",
+    category: "payment",
+    categoryLabel: "Paiement",
+    image: "/modules/bank-transfer.svg",
+    description:
+      "Renseignez l’IBAN, le BIC et la banque affichés aux clients qui paient par virement.",
+    configHref: "/admin_ben/modules/virement",
+    configLabel: "Configurer le virement",
+    accent: "indigo",
+  },
+  {
     id: "gls",
     name: "GLS France",
     category: "shipping",
@@ -111,6 +123,7 @@ export default function AdminModulesPage() {
     dolibarr: null,
     stripe: null,
     paypal: null,
+    virement: null,
     gls: null,
     colissimo: null,
   });
@@ -124,6 +137,7 @@ export default function AdminModulesPage() {
       ["dolibarr", "/frontend-api/admin/dolibarr-integration"],
       ["stripe", "/frontend-api/admin/stripe-integration"],
       ["paypal", "/frontend-api/admin/paypal-integration"],
+      ["virement", "/frontend-api/admin/bank-transfer"],
       ["gls", "/frontend-api/admin/gls-integration"],
       ["colissimo", "/frontend-api/admin/colissimo-integration"],
     ];

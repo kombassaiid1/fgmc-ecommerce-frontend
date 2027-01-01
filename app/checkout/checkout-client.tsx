@@ -9,14 +9,12 @@ import flags from "react-phone-number-input/flags";
 import { AlertCircle,
   Building2,
   Check,
-  CheckCircle2,
   ChevronDown,
   CreditCard,
   DoorOpen,
   Fingerprint,
   Hash,
   Home,
-  Landmark,
   LockKeyhole,
   Loader2,
   Mail,
@@ -31,7 +29,6 @@ import { AlertCircle,
   Trash2,
   Truck,
   User,
-  Wallet,
   X,
 } from "lucide-react";
 import { VacationReminder } from "@/components/vacation-reminder";
@@ -71,6 +68,10 @@ import {
 import { getPayPalPublicConfig, type PayPalPublicConfig } from "@/lib/api/paypal";
 import { PayLaterMessage } from "@/components/payments/pay-later-message";
 import { PayPalButtons } from "@/components/payments/paypal-buttons";
+import { PaymentChoices } from "@/components/payments/payment-choices";
+import { BANK_TRANSFER_MESSAGE } from "@/components/payments/bank-instructions";
+import { ChequeInstructions } from "@/components/payments/cheque-instructions";
+import { OrderConfirmation, keepOrderInAddress } from "./order-confirmation";
 import { PayPalPayment } from "./paypal-payment";
 import {
   clearClientSession,
@@ -101,7 +102,7 @@ type CheckoutForm = {
   postalCode: string;
   country: string;
   deliveryMethod: "standard" | "pickup";
-  paymentMethod: "cash" | "bank" | "card" | "paypal";
+  paymentMethod: "cash" | "bank" | "cheque" | "card" | "paypal";
   notes: string;
 };
 
@@ -436,6 +437,9 @@ export function CheckoutClient() {
   const [paypalDone, setPaypalDone] = useState<{ orderId: string; paid: boolean; pending: boolean; mode: "sandbox" | "live" } | null>(null);
   const [completedOrderId, setCompletedOrderId] = useState<string | null>(null);
   const [completedReference, setCompletedReference] = useState<string | null>(null);
+  /** Set when the order is to be paid by cheque: what to write on it, kept once the cart is emptied. */
+  const [chequeDue, setChequeDue] = useState<number | null>(null);
+  const [bankDue, setBankDue] = useState<number | null>(null);
   const [selectedAddressId, setSelectedAddressId] = useState("");
   const [addressEditorMode, setAddressEditorMode] = useState<
     "create" | "edit" | null
@@ -823,8 +827,8 @@ export function CheckoutClient() {
     ...(paypalConfig?.enabled ? (["paypal"] as const) : []),
   ];
   const paymentChoice: CheckoutForm["paymentMethod"] =
-    visibleForm.paymentMethod === "bank"
-      ? "bank"
+    visibleForm.paymentMethod === "bank" || visibleForm.paymentMethod === "cheque"
+      ? visibleForm.paymentMethod
       : (onlineChoices.find((choice) => choice === visibleForm.paymentMethod) ?? onlineChoices[0] ?? "bank");
 
   const stepStatus = (step: number): "done" | "open" | "locked" => (step <= doneUpTo ? "done" : step === doneUpTo + 1 ? "open" : "locked");
@@ -968,7 +972,7 @@ export function CheckoutClient() {
       const payload = {
         ...buildOrderTotalsPayload(items, totals, pricing.quote?.couponCode),
         paymentMethod: payOnline ? ("En_ligne" as const) : ("COD" as const),
-        paymentType: paymentChoice === "paypal" ? PAYMENT_LABELS.paypal : payOnline ? PAYMENT_LABELS.card : paymentChoice === "bank" ? PAYMENT_LABELS.bank : PAYMENT_LABELS.cash,
+        paymentType: paymentChoice === "paypal" ? PAYMENT_LABELS.paypal : payOnline ? PAYMENT_LABELS.card : paymentChoice === "bank" ? PAYMENT_LABELS.bank : paymentChoice === "cheque" ? PAYMENT_LABELS.cheque : PAYMENT_LABELS.cash,
         ...(carrierMode && chosenOption
           ? {
               shipping: {
@@ -1061,9 +1065,12 @@ export function CheckoutClient() {
       }
     }
 
+    if (paymentChoice === "cheque") setChequeDue(totals.subtotalTtc);
+    if (paymentChoice === "bank") setBankDue(totals.subtotalTtc);
     setCompletedOrderId(order.id);
     setCompletedReference(order.reference ?? null);
     closeCart(order.id);
+    keepOrderInAddress(order.id);
   }
 
   if (paypalDone) {
@@ -1072,36 +1079,18 @@ export function CheckoutClient() {
 
   if (completedOrderId) {
     return (
-      <main className="bg-[#f2f5fa] px-4 py-10 text-[#0f1f45]">
-        <div className="mx-auto max-w-md rounded-2xl bg-white px-6 py-10 text-center shadow-[0_0_0_1px_#d5deee,0_24px_48px_-36px_rgba(15,31,69,0.55)]">
-          <div className="mb-6 flex justify-center">
-            <OrderSteps current={2} />
-          </div>
-          <CheckCircle2 className="mx-auto size-10 text-[#153675]" aria-hidden="true" />
-          <h1 className="mt-4! text-2xl! font-semibold!">Commande confirmée</h1>
-          <p className="mt-3! text-base! leading-6 text-[#5b6b8a]">
-            Votre commande a bien été enregistrée.
+      <OrderConfirmation orderId={completedOrderId} reference={completedReference ?? completedOrderId} chequeDue={chequeDue} bankDue={bankDue}>
+        {paymentNotice ? (
+          <p role="alert" className="text-sm leading-6 text-destructive">
+            {paymentNotice}
           </p>
-          <p className="mx-auto mt-6! w-fit rounded-full border border-dashed border-[#b4c2dc] bg-[#f2f5fa] px-5 py-2 text-sm font-medium tabular-nums">
-            Référence : {completedReference ?? completedOrderId}
+        ) : null}
+        {accountCreationNotice ? (
+          <p className="text-sm leading-6 text-[#5b6b8a]">
+            {accountCreationNotice}
           </p>
-          {paymentNotice ? (
-            <p role="alert" className="mx-auto mt-4! max-w-md text-sm leading-6 text-destructive">
-              {paymentNotice}
-            </p>
-          ) : null}
-          {accountCreationNotice ? (
-            <p className="mx-auto mt-4! max-w-md text-sm leading-6 text-[#5b6b8a]">
-              {accountCreationNotice}
-            </p>
-          ) : null}
-          <Link
-            href="/categorie-produit"
-            className="mt-6 inline-flex min-h-11 items-center rounded-full bg-[#153675] px-8 text-sm font-medium text-white transition-colors duration-200 hover:bg-[#0f1f45] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
-            Continuer mes achats
-          </Link>
-        </div>
-      </main>
+        ) : null}
+      </OrderConfirmation>
     );
   }
 
@@ -1475,8 +1464,7 @@ export function CheckoutClient() {
             status={stepStatus(4)}
             summary=""
             error={stepError?.step === 4 ? stepError.message : null}>
-            <TicketChoices
-              legend="Mode de paiement"
+            <PaymentChoices
               name="checkout-payment"
               value={paymentChoice}
               onChange={(value) =>
@@ -1486,42 +1474,45 @@ export function CheckoutClient() {
                 ...(stripeConfig?.enabled
                   ? [{
                       value: "card",
+                      marks: "card" as const,
                       label: "Carte bancaire",
                       hint: "Paiement sécurisé par Stripe",
-                      icon: CreditCard,
                       badge: stripeConfig.mode === "sandbox" ? "Mode test" : undefined,
+                      detail: stripeConfig.mode === "sandbox" ? (
+                        <p>
+                          <strong className="font-semibold text-foreground">Mode test : aucun débit réel.</strong>{" "}
+                          Utilisez la carte 4242 4242 4242 4242, une date d&apos;expiration future et un CVC au choix.
+                        </p>
+                      ) : (
+                        <p>Vous serez redirigé vers la page de paiement sécurisée Stripe pour saisir votre carte.</p>
+                      ),
                     }]
                   : []),
                 ...(paypalConfig?.enabled
                   ? [{
                       value: "paypal",
-                      label: "PayPal · 4X",
+                      marks: "paypal" as const,
+                      label: "PayPal",
                       hint: "En une ou quatre fois",
-                      icon: Wallet,
                       badge: paypalConfig.mode === "sandbox" ? "Mode test" : undefined,
+                      detail: (
+                        <>
+                          <p>Payez en une fois, ou en 4X si votre achat est éligible. Votre commande est enregistrée à l&apos;ouverture de PayPal.</p>
+                          <PayLaterMessage amount={totals.subtotalTtc} />
+                        </>
+                      ),
                     }]
                   : []),
-                { value: "bank", label: "Virement bancaire", hint: "Par virement à la commande", icon: Landmark },
+                { value: "bank", marks: "bank" as const, label: "Virement bancaire", hint: "Par virement à la commande", detail: <p>{BANK_TRANSFER_MESSAGE}</p> },
+                {
+                  value: "cheque",
+                  marks: "cheque" as const,
+                  label: "Payer par chèque",
+                  hint: "Envoyé par courrier",
+                  detail: <ChequeInstructions amount={totals.subtotalTtc} />,
+                },
               ]}
             />
-            {paymentChoice === "paypal" ? (
-              <div className="space-y-2 rounded-lg border border-dashed border-border bg-muted/50 px-4 py-3 text-sm! leading-6 text-muted-foreground">
-                <p>Payez en une fois, ou en 4X si votre achat est éligible. Votre commande est enregistrée à l&apos;ouverture de PayPal.</p>
-                <PayLaterMessage amount={totals.subtotalTtc} />
-              </div>
-            ) : null}
-            {paymentChoice === "card" && stripeConfig?.enabled ? (
-              <p className="rounded-lg border border-dashed border-border bg-muted/50 px-4 py-3 text-sm! leading-6 text-muted-foreground">
-                {stripeConfig.mode === "sandbox" ? (
-                  <>
-                    <strong className="font-semibold text-foreground">Mode test : aucun débit réel.</strong>{" "}
-                    Utilisez la carte 4242 4242 4242 4242, une date d&apos;expiration future et un CVC au choix.
-                  </>
-                ) : (
-                  "Vous serez redirigé vers la page de paiement sécurisée Stripe pour saisir votre carte."
-                )}
-              </p>
-            ) : null}
           </CheckoutPanel>
           </div>
         </section>
@@ -1664,6 +1655,7 @@ export function CheckoutClient() {
                     prepare={() => (readyToOrder() ? async () => (await placeOrder())?.id ?? null : null)}
                     onDone={(orderId, result) => {
                       closeCart(orderId);
+                      keepOrderInAddress(orderId);
                       setPaypalDone({ orderId, ...result });
                     }}
                     onAbort={(orderId) => {
