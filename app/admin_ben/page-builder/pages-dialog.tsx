@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AppProvider } from "@shopify/polaris";
 import fr from "@shopify/polaris/locales/fr.json";
-import { ExternalLink, FilePlus2, ImageIcon, Loader2, Trash2, X } from "lucide-react";
+import { ExternalLink, FileText, Globe, House, ImageIcon, Loader2, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { MediaPickerDialog } from "@/components/admin/media-picker-dialog";
@@ -49,32 +49,41 @@ export function PagesDialog({
     <div className="pd-scrim" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <div className="pd" role="dialog" aria-modal="true" aria-labelledby="pd-title">
         <header className="pd-head">
-          <h2 id="pd-title">Pages</h2>
+          <div>
+            <h2 id="pd-title">Vos pages</h2>
+            <p>Choisissez la page à modifier, ou créez-en une nouvelle.</p>
+          </div>
           <button type="button" className="pd-icon" onClick={onClose} aria-label="Fermer"><X className="size-5" aria-hidden="true" /></button>
         </header>
 
         <div className="pd-body">
           {/* ------------------------------------------------------------ the list */}
           <section className="pd-list" aria-label="Liste des pages">
-            <button type="button" className="pd-new" onClick={() => setCreating(true)}><FilePlus2 className="size-4" aria-hidden="true" /> Nouvelle page</button>
             {!canSwitch ? <p className="pd-note">Enregistrement en cours : patientez un instant avant de changer de page.</p> : null}
             {pages === null ? (
               <p className="pd-note"><Loader2 className="inline size-4 animate-spin" aria-hidden="true" /> Chargement…</p>
             ) : (
               <ul>
-                {pages.map((page) => (
-                  <li key={page.slug}>
-                    <button type="button" className="pd-item" aria-current={page.slug === current.slug ? "page" : undefined} disabled={!canSwitch && page.slug !== current.slug} onClick={() => (page.slug === current.slug ? undefined : onOpenPage(page.slug))}>
-                      <span className="pd-item-text">
-                        <span className="pd-item-title">{page.slug === current.slug ? current.title : page.title || page.slug}</span>
-                        <span className="pd-item-path">{pagePath(page.slug)}</span>
-                      </span>
-                      <span className={`pd-badge ${page.slug === current.slug ? (current.published ? "is-live" : "") : page.published ? "is-live" : ""}`}>{(page.slug === current.slug ? current.published : page.published) ? "En ligne" : "Brouillon"}</span>
-                    </button>
-                  </li>
-                ))}
+                {pages.map((page) => {
+                  const active = page.slug === current.slug;
+                  const live = active ? current.published : page.published;
+                  const Icon = page.slug === HOME_SLUG ? House : FileText;
+                  return (
+                    <li key={page.slug}>
+                      <button type="button" className="pd-item" aria-current={active && !creating ? "page" : undefined} disabled={!canSwitch && !active} onClick={() => (active ? setCreating(false) : onOpenPage(page.slug))}>
+                        <span className="pd-item-icon"><Icon className="size-[18px]" aria-hidden="true" /></span>
+                        <span className="pd-item-text">
+                          <span className="pd-item-title">{active ? current.title : page.title || page.slug}</span>
+                          <span className="pd-item-path">{pagePath(page.slug)}</span>
+                        </span>
+                        <span className={`pd-badge ${live ? "is-live" : ""}`}>{live ? "En ligne" : "Brouillon"}</span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
+            <button type="button" className="pd-new" aria-pressed={creating} onClick={() => setCreating(true)}><Plus className="size-4" aria-hidden="true" /> Nouvelle page</button>
           </section>
 
           {/* ------------------------------------------------------------ the details */}
@@ -120,7 +129,10 @@ function CreateForm({ pages, onCancel, onCreated }: { pages: PageSummary[]; onCa
 
   return (
     <form onSubmit={submit} className="pd-form">
-      <h3>Nouvelle page</h3>
+      <div className="pd-scroll">
+      <div className="pd-form-head">
+        <h3>Nouvelle page</h3>
+      </div>
       <label className="pd-field">
         <span>Titre</span>
         <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="À propos de nous" maxLength={120} autoFocus />
@@ -138,7 +150,8 @@ function CreateForm({ pages, onCancel, onCreated }: { pages: PageSummary[]; onCa
         </select>
       </label>
       {error ? <p role="alert" className="pd-error">{error}</p> : null}
-      <div className="pd-actions">
+      </div>
+      <div className="pd-actions is-end">
         <button type="button" className="pd-btn" onClick={onCancel} disabled={busy}>Annuler</button>
         <button type="submit" className="pd-btn is-primary" disabled={busy}>{busy ? "Création…" : "Créer la page"}</button>
       </div>
@@ -197,60 +210,87 @@ function SettingsForm({ current, onSaved, onRenamed, onDeleted }: { current: Pag
 
   return (
     <form onSubmit={save} className="pd-form">
-      <div className="pd-form-head">
-        <h3>Réglages de la page</h3>
-        {published || isHome ? (
-          <a className="pd-link" href={pagePath(current.slug)} target="_blank" rel="noopener noreferrer">Voir la page <ExternalLink className="size-3.5" aria-hidden="true" /></a>
-        ) : null}
-      </div>
-
-      <label className="pd-field">
-        <span>Titre</span>
-        <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} />
-      </label>
-
-      <label className="pd-field">
-        <span>Adresse</span>
-        <div className="pd-address"><span aria-hidden="true">/</span><input value={isHome ? "" : slug} onChange={(event) => setSlug(slugify(event.target.value))} disabled={isHome} placeholder={isHome ? "(page d’accueil)" : ""} maxLength={60} /></div>
-        {isHome ? <small>La page d’accueil garde l’adresse /.</small> : <small>Changer l’adresse change le lien de la page : mettez à jour les liens qui y mènent.</small>}
-      </label>
-
-      <div className="pd-switch-row">
-        <button type="button" role="switch" aria-checked={published} aria-label="Page publiée" disabled={isHome} onClick={() => setPublished((value) => !value)} className="pd-switch" />
-        <div>
-          <strong>{published ? "En ligne" : "Brouillon"}</strong>
-          <small>{isHome ? "La page d’accueil est toujours en ligne." : published ? "Visible par tous vos visiteurs. Chaque modification est mise en ligne tout de suite." : "Invisible pour les visiteurs tant que vous ne l’avez pas publiée."}</small>
+      <div className="pd-scroll">
+        <div className="pd-form-head">
+          <h3>{title.trim() || "Sans titre"}</h3>
+          {current.published || isHome ? (
+            <a className="pd-link" href={pagePath(current.slug)} target="_blank" rel="noopener noreferrer">Voir la page <ExternalLink className="size-3.5" aria-hidden="true" /></a>
+          ) : null}
         </div>
-      </div>
 
-      <fieldset className="pd-seo">
-        <legend>Dans les résultats de recherche</legend>
-        <label className="pd-field">
-          <span>Titre pour Google <em>{metaTitle.length}/70</em></span>
-          <input value={metaTitle} onChange={(event) => setMetaTitle(event.target.value)} maxLength={70} placeholder={title} />
-        </label>
-        <label className="pd-field">
-          <span>Description <em>{metaDescription.length}/170</em></span>
-          <textarea value={metaDescription} onChange={(event) => setMetaDescription(event.target.value)} maxLength={170} rows={3} placeholder="Une ou deux phrases qui donnent envie de lire la page." />
-        </label>
-        <div className="pd-field">
-          <span>Image de partage</span>
-          <div className="pd-og">
-            {/* The media library can sit on any storage host. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <div className="pd-og-preview">{ogImage ? <img src={getImageUrl(ogImage)} alt="" /> : <ImageIcon className="size-5" aria-hidden="true" />}</div>
-            <div className="pd-og-actions">
-              <button type="button" className="pd-btn" onClick={() => setPickerOpen(true)}>{ogImage ? "Changer l’image" : "Choisir dans la médiathèque"}</button>
-              {ogImage ? <button type="button" className="pd-btn is-quiet" onClick={() => setOgImage("")}>Retirer</button> : null}
+        <div className="pd-card">
+          <label className="pd-field">
+            <span>Nom de la page</span>
+            <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} />
+          </label>
+
+          {/* The front page has a fixed address and is always online: nothing to choose. */}
+          {isHome ? (
+            <p className="pd-info"><Globe className="size-4" aria-hidden="true" /> Page d’accueil : toujours en ligne, à l’adresse /</p>
+          ) : (
+            <>
+              <label className="pd-field">
+                <span>Adresse</span>
+                <div className="pd-address"><span aria-hidden="true">/</span><input value={slug} onChange={(event) => setSlug(slugify(event.target.value))} maxLength={60} /></div>
+                <small>Changer l’adresse change le lien de la page : mettez à jour les liens qui y mènent.</small>
+              </label>
+
+              <div className="pd-switch-row">
+                <div>
+                  <strong>Visible par vos visiteurs</strong>
+                  <small>{published ? "Chaque modification est mise en ligne tout de suite." : "La page reste un brouillon, invisible pour eux."}</small>
+                </div>
+                <button type="button" role="switch" aria-checked={published} aria-label="Page publiée" onClick={() => setPublished((value) => !value)} className="pd-switch" />
+              </div>
+            </>
+          )}
+        </div>
+
+        <fieldset className="pd-card">
+          <legend>Dans les résultats de recherche</legend>
+
+          <div className="pd-google" aria-label="Aperçu sur Google">
+            <span className="pd-google-url">{typeof window === "undefined" ? "" : window.location.host}{pagePath(isHome ? current.slug : slug)}</span>
+            <span className="pd-google-title">{metaTitle.trim() || title}</span>
+            <span className="pd-google-text">{metaDescription.trim() || "Ajoutez une description : sinon Google choisit lui-même un extrait de la page."}</span>
+          </div>
+
+          <label className="pd-field">
+            <span>Titre pour Google <em>{metaTitle.length}/70</em></span>
+            <input value={metaTitle} onChange={(event) => setMetaTitle(event.target.value)} maxLength={70} placeholder={title} />
+          </label>
+          <label className="pd-field">
+            <span>Description <em>{metaDescription.length}/170</em></span>
+            <textarea value={metaDescription} onChange={(event) => setMetaDescription(event.target.value)} maxLength={170} rows={3} placeholder="Une ou deux phrases qui donnent envie de lire la page." />
+          </label>
+          <div className="pd-field">
+            <span>Image de partage</span>
+            <div className="pd-og">
+              <button type="button" className="pd-og-preview" onClick={() => setPickerOpen(true)} aria-label="Choisir l’image de partage">
+                {/* The media library can sit on any storage host. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {ogImage ? <img src={getImageUrl(ogImage)} alt="" /> : <ImageIcon className="size-6" aria-hidden="true" />}
+              </button>
+              <div className="pd-og-side">
+                <small>Affichée quand le lien est partagé (1200 × 630).</small>
+                <div className="pd-og-actions">
+                  <button type="button" className="pd-btn" onClick={() => setPickerOpen(true)}>{ogImage ? "Changer l’image" : "Choisir une image"}</button>
+                  {ogImage ? <button type="button" className="pd-btn is-quiet" onClick={() => setOgImage("")}>Retirer</button> : null}
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      </fieldset>
+        </fieldset>
 
-      {error ? <p role="alert" className="pd-error">{error}</p> : null}
+        {error ? <p role="alert" className="pd-error">{error}</p> : null}
+      </div>
+
       <div className="pd-actions">
         {!isHome ? <button type="button" className="pd-btn is-danger" onClick={() => void remove()} disabled={busy}><Trash2 className="size-4" aria-hidden="true" /> Supprimer</button> : <span />}
-        <button type="submit" className="pd-btn is-primary" disabled={busy || !dirty}>{busy ? "Enregistrement…" : "Enregistrer les réglages"}</button>
+        <div className="pd-actions-end">
+          {dirty ? <span className="pd-dirty" role="status">Modifications non enregistrées</span> : null}
+          <button type="submit" className="pd-btn is-primary" disabled={busy || !dirty}>{busy ? "Enregistrement…" : "Enregistrer"}</button>
+        </div>
       </div>
 
       {pickerOpen ? (

@@ -328,6 +328,8 @@ export const contactInfoBlock: ComponentConfig<ContactInfoProps> = {
 /* -------------------------------------------------------------------------- */
 
 export type MapProps = {
+  /** Street plan or aerial photo. Missing on blocks placed before it existed: they show the plan. */
+  view?: "plan" | "satellite";
   address: string;
   /** The tag pinned on the map. Missing on maps placed before it existed. */
   label?: string;
@@ -340,7 +342,7 @@ export type MapProps = {
   spaceBottom: number;
 };
 
-function MapView({ address, label = "Notre atelier", showCard = false, height, directionsLabel }: MapProps) {
+function MapView({ address, label = "Notre atelier", showCard = false, height, directionsLabel, view = "plan" }: MapProps) {
   const { data: site } = useShopDetails();
   const place = address.trim() || (site ? shopAddress(site) : "");
   if (!place) return <div className="pc-empty">Indiquez une adresse, ou renseignez celle de la boutique dans « Informations de la boutique ».</div>;
@@ -349,7 +351,7 @@ function MapView({ address, label = "Notre atelier", showCard = false, height, d
       <div className="pc-map-mat">
         {/* The embedded map draws its own address card at the top left: unless it is wanted, the frame is shifted up so only the map shows. */}
         <div className={showCard ? "pc-map-view is-card" : "pc-map-view"} style={{ height }}>
-          <iframe title={`Carte : ${place}`} src={`https://www.google.com/maps?q=${encodeURIComponent(place)}&output=embed`} style={{ height: showCard ? height : height + 170 }} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen />
+          <iframe title={`Carte : ${place}`} src={`https://www.google.com/maps?q=${encodeURIComponent(place)}${view === "satellite" ? "&t=k" : ""}&output=embed`} style={{ height: showCard ? height : height + 170 }} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen />
           {label ? <span className="pc-map-tag"><PiMapPinFill className="size-4" aria-hidden="true" />{label}</span> : null}
         </div>
       </div>
@@ -363,8 +365,9 @@ function MapView({ address, label = "Notre atelier", showCard = false, height, d
 
 export const mapBlock: ComponentConfig<MapProps> = {
   label: "Carte",
-  defaultProps: { address: "", label: "Notre atelier", showCard: false, height: 420, directionsLabel: "Itinéraire", maxWidth: 960, spaceTop: 24, spaceBottom: 24 },
+  defaultProps: { view: "plan", address: "", label: "Notre atelier", showCard: false, height: 420, directionsLabel: "Itinéraire", maxWidth: 960, spaceTop: 24, spaceBottom: 24 },
   fields: {
+    view: { type: "radio", label: "Vue de la carte", options: [{ label: "Plan", value: "plan" }, { label: "Satellite", value: "satellite" }] },
     address: { type: "text", label: "Adresse (vide = adresse de la boutique)" },
     label: { type: "text", label: "Étiquette sur la carte (vide = aucune)" },
     showCard: { type: "radio", label: "Carte d’adresse Google (en haut à gauche)", options: [{ label: "Afficher", value: true }, { label: "Masquer", value: false }] },

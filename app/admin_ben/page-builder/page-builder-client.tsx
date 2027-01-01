@@ -1,5 +1,6 @@
 "use client";
 
+import { Figtree } from "next/font/google";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -7,25 +8,25 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react";
-import { Puck, type Data, type Overrides } from "@puckeditor/core";
+import { Puck, useGetPuck, type Data, type Overrides } from "@puckeditor/core";
 import "@puckeditor/core/puck.css";
-import {
-  Loader2,
-  PackageOpen,
-  Search,
-} from "lucide-react";
+import { Loader2, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 
 import "./puck-theme.css";
-import { BlockIcon } from "./block-icons";
+import { BLOCK_HINTS, BlockThumb } from "./block-icons";
 import { BuilderShell, TabbedFields } from "./builder-shell";
+import { insertBlocks } from "./insert-block";
 import { isUsableBuilderPage } from "@/lib/builder-blocks";
 import { markMigrated, migrateSavedData } from "./migrate-data";
 import { HOME_SLUG, type PageSettings, getPage, savePage } from "./pages-api";
 import { PagesDialog } from "./pages-dialog";
 import { blockLabel, puckConfig, initialData } from "./puck-config";
+
+const uiFont = Figtree({ subsets: ["latin"], variable: "--pb-font" });
 
 const DRAFT_KEY = "page-builder:home:draft:v2";
 const PUBLISHED_KEY = "page-builder:home:published:v2";
@@ -59,9 +60,17 @@ const QueryContext = createContext<{
   setQuery: () => {},
 });
 
+function normalize(value: string) {
+  return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+}
+
+function matches(name: string, query: string) {
+  return normalize(`${blockLabel(name)} ${BLOCK_HINTS[name] ?? ""}`).includes(normalize(query.trim()));
+}
+
 function WidgetPanel({ children }: { children: React.ReactNode }) {
   const { query, setQuery } = useContext(QueryContext);
-  const isEmpty = Object.keys(puckConfig.components).length === 0;
+  const found = Object.keys(puckConfig.components).some((name) => matches(name, query));
 
   return (
     <div className="pb-panel">
@@ -71,46 +80,56 @@ function WidgetPanel({ children }: { children: React.ReactNode }) {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Rechercher un widget…"
-          aria-label="Rechercher un widget"
+          placeholder="Rechercher un bloc…"
+          aria-label="Rechercher un bloc"
         />
       </div>
-      {isEmpty ? (
-        <div className="pb-empty">
-          <PackageOpen
-            className="size-8"
-            aria-hidden="true"
-            strokeWidth={1.4}
-          />
-          <p className="pb-empty-title">Aucun widget</p>
-          <p className="pb-empty-text">
-            Les widgets que vous ajouterez apparaîtront ici.
-          </p>
-        </div>
+      {found ? (
+        <>
+          <p className="pb-help">Cliquez sur un bloc pour l’ajouter, ou glissez-le à l’endroit voulu.</p>
+          {children}
+        </>
       ) : (
-        children
+        <p className="pb-help">Aucun bloc ne correspond à « {query} ». Essayez « image », « produit » ou « contact ».</p>
       )}
     </div>
   );
 }
 
-function WidgetTile({
-  children,
-  name,
-}: {
-  children: React.ReactNode;
-  name: string;
-}) {
+function WidgetTile({ name }: { children: React.ReactNode; name: string }) {
   const { query } = useContext(QueryContext);
-  const label = blockLabel(name).toLowerCase();
-  const needle = query.trim().toLowerCase();
+  const getPuck = useGetPuck();
+  // Where the pointer went down: a drag that ends on the tile must not also add the block.
+  const pressed = useRef({ x: 0, y: 0 });
 
-  if (needle && !label.includes(needle)) return <></>;
+  if (!matches(name, query)) return <></>;
+
+  const add = () => insertBlocks(getPuck, [name]);
 
   return (
-    <div className="pb-tile">
-      <BlockIcon name={name} className="pb-tile-icon" />
-      {children}
+    <div
+      className="pb-tile"
+      role="button"
+      tabIndex={0}
+      aria-label={`Ajouter : ${blockLabel(name)}`}
+      title={BLOCK_HINTS[name]}
+      onPointerDown={(e) => {
+        pressed.current = { x: e.clientX, y: e.clientY };
+      }}
+      onClick={(e) => {
+        if (Math.hypot(e.clientX - pressed.current.x, e.clientY - pressed.current.y) < 5) add();
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        add();
+      }}
+    >
+      <span className="pb-tile-art">
+        <BlockThumb name={name} />
+        <Plus className="pb-tile-plus" aria-hidden="true" />
+      </span>
+      <span className="pb-tile-name">{blockLabel(name)}</span>
     </div>
   );
 }
@@ -263,7 +282,7 @@ export function PageBuilderClient({ slug }: { slug: string }) {
 
   return (
     <QueryContext.Provider value={{ query, setQuery }}>
-      <div className="pb-root fixed inset-0 z-50 bg-background">
+      <div className={`${uiFont.variable} pb-root fixed inset-0 z-50 bg-background`}>
         <Puck
           key={editorKey}
           config={puckConfig}
