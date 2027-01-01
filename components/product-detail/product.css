@@ -1,8 +1,7 @@
 /*
  * Product page. White paper, one readable body face (Instrument Sans) and Oswald kept for the title, the
  * price and section titles, as everywhere else on the shop. Structure comes from spacing and fine rules, not boxes.
- * The one flourish: the price hangs on a shop tag from a red thread, the way prices hang on spools in a haberdashery.
- * Red is kept for that thread, the price and the main action.
+ * Red is kept for the price and the main action.
  */
 .pd {
   --pd-ink: #13254f;
@@ -125,12 +124,8 @@ a.pd-brand.has-logo:hover { border-color: var(--pd-ink); }
 .pd-short a { text-decoration: none; }
 .pd-short :where(img) { display: block; max-width: 100% !important; height: auto !important; margin-top: 10px !important; }
 
-/* the price tag, hung from a red thread */
-.pd-tag { position: relative; display: flex; align-items: center; margin-top: 14px; padding-left: 32px; }
-.pd-thread { position: absolute; left: 0; top: 50%; z-index: 3; width: 48px; height: 24px; transform: translateY(-50%); overflow: visible; }
-.pd-thread path { fill: none; stroke: var(--pd-red); stroke-width: 2; stroke-linecap: round; }
-.pd-hole { position: absolute; left: 42px; top: 50%; z-index: 2; width: 8px; height: 8px; transform: translateY(-50%); border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px var(--pd-ink); }
-.pd-tag-body { position: relative; min-width: 0; padding: 8px 16px 8px 26px; background: #fff; border: 1.5px solid var(--pd-ink); border-radius: 6px 12px 12px 6px; }
+/* the price */
+.pd-tag { margin-top: 14px; }
 .pd-tag p { margin: 0; }
 .pd-price-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .pd-was { margin-top: 0 !important; font-size: 0.8125rem; color: var(--pd-muted); font-variant-numeric: tabular-nums; }

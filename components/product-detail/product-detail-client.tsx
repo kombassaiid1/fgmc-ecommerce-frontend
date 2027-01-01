@@ -40,6 +40,7 @@ import { RichTextDisplay } from "@/components/ui/rich-text-display";
 import { ProductCard, type ProductCardProduct } from "@/components/product-card";
 import { SwatchFilter } from "@/components/product-detail/swatch-filter";
 import { FollowButton } from "./follow-button";
+import { PayLaterButtons } from "@/components/payments/pay-later-buttons";
 import { PayLaterMessage } from "@/components/payments/pay-later-message";
 import { FavoriteButton } from "@/components/favorite-button";
 import { QuoteRequest } from "@/components/product-detail/quote-request";
@@ -753,13 +754,8 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
               <div className="pd-short" dangerouslySetInnerHTML={{ __html: product.shortDescription.trim() }} />
             ) : null}
 
-            {/* The price, on a shop tag hung from a red thread */}
             <div className="pd-tag">
-              <svg className="pd-thread" viewBox="0 0 120 60" aria-hidden="true" focusable="false">
-                <path d="M2 6 C 40 2, 30 56, 70 44 S 106 30, 118 30" />
-              </svg>
-              <span className="pd-hole" aria-hidden="true" />
-              <div className="pd-tag-body">
+              <div>
                 <div className="pd-price-row">
                   <p className="pd-now-price">
                     <strong>{formatEuroNumber(displayedTtc)} {"€"}</strong>
@@ -846,6 +842,16 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
                   {justAdded ? "Ajouté au panier" : "Ajouter au panier"}
                 </button>
               </div>
+            )}
+            {blocked ? null : (
+              <PayLaterButtons
+                amount={displayedTtc * effectiveQuantity}
+                disabled={unavailable}
+                onChoose={(method) => {
+                  addToCart();
+                  router.push(`/checkout?pay=${method}`);
+                }}
+              />
             )}
             {/* The two other ways to buy share one row. In stock, on order or pre-order: a quote can be asked. */}
             <div className="pd-more">

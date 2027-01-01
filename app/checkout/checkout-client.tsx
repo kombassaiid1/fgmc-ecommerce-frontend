@@ -2,6 +2,7 @@
 
 import { OrderSteps } from "@/components/cart/order-steps";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { FormEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { KeyboardEvent } from "react";
 import countries from "world-countries";
@@ -440,6 +441,9 @@ export function CheckoutClient() {
   /** Set when the order is to be paid by cheque: what to write on it, kept once the cart is emptied. */
   const [chequeDue, setChequeDue] = useState<number | null>(null);
   const [bankDue, setBankDue] = useState<number | null>(null);
+  const payParam = useSearchParams().get("pay");
+  const requestedPayment = payParam === "klarna" || payParam === "alma" ? payParam : null;
+  const [paymentPicked, setPaymentPicked] = useState(false);
   const [selectedAddressId, setSelectedAddressId] = useState("");
   const [addressEditorMode, setAddressEditorMode] = useState<
     "create" | "edit" | null
@@ -831,10 +835,12 @@ export function CheckoutClient() {
     ...(almaOffered ? (["alma"] as const) : []),
     ...(paypalConfig?.enabled ? (["paypal"] as const) : []),
   ];
+  // A product page's "Payer avec …" button arrives as ?pay=, and counts until the customer picks another way here.
+  const wantedMethod = paymentPicked ? visibleForm.paymentMethod : (requestedPayment ?? visibleForm.paymentMethod);
   const paymentChoice: CheckoutForm["paymentMethod"] =
-    visibleForm.paymentMethod === "bank" || visibleForm.paymentMethod === "cheque"
-      ? visibleForm.paymentMethod
-      : (onlineChoices.find((choice) => choice === visibleForm.paymentMethod) ?? onlineChoices[0] ?? "bank");
+    wantedMethod === "bank" || wantedMethod === "cheque"
+      ? wantedMethod
+      : (onlineChoices.find((choice) => choice === wantedMethod) ?? onlineChoices[0] ?? "bank");
 
   const stepStatus = (step: number): "done" | "open" | "locked" => (step <= doneUpTo ? "done" : step === doneUpTo + 1 ? "open" : "locked");
 
@@ -1474,9 +1480,10 @@ export function CheckoutClient() {
             <PaymentChoices
               name="checkout-payment"
               value={paymentChoice}
-              onChange={(value) =>
-                updateField("paymentMethod", value as CheckoutForm["paymentMethod"])
-              }
+              onChange={(value) => {
+                setPaymentPicked(true);
+                updateField("paymentMethod", value as CheckoutForm["paymentMethod"]);
+              }}
               options={[
                 ...(stripeConfig?.enabled
                   ? [{
