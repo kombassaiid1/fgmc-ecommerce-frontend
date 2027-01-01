@@ -11,7 +11,6 @@ import {
   PiCaretLeftBold,
   PiCaretRightBold,
   PiCheckBold,
-  PiCreditCardDuotone,
   PiMagnifyingGlassDuotone,
   PiPackageDuotone,
   PiReceiptDuotone,
@@ -43,12 +42,6 @@ const ETAT_OPTIONS = [
   { label: "Expédiées", value: "Expédiées" },
   { label: "Annulées", value: "Annulées" },
   { label: "Retour", value: "Retour" },
-];
-
-const PAYMENT_OPTIONS = [
-  { label: "Tous", value: ALL_VALUE },
-  { label: "Payées", value: "paid" },
-  { label: "En attente", value: "pending" },
 ];
 
 const EMPTY_META = {
@@ -87,7 +80,6 @@ export function CommandesClient() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [etat, setEtat] = useState(ALL_VALUE);
-  const [paymentStatus, setPaymentStatus] = useState(ALL_VALUE);
   const [page, setPage] = useState(1);
   const [meta, setMeta] = useState(EMPTY_META);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -108,7 +100,6 @@ export function CommandesClient() {
           page,
           limit: PAGE_SIZE,
           etat: etat === ALL_VALUE ? undefined : etat,
-          paymentStatus: paymentStatus === ALL_VALUE ? undefined : paymentStatus,
         });
 
         if (cancelled) return;
@@ -130,18 +121,17 @@ export function CommandesClient() {
       cancelled = true;
       window.clearTimeout(timeout);
     };
-  }, [customerSearch, etat, page, paymentStatus, refreshKey, session]);
+  }, [customerSearch, etat, page, refreshKey, session]);
 
   const customerOrders = useMemo(() => {
     return orders.filter((order) => isCurrentCustomerOrder(order, session)).filter((order) => matchesLocalQuery(order, query));
   }, [orders, query, session]);
 
   const stats = useMemo(() => {
-    const paidCount = customerOrders.filter((order) => normalizeStatus(order.paymentStatus).includes("pay")).length;
     const activeCount = customerOrders.filter((order) => !normalizeStatus(order.etat).includes("annul")).length;
     const totalSpent = customerOrders.reduce((sum, order) => sum + Number(order.total ?? 0), 0);
 
-    return { paidCount, activeCount, totalSpent };
+    return { activeCount, totalSpent };
   }, [customerOrders]);
 
   function reload() {
@@ -166,7 +156,7 @@ export function CommandesClient() {
     );
   }
 
-  const hasFilters = Boolean(query.trim()) || etat !== ALL_VALUE || paymentStatus !== ALL_VALUE;
+  const hasFilters = Boolean(query.trim()) || etat !== ALL_VALUE;
 
   return (
     <AccountShell>
@@ -188,8 +178,8 @@ export function CommandesClient() {
             <p className="ac-stat-label">Commandes{meta.totalPages > 1 ? ` · page ${meta.page}/${meta.totalPages}` : ""}</p>
           </li>
           <li className="ac-stat">
-            <p className="ac-stat-value">{loading ? <span className="ac-skeleton" /> : stats.paidCount}</p>
-            <p className="ac-stat-label">Paiements validés · {stats.activeCount} en cours ou terminées</p>
+            <p className="ac-stat-value">{loading ? <span className="ac-skeleton" /> : stats.activeCount}</p>
+            <p className="ac-stat-label">En cours ou terminées</p>
           </li>
           <li className="ac-stat">
             <p className="ac-stat-value">{loading ? <span className="ac-skeleton" style={{ width: "6ch" }} /> : formatEuro(stats.totalSpent)}</p>
@@ -205,7 +195,6 @@ export function CommandesClient() {
           <input id="orders-search" type="search" aria-label="Rechercher une commande" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher une référence, un produit, une ville…" />
         </div>
         <ChipGroup label="État de la commande" options={ETAT_OPTIONS} value={etat} onChange={(value) => { setPage(1); setEtat(value); }} />
-        <ChipGroup label="Paiement" options={PAYMENT_OPTIONS} value={paymentStatus} onChange={(value) => { setPage(1); setPaymentStatus(value); }} />
       </section>
 
       {error ? (
@@ -272,14 +261,14 @@ function ChipGroup({ label, options, value, onChange }: { label: string; options
 
 const STEPS = ["Commande reçue", "Confirmée", "Expédiée", "Livrée"];
 
-/** Where an order stands on the four steps, from its state name. Cancelled and returned orders have no steps. */
-function progressOf(etat: string): { kind: "steps"; step: number } | { kind: "cancelled" } | { kind: "returned" } {
+/** Where an order stands on the four steps, from its status. Cancelled and returned orders have no steps. */
+function progressOf(etat: string, paid = false): { kind: "steps"; step: number } | { kind: "cancelled" } | { kind: "returned" } {
   const status = normalizeStatus(etat);
   if (status.includes("annul") || status.includes("echou")) return { kind: "cancelled" };
   if (status.includes("retour") || status.includes("rembours")) return { kind: "returned" };
   if (/\blivre(e|es|s)?\b/.test(status)) return { kind: "steps", step: 4 };
   if (status.includes("exp")) return { kind: "steps", step: 3 };
-  if (status.includes("confirm") || status.includes("prepar") || status.includes("pay")) return { kind: "steps", step: 2 };
+  if (paid || status.includes("confirm") || status.includes("prepar") || /paiement.*accept/.test(status)) return { kind: "steps", step: 2 };
   return { kind: "steps", step: 1 };
 }
 
@@ -287,7 +276,7 @@ function OrderCard({ order, defaultOpen }: { order: OrderListItem; defaultOpen: 
   const [open, setOpen] = useState(defaultOpen);
   const products = getProducts(order);
   const address = getDeliveryAddress(order);
-  const progress = progressOf(order.etat);
+  const progress = progressOf(order.etat, order.etatPaid);
   const pieces = products.reduce((sum, product) => sum + Math.max(1, Number(product.quantity ?? 1)), 0);
   const reference = order.reference ?? shortOrderId(order.id);
   const first = products[0]?.title?.trim();
@@ -301,8 +290,7 @@ function OrderCard({ order, defaultOpen }: { order: OrderListItem; defaultOpen: 
           <h2 id={`order-${order.id}`} className="oc-order">{reference}</h2>
           <p className="oc-date"><PiCalendarBlankDuotone className="size-5" aria-hidden="true" />{formatDate(order.createdAt)}</p>
           <div className="oc-chips-row">
-            <StatusPill value={order.etat} type="order" />
-            <StatusPill value={order.paymentStatus} type="payment" />
+            <StatusPill value={order.etat} color={order.etatColor} textColor={order.etatTextColor} />
           </div>
         </div>
       </div>
@@ -379,7 +367,6 @@ function OrderCard({ order, defaultOpen }: { order: OrderListItem; defaultOpen: 
 
             <dl className="oc-facts">
               <Fact icon={PiTruckDuotone} label="Livraison" value={address || "Adresse non disponible"} />
-              <Fact icon={PiCreditCardDuotone} label="Paiement" value={sentence(readableStatus(order.paymentStatus))} />
               <Fact
                 icon={PiReceiptDuotone}
                 label="Facture"
@@ -468,19 +455,17 @@ function EmptyOrdersState({ hasFilters }: { hasFilters: boolean }) {
   );
 }
 
-function StatusPill({ value, type }: { value: string; type: "order" | "payment" }) {
+function StatusPill({ value, color, textColor }: { value: string; color?: string; textColor?: string }) {
   const status = normalizeStatus(value);
   let tone: "blue" | "green" | "amber" | "red" | "grey" = "amber";
   if (status.includes("annul") || status.includes("echou") || status.includes("refus")) tone = "red";
-  else if (type === "payment") tone = status.includes("pay") || status.includes("accept") ? "green" : status.includes("attente") || status.includes("pend") ? "amber" : "grey";
   else if (/\blivre/.test(status) || status.includes("exp")) tone = "green";
   else if (status.includes("confirm")) tone = "blue";
   else if (status.includes("retour")) tone = "grey";
 
   return (
-    <span className={`oc-pill is-${tone}`}>
+    <span className={`oc-pill is-${tone}`} style={color ? { backgroundColor: color, color: textColor } : undefined}>
       <i aria-hidden="true" />
-      {type === "payment" ? "Paiement : " : ""}
       {sentence(readableStatus(value))}
     </span>
   );
@@ -516,7 +501,6 @@ function matchesLocalQuery(order: OrderListItem, query: string) {
     order.id,
     order.reference ?? "",
     readableStatus(order.etat),
-    readableStatus(order.paymentStatus),
     getDeliveryAddress(order),
     ...products.flatMap((product) => [product.title ?? "", product.slug ?? "", product.variantId ?? ""]),
   ]

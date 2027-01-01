@@ -1,7 +1,7 @@
 "use client";
 
 import { DateTimeInput } from "@/components/admin/date-input";
-import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Card, Text } from "./ui";
 import { toast } from "sonner";
 import { getOrderPaymentDetails, getOrderPayments, recordOrderPayment, type OrderDetail, type OrderPayment, type OrderPayments, type PaymentCardDetails, type PaymentInvoiceKind } from "@/lib/api/orders";
@@ -46,7 +46,7 @@ function cardType(card: PaymentCardDetails | null) {
   return brand && brand !== "unknown" ? cardBrands[brand] ?? brand : "Non défini";
 }
 
-export function OrderPaymentsCard({ order, canEdit, statusControl }: { order: OrderDetail; canEdit: boolean; statusControl?: ReactNode }) {
+export function OrderPaymentsCard({ order, canEdit }: { order: OrderDetail; canEdit: boolean }) {
   const [data, setData] = useState<OrderPayments | null>(null);
   const [loadError, setLoadError] = useState("");
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -173,7 +173,6 @@ export function OrderPaymentsCard({ order, canEdit, statusControl }: { order: Or
     <Card padding="0">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--pm-line)] bg-[var(--pm-wash)] px-3 py-3">
         <Text as="h2" variant="headingMd">Paiement{data ? ` (${data.payments.length})` : ""}</Text>
-        {statusControl}
       </div>
       <div className="px-5 pt-9 pb-12">
         {loadError ? (

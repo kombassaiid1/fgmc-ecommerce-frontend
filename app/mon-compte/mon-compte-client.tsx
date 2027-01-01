@@ -198,7 +198,6 @@ export function MonCompteClient() {
                     <p className="mc-order-date">{formatDate(last.createdAt)}</p>
                     <p className="mc-note">
                       N° {last.reference ?? last.id.slice(-8).toUpperCase()} · {orderCount(last.products)} article{orderCount(last.products) > 1 ? "s" : ""}
-                      {last.paymentStatus ? ` · Paiement : ${readable(last.paymentStatus)}` : ""}
                     </p>
                   </div>
                   <span className="mc-status">{sentence(readable(last.etat) || "en cours")}</span>

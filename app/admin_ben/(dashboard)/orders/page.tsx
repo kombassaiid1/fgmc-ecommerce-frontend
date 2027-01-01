@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Check, ChevronDown, Download, Loader2, RefreshCw, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 
-import { getAdminOrders, updateOrderPaymentStatus, updateOrderStatus, type OrderListItem } from "@/lib/api/orders";
+import { getAdminOrders, updateOrderStatus, type OrderListItem } from "@/lib/api/orders";
 import { paymentLabel } from "@/lib/payment-label";
 import { useOrderStates } from "@/lib/use-order-states";
 import { AbandonedCarts } from "./abandoned-carts";
@@ -22,7 +22,6 @@ import "../products/categories/categories.css";
 import "./orders.css";
 
 const DEFAULT_PAGE_SIZE = 20;
-const PAYMENT_STATUS_LABELS: Record<string, string> = { En_attente: "En attente", "Payé": "Payée", "échoué": "Échec" };
 type RowFilters = {
   search: string;
   newClient: string;
@@ -46,9 +45,6 @@ function formatDate(value: string) {
   return new Intl.DateTimeFormat("fr-FR", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(date);
 }
 
-function readableStatus(value: string) {
-  return value.replace(/_/g, " ").trim();
-}
 
 function getCustomerName(order: OrderListItem) {
   if (order.Client) return `${order.Client.firstName ?? ""} ${order.Client.lastName ?? ""}`.trim() || order.Client.email;
@@ -71,13 +67,6 @@ function getDeliveryAddress(order: OrderListItem) {
 
 function getCompany(order: OrderListItem) {
   return (order.Client as (NonNullable<OrderListItem["Client"]> & { company?: string }) | null | undefined)?.company || "-";
-}
-
-function paymentTone(status: string): "success" | "attention" | "critical" | "info" {
-  if (status.includes("Pay")) return "success";
-  if (status.includes("Erreur") || status.includes("Refus")) return "critical";
-  if (status.includes("attente")) return "attention";
-  return "info";
 }
 
 const TABS = [
@@ -170,15 +159,13 @@ function OrdersList() {
   const toggleAll = () => setSelectedIds((current) => allPageSelected ? current.filter((id) => !filteredItems.some((item) => item.id === id)) : Array.from(new Set([...current, ...filteredItems.map((item) => item.id)])));
   const toggleOne = (id: string) => setSelectedIds((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id]);
 
-  const updateRowField = async (orderId: string, field: "etat" | "paymentStatus", value: string) => {
-    const fieldKey = `${orderId}:${field}`;
+  const updateRowStatus = async (orderId: string, value: string) => {
+    const fieldKey = `${orderId}:etat`;
     setSavingFields((current) => [...current, fieldKey]);
     try {
-      const updated = field === "etat"
-        ? await updateOrderStatus(orderId, value)
-        : await updateOrderPaymentStatus(orderId, value);
+      const updated = await updateOrderStatus(orderId, value);
       setItems((current) => current.map((order) => order.id === orderId ? { ...order, ...updated } : order));
-      toast.success(field === "etat" ? "Statut de commande mis a jour." : "Statut de paiement mis a jour.");
+      toast.success("Statut de commande mis a jour.");
       loadOrders();
     } catch (updateError) {
       toast.error(updateError instanceof Error ? updateError.message : "Impossible de mettre a jour cette commande.");
@@ -218,7 +205,7 @@ function OrdersList() {
     const rows = items.filter((item) => selectedIds.includes(item.id));
     const csv = [
       ["ID", "Reference", "Client", "Telephone", "Adresse", "Total EUR", "Paiement", "Statut", "Date"],
-      ...rows.map((item) => [item.id, item.id, getCustomerName(item), getCustomerPhone(item), getDeliveryAddress(item), String(item.total), item.paymentStatus, item.etat, item.createdAt]),
+      ...rows.map((item) => [item.id, item.id, getCustomerName(item), getCustomerPhone(item), getDeliveryAddress(item), String(item.total), paymentLabel(item), item.etat, item.createdAt]),
     ].map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(";")).join("\r\n");
     const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
@@ -386,11 +373,10 @@ function OrdersList() {
                     </span>
                     <span>
                       {paymentLabel(item)}
-                      <small data-tone={paymentTone(item.paymentStatus)}>{PAYMENT_STATUS_LABELS[item.paymentStatus] ?? readableStatus(item.paymentStatus)}</small>
                     </span>
                     <span className="or-right or-total">{formatEuro(item.total)}</span>
                     <span>
-                      <StatusPicker label={`Statut de la commande ${item.id.slice(-8)}`} value={item.etat} options={stateOptions} disabled={savingFields.includes(`${item.id}:etat`)} onChange={(value) => void updateRowField(item.id, "etat", value)} />
+                      <StatusPicker label={`Statut de la commande ${item.id.slice(-8)}`} value={item.etat} options={stateOptions} disabled={savingFields.includes(`${item.id}:etat`)} onChange={(value) => void updateRowStatus(item.id, value)} />
                     </span>
                     <button type="button" className="pm-icon-btn or-more" aria-expanded={expanded.has(item.id)} aria-label={`${expanded.has(item.id) ? "Masquer" : "Afficher"} les détails de la commande ${item.id.slice(-8)}`} title="Aperçu" onClick={() => toggleExpanded(item.id)}>
                       <ChevronDown aria-hidden="true" />

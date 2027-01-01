@@ -7,7 +7,6 @@ export type OrdersQueryParams = {
   limit?: number;
   search?: string;
   etat?: string;
-  paymentStatus?: string;
 };
 
 /** What an order line says: which product, which variant, how many. The server decides every price. */
@@ -180,6 +179,11 @@ export type StoredOrderProduct = {
 };
 
 export type OrderListItem = {
+  /** The color of the order's status and a readable text color on it. */
+  etatColor?: string;
+  etatTextColor?: string;
+  /** True when the status is one that sets the order as paid. */
+  etatPaid?: boolean;
   id: string;
   /** The order number the shop shows (null on orders made before references existed). */
   reference?: string | null;
@@ -195,7 +199,6 @@ export type OrderListItem = {
   priceTTC?: number | null;
   deliveryFee?: number | null;
   paymentType?: string | null;
-  paymentStatus: string;
   etat: string;
   paymentMethod: string;
   couponCode?: string | null;
@@ -217,6 +220,7 @@ export type OrderListItem = {
 };
 
 export type OrderDetail = Omit<OrderListItem, "Client" | "Address"> & {
+  paid?: boolean;
   Client?: (OrderClient & {
     Titre?: string;
     phoneNumber?: string | null;
@@ -286,9 +290,6 @@ function buildOrdersQuery(params?: OrdersQueryParams) {
   if (params?.limit) query.set("limit", String(params.limit));
   if (params?.search?.trim()) query.set("search", params.search.trim());
   if (params?.etat?.trim()) query.set("etat", params.etat.trim());
-  if (params?.paymentStatus?.trim()) {
-    query.set("paymentStatus", params.paymentStatus.trim());
-  }
 
   const qs = query.toString();
   return `/orders${qs ? `?${qs}` : ""}`;
@@ -324,7 +325,8 @@ export type PublicOrder = {
   priceTTC?: number | null;
   deliveryFee?: number | null;
   paymentMethod?: string | null;
-  paymentStatus?: string | null;
+  /** True once the order counts as paid (see its order status or the recorded payments). */
+  paid?: boolean;
   etat?: string | null;
   createdAt?: string;
 };
@@ -346,19 +348,6 @@ export async function updateOrderStatus(id: string, etat: string): Promise<Order
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(Array.isArray(data.message) ? data.message.join(", ") : data.message || "Impossible de mettre à jour le statut.");
-  return data as OrderListItem;
-}
-
-/** Changes an order's payment status as the logged-in admin. */
-export async function updateOrderPaymentStatus(id: string, paymentStatus: string): Promise<OrderListItem> {
-  const response = await fetch(`/frontend-api/admin/orders/${encodeURIComponent(id)}/payment-status`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ paymentStatus }),
-    cache: "no-store",
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(Array.isArray(data.message) ? data.message.join(", ") : data.message || "Impossible de mettre à jour le paiement.");
   return data as OrderListItem;
 }
 

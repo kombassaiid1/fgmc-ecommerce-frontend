@@ -29,7 +29,6 @@ export type DashboardData = {
       total: number;
       status: string;
       statusColor: string;
-      paymentStatus: string;
       createdAt: string;
     }>;
     abandonedCarts: {

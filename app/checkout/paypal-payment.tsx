@@ -37,7 +37,7 @@ export function PayPalPayment({ orderId, initialResult = null }: { orderId: stri
   }
 
   const pending = result?.pending;
-  const alreadyPaid = order?.paymentStatus === "Payé";
+  const alreadyPaid = Boolean(order?.paid);
   const title = pending ? "Paiement en cours de vérification" : alreadyPaid ? "Commande déjà réglée" : "Payez avec PayPal";
   const text = pending
     ? "PayPal vérifie votre paiement. Votre commande sera confirmée dès sa validation : inutile de payer à nouveau."

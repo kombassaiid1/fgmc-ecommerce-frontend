@@ -158,7 +158,6 @@ export type AdminClientOverview = {
     itemCount: number;
     paymentMethod: string;
     paymentType: string | null;
-    paymentStatus: string;
     etat: string;
     valid: boolean;
   }>;

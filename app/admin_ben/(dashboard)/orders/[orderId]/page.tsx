@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Banner, BlockStack, Button, Card, InlineGrid, Spinner, Text } from "./ui";
 import { useAdminSession } from "@/components/admin/admin-session";
 import { openClientAccount } from "@/lib/api/admin-clients";
-import { getInvoicePdfUrl, getAdminOrder, getDeliverySlipUrl, getOrderPreview, getProFormaUrl, updateOrderPaymentStatus, updateOrderStatus, type OrderDetail, type OrderPreview } from "@/lib/api/orders";
+import { getInvoicePdfUrl, getAdminOrder, getDeliverySlipUrl, getOrderPreview, getProFormaUrl, updateOrderStatus, type OrderDetail, type OrderPreview } from "@/lib/api/orders";
 import { useOrderStates } from "@/lib/use-order-states";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowLeftRight, ArrowRight, ChevronDown, File, History, Printer, ReceiptText, RotateCcw, Truck } from "lucide-react";
@@ -20,11 +20,6 @@ import { OrderPaymentsCard } from "./order-payments-card";
 import { OrderProductsCard } from "./order-products-card";
 import { pmFonts } from "../../products/fonts";
 
-const PAYMENT_STATUS_OPTIONS = [
-  { label: "En attente", value: "En_attente" },
-  { label: "Paiement accepté", value: "Payé" },
-  { label: "Échoué", value: "échoué" },
-];
 const orderActionBase = "inline-flex min-h-9 items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pm-mat)] disabled:opacity-50";
 const orderActionClass = `${orderActionBase} border-[var(--pm-line)] bg-white font-medium text-[var(--pm-ink)] hover:bg-[var(--pm-wash)]`;
 const statusOrder = new Intl.Collator("fr", { sensitivity: "base" });
@@ -75,7 +70,6 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
   const [saving, setSaving] = useState(false);
   const [openingClientAccount, setOpeningClientAccount] = useState(false);
   const [nextStatus, setNextStatus] = useState("");
-  const [nextPaymentStatus, setNextPaymentStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<"status" | "documents" | "carriers" | "returns">("status");
   const [refundOrderId, setRefundOrderId] = useState<string | null>(null);
@@ -91,7 +85,6 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
       const data = await getAdminOrder(orderId);
       setOrder(data);
       setNextStatus(data.etat);
-      setNextPaymentStatus(data.paymentStatus);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Impossible de charger cette commande.");
     } finally {
@@ -129,7 +122,7 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
       if (!cancelled) setRefunds({ orderId, context: null, error: error instanceof Error ? error.message : "Impossible de charger les remboursements." });
     });
     return () => { cancelled = true; };
-  }, [orderId, order?.paymentStatus]);
+  }, [orderId, order?.paid]);
 
   useEffect(() => {
     if (tab !== "documents") return;
@@ -143,15 +136,14 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
     setCarrierVersion((version) => version + 1);
   };
 
-  const saveStatus = async (kind: "etat" | "paymentStatus") => {
+  const saveStatus = async () => {
     if (!order || !canEditOrder || saving) return;
     setSaving(true);
     try {
-      if (kind === "etat") await updateOrderStatus(order.id, nextStatus);
-      else await updateOrderPaymentStatus(order.id, nextPaymentStatus);
-      toast.success(kind === "etat" ? "Statut de commande mis à jour." : "Statut de paiement mis à jour.");
+      await updateOrderStatus(order.id, nextStatus);
+      toast.success("Statut de commande mis à jour.");
       await loadOrder();
-      if (kind === "etat") await refreshPreview();
+      await refreshPreview();
     } catch (saveError) {
       toast.error(saveError instanceof Error ? saveError.message : "Impossible de mettre à jour la commande.");
     } finally {
@@ -269,7 +261,7 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
           <button
             type="button"
             disabled={!canEditOrder || saving || nextStatus === order.etat}
-            onClick={() => void saveStatus("etat")}
+            onClick={() => void saveStatus()}
             className={`${orderActionBase} bg-[var(--pm-mat)] font-semibold text-white hover:bg-[var(--pm-mat)] disabled:border-transparent disabled:bg-[var(--pm-line)] disabled:text-[var(--pm-muted)] disabled:opacity-100`}
           >
             Mettre à jour l’état
@@ -344,12 +336,12 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
         <BlockStack gap="300">
           {!refunding ? (
             <OrderProductsCard key={`products-${order.id}`} order={order} preview={currentPreview}
-              canEdit={canEditOrder && order.paymentStatus !== "Payé"}
+              canEdit={canEditOrder && !order.paid}
               editBlockedReason={
                 !canEditOrder
                   ? "Vous n’avez pas la permission de modifier les commandes."
-                  : order.paymentStatus === "Payé"
-                    ? "Cette commande est déjà payée : ses produits ne peuvent plus être modifiés. Si le paiement est une erreur, remettez-le sur « En attente »."
+                  : order.paid
+                    ? "Cette commande est déjà payée : ses produits ne peuvent plus être modifiés. Si le paiement est une erreur, changez le statut de la commande."
                     : undefined
               }
               onEditingChange={setEditingProducts}
@@ -390,7 +382,7 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
                     {statusOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                     {!statusOptions.some((option) => option.value === nextStatus) ? <option value={nextStatus} hidden>{nextStatus}</option> : null}
                   </select>
-                  <Button variant="primary" disabled={!canEditOrder || saving || nextStatus === order.etat} onClick={() => void saveStatus("etat")}>Mettre à jour le statut</Button>
+                  <Button variant="primary" disabled={!canEditOrder || saving || nextStatus === order.etat} onClick={() => void saveStatus()}>Mettre à jour le statut</Button>
                 </div>
               </div>
             ) : null}
@@ -467,25 +459,7 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
             {tab === "returns" ? <div role="tabpanel" id="order-panel-returns" aria-labelledby="order-tab-returns" className="p-4 text-sm text-[var(--pm-muted)]">Aucun retour pour cette commande.</div> : null}
           </Card>
 
-          <OrderPaymentsCard key={order.id} order={order} canEdit={canEditOrder}
-            statusControl={
-              <div className="flex flex-wrap items-center gap-2 print:hidden">
-                <select
-                  aria-label="Statut de paiement"
-                  value={nextPaymentStatus}
-                  onChange={(event) => setNextPaymentStatus(event.target.value)}
-                  disabled={!canEditOrder || saving}
-                  className="h-9 rounded border border-[var(--pm-line-strong)] bg-white px-2 text-sm text-[var(--pm-ink)]"
-                >
-                  {PAYMENT_STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                  {!PAYMENT_STATUS_OPTIONS.some((option) => option.value === nextPaymentStatus) ? <option value={nextPaymentStatus} hidden>{nextPaymentStatus}</option> : null}
-                </select>
-                <Button disabled={!canEditOrder || saving || nextPaymentStatus === order.paymentStatus} onClick={() => void saveStatus("paymentStatus")}>
-                  Mettre à jour le paiement
-                </Button>
-              </div>
-            }
-          />
+          <OrderPaymentsCard key={order.id} order={order} canEdit={canEditOrder} />
           {invoiceCard}
 
           <InlineGrid columns={{ xs: 1, lg: 2 }} gap="400" alignItems="start">

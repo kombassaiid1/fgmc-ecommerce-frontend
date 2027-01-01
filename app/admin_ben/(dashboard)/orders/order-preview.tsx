@@ -13,7 +13,6 @@ type Client = { firstName?: string; lastName?: string; email?: string; phoneNumb
 const euro = (value: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(Number.isFinite(value) ? value : 0);
 const shortDate = (value: string) => (Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeZone: "Europe/Paris" }).format(new Date(value)) : "—");
 const invoiceNumber = (reference: string) => (/^N[°º]/i.test(reference) ? reference : `N°${reference}`);
-const PAYMENT_STATUS: Record<string, string> = { En_attente: "En attente", "Payé": "Payée", "échoué": "Échec" };
 
 /** The name, address and contact of the customer, one line each. Orders without an account keep their address in one line. */
 function customerLines(order: OrderListItem, withEmail: boolean): string[] {
@@ -179,7 +178,7 @@ export function OrderPreviewPanel({ order, onOpen }: { order: OrderListItem; onO
       <div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-[#344054]">
         <div className="space-y-1">
           {preview?.transactionId ? <div><strong>Transaction Stripe :</strong> <span className="font-mono text-[#087f99]">{preview.transactionId}</span></div> : null}
-          <div><strong>Dernier statut :</strong> {order.etat} · {paymentLabel(order)} ({PAYMENT_STATUS[order.paymentStatus] ?? order.paymentStatus})</div>
+          <div><strong>Dernier statut :</strong> {order.etat} · {paymentLabel(order)}</div>
           {current?.error ? <div role="alert" className="text-[#b42318]">{current.error} Le transporteur et les références produit ne sont pas affichés.</div> : null}
         </div>
         <button type="button" className="or-open" onClick={onOpen}>

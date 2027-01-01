@@ -54,7 +54,6 @@ export function PaceGauge({ current, previous }: { current: number; previous: nu
   );
 }
 
-const PAYMENT_STATUS: Record<string, string> = { En_attente: "En attente", "Payé": "Payée", "échoué": "Échec" };
 
 export function OrdersTable({ rows }: { rows: Sales["recentOrders"] }) {
   const [query, setQuery] = useState("");
@@ -124,7 +123,6 @@ export function OrdersTable({ rows }: { rows: Sales["recentOrders"] }) {
                     <p className={css.truncate} style={{ maxWidth: 150 }}>
                       {order.customer}
                     </p>
-                    <p className={css.note}>{PAYMENT_STATUS[order.paymentStatus] ?? order.paymentStatus}</p>
                   </td>
                   <td>
                     <StateTag name={order.status} color={order.statusColor} />
