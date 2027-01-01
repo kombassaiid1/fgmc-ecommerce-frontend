@@ -5,6 +5,8 @@ export const PAYMENT_LABELS = {
   bank: "Virement bancaire",
   paypal: "PayPal",
   cheque: "Paiement par chèque",
+  klarna: "Klarna",
+  alma: "Alma",
 } as const;
 
 export function paymentLabel(order: { paymentType?: string | null; paymentMethod?: string | null }): string {

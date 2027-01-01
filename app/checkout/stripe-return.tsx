@@ -82,7 +82,8 @@ export function StripeReturn(props: Props) {
   }
 
   if (status === "paid") {
-    return <PaidReceipt orderId={orderId} order={order} testMode={mode === "sandbox"} />;
+    const paidWith = order?.paymentType === "Klarna" || order?.paymentType === "Alma" ? `${order.paymentType} · Stripe` : undefined;
+    return <PaidReceipt orderId={orderId} order={order} testMode={mode === "sandbox"} method={paidWith} />;
   }
 
   const copy: Record<Exclude<Status, "paid">, { title: string; text: string }> = {

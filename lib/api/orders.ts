@@ -90,7 +90,7 @@ export type OrderTotalsPayload = {
   couponCode?: string;
   paymentMethod?: "En_ligne" | "COD";
   /** How the customer chose to pay, shown in the admin order list. */
-  paymentType?: "Paiement par carte bancaire" | "Paiement à la livraison" | "Virement bancaire" | "PayPal" | "Paiement par chèque";
+  paymentType?: "Paiement par carte bancaire" | "Paiement à la livraison" | "Virement bancaire" | "PayPal" | "Paiement par chèque" | "Klarna" | "Alma";
   /** Carrier chosen at checkout. The server recomputes and checks its price. */
   shipping?: { carrierId: string; countryCode: string };
 };

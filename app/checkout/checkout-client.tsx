@@ -102,7 +102,7 @@ type CheckoutForm = {
   postalCode: string;
   country: string;
   deliveryMethod: "standard" | "pickup";
-  paymentMethod: "cash" | "bank" | "cheque" | "card" | "paypal";
+  paymentMethod: "cash" | "bank" | "cheque" | "card" | "paypal" | "klarna" | "alma";
   notes: string;
 };
 
@@ -822,8 +822,13 @@ export function CheckoutClient() {
   }
 
   /** Payment on delivery is no longer offered. Card is the default when online payment is on, bank transfer otherwise. */
+  // Alma only finances orders between 50 € and 5 000 €.
+  const almaOffered = Boolean(stripeConfig?.enabled && stripeConfig.alma && totals.subtotalTtc >= 50 && totals.subtotalTtc <= 5000);
+  const klarnaOffered = Boolean(stripeConfig?.enabled && stripeConfig.klarna);
   const onlineChoices = [
     ...(stripeConfig?.enabled ? (["card"] as const) : []),
+    ...(klarnaOffered ? (["klarna"] as const) : []),
+    ...(almaOffered ? (["alma"] as const) : []),
     ...(paypalConfig?.enabled ? (["paypal"] as const) : []),
   ];
   const paymentChoice: CheckoutForm["paymentMethod"] =
@@ -968,11 +973,12 @@ export function CheckoutClient() {
     setSubmitError(null);
 
     try {
-      const payOnline = paymentChoice === "card" || paymentChoice === "paypal";
+      const viaStripe = paymentChoice === "card" || paymentChoice === "klarna" || paymentChoice === "alma";
+      const payOnline = viaStripe || paymentChoice === "paypal";
       const payload = {
         ...buildOrderTotalsPayload(items, totals, pricing.quote?.couponCode),
         paymentMethod: payOnline ? ("En_ligne" as const) : ("COD" as const),
-        paymentType: paymentChoice === "paypal" ? PAYMENT_LABELS.paypal : payOnline ? PAYMENT_LABELS.card : paymentChoice === "bank" ? PAYMENT_LABELS.bank : paymentChoice === "cheque" ? PAYMENT_LABELS.cheque : PAYMENT_LABELS.cash,
+        paymentType: paymentChoice === "paypal" ? PAYMENT_LABELS.paypal : paymentChoice === "klarna" ? PAYMENT_LABELS.klarna : paymentChoice === "alma" ? PAYMENT_LABELS.alma : payOnline ? PAYMENT_LABELS.card : paymentChoice === "bank" ? PAYMENT_LABELS.bank : paymentChoice === "cheque" ? PAYMENT_LABELS.cheque : PAYMENT_LABELS.cash,
         ...(carrierMode && chosenOption
           ? {
               shipping: {
@@ -1049,7 +1055,8 @@ export function CheckoutClient() {
     const order = await placeOrder();
     if (!order) return;
 
-    if (paymentChoice === "card" && stripeConfig?.enabled) {
+    const viaStripe = paymentChoice === "card" || paymentChoice === "klarna" || paymentChoice === "alma";
+    if (viaStripe && stripeConfig?.enabled) {
       try {
         const { url } = await createStripeCheckoutSession(order.id);
         setIsRedirecting(true);
@@ -1488,6 +1495,26 @@ export function CheckoutClient() {
                       ),
                     }]
                   : []),
+                ...(klarnaOffered
+                  ? [{
+                      value: "klarna",
+                      marks: "klarna" as const,
+                      label: "Klarna",
+                      hint: "Payez plus tard ou en plusieurs fois",
+                      badge: stripeConfig?.mode === "sandbox" ? "Mode test" : undefined,
+                      detail: <p>Vous serez redirigé vers la page sécurisée Stripe, puis Klarna vous proposera ses options de paiement.</p>,
+                    }]
+                  : []),
+                ...(almaOffered
+                  ? [{
+                      value: "alma",
+                      marks: "alma" as const,
+                      label: "Alma",
+                      hint: "Payez en plusieurs fois",
+                      badge: stripeConfig?.mode === "sandbox" ? "Mode test" : undefined,
+                      detail: <p>Vous serez redirigé vers la page sécurisée Stripe, puis Alma vous proposera son échéancier.</p>,
+                    }]
+                  : []),
                 ...(paypalConfig?.enabled
                   ? [{
                       value: "paypal",
@@ -1677,7 +1704,7 @@ export function CheckoutClient() {
                     {isRedirecting ? "Redirection vers Stripe..." : "Confirmation..."}
                   </>
                 ) : (
-                  paymentChoice === "card" ? (
+                  paymentChoice === "card" || paymentChoice === "klarna" || paymentChoice === "alma" ? (
                     <>
                       <LockKeyhole className="size-4" aria-hidden="true" />
                       Payer {formatEuro(totals.subtotalTtc)}

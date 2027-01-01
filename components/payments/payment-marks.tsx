@@ -1,7 +1,7 @@
 import { PenLine } from "lucide-react";
-import { SiMastercard, SiPaypal, SiSepa, SiVisa } from "react-icons/si";
+import { SiKlarna, SiMastercard, SiPaypal, SiSepa, SiVisa } from "react-icons/si";
 
-export type PaymentMethodMarks = "card" | "paypal" | "bank" | "cheque";
+export type PaymentMethodMarks = "card" | "paypal" | "bank" | "cheque" | "klarna" | "alma";
 
 // Each brand keeps its own colour, on white so that it reads the same when the choice is selected.
 const chip = "grid h-6 min-w-10 place-items-center rounded border border-border bg-white px-1.5";
@@ -24,6 +24,20 @@ export function PaymentMarks({ method }: { method: PaymentMethodMarks }) {
           <SiPaypal className="size-3.5" />
           PayPal
         </span>
+      </span>
+    );
+  }
+  if (method === "klarna") {
+    return (
+      <span className="flex" role="img" aria-label="Klarna">
+        <span className={`${chip} bg-[#ffa8cd]! text-[#17120f]`}><SiKlarna className="size-6" /></span>
+      </span>
+    );
+  }
+  if (method === "alma") {
+    return (
+      <span className="flex" role="img" aria-label="Alma">
+        <span className={`${chip} text-sm font-bold lowercase text-[#fa5022]`}>alma</span>
       </span>
     );
   }

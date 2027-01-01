@@ -4,6 +4,9 @@ export type StripePublicConfig = {
   enabled: boolean;
   mode: "sandbox" | "live";
   publishableKey: string | null;
+  /** Pay-later methods switched on in the Stripe account. */
+  klarna?: boolean;
+  alma?: boolean;
 };
 
 export function getStripePublicConfig() {
