@@ -30,6 +30,7 @@ function toHeaderSettingsPayload(config: HeaderConfig) {
     links: config.links,
     mobileLinks: config.mobileLinks,
     socialLinks: config.socialLinks,
+    mobileMenu: config.mobileMenu,
   };
 }
 

@@ -1,9 +1,9 @@
-/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -14,7 +14,6 @@ import type { CSSProperties, ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   PiCaretDownBold as ChevronDown,
-  PiClockDuotone as Clock,
   PiEnvelopeSimpleDuotone as Mail,
   PiHeadsetDuotone as Headset,
   PiListBold as Menu,
@@ -23,12 +22,11 @@ import {
   PiHeartDuotone as Heart,
   PiShoppingCartSimpleDuotone as ShoppingCart,
   PiSignOutDuotone as LogOut,
-  PiSquaresFourDuotone as LayoutDashboard,
   PiTruckDuotone as Truck,
   PiUserCircleDuotone as User,
-  PiXBold as X,
 } from "react-icons/pi";
 
+import { getClientDisplayName, MobileMenu, telHref } from "@/components/client/mobile-menu";
 import { NavbarSearch } from "@/components/client/navbar-search";
 import { OptimizedImage } from "@/components/shared/optimized-image";
 import { Button } from "@/components/ui/button";
@@ -99,22 +97,6 @@ function useClientSessionState() {
   return session;
 }
 
-function telHref(phone: string | null | undefined): string {
-  if (!phone?.trim()) return "tel:";
-  const digits = phone.replace(/\s/g, "").replace(/[^\d+]/g, "");
-  return `tel:${digits.startsWith("+") ? digits : `+216${digits}`}`;
-}
-
-function formatOpeningHours(config: HeaderConfig): string {
-  const days = config.openingDays.trim();
-  const openingTime = config.openingTime.trim();
-  const closingTime = config.closingTime.trim();
-  const timeRange = [openingTime, closingTime].filter(Boolean).join("-");
-
-  if (days && timeRange) return `${days}: ${timeRange}`;
-  return days || timeRange || "Horaires non renseignes";
-}
-
 function useCategoryTree() {
   const { data: categories = [] } = useQuery({
     queryKey: ["navbar-categories"],
@@ -157,6 +139,7 @@ function sortCategoryByDate(a: Category, b: Category) {
 export function TopNavBar() {
   const pathname = usePathname();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const closeMobileMenu = useCallback(() => setIsMobileMenuOpen(false), []);
   const clientSession = useClientSessionState();
   const isScrolled = useSyncExternalStore(
     subscribeToScroll,
@@ -265,16 +248,19 @@ export function TopNavBar() {
           <button
             type="button"
             className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold lg:hidden"
+            aria-haspopup="dialog"
+            aria-expanded={isMobileMenuOpen}
             onClick={() => setIsMobileMenuOpen((open) => !open)}>
             <Menu className="size-5" aria-hidden="true" /> Menu
           </button>
         </div>
         <MobileMenu
           isOpen={isMobileMenuOpen}
-          onClose={() => setIsMobileMenuOpen(false)}
+          onClose={closeMobileMenu}
           categories={parentCategories}
           session={clientSession}
           config={headerConfig}
+          logoSrc={resolveHeaderLogo(headerConfig.logoUrl || SITE_SETTINGS.mobileLogo)}
         />
       </nav>
       <div className="hd-thread" aria-hidden="true">
@@ -401,16 +387,6 @@ function DesktopHeaderLinks({
       )}
     </>
   );
-}
-
-function getClientDisplayName(session: ClientSession | null) {
-  const user = session?.user;
-  const fullName = [user?.firstName, user?.lastName]
-    .filter(Boolean)
-    .join(" ")
-    .trim();
-
-  return fullName || user?.username || user?.email || "Profil";
 }
 
 function DesktopClientAuth({ session }: { session: ClientSession | null }) {
@@ -659,177 +635,6 @@ function CartActionButton() {
           <small className="ml-1 text-[10px] font-medium text-white/75">TTC</small>
         </strong>
       </span>
-    </Link>
-  );
-}
-
-function MobileMenu({
-  isOpen,
-  onClose,
-  categories,
-  session,
-  config,
-}: {
-  isOpen: boolean;
-  onClose: () => void;
-  categories: ParentWithChildren[];
-  session: ClientSession | null;
-  config: HeaderConfig;
-}) {
-  if (!isOpen) return null;
-
-  return (
-    <>
-      <div
-        className="fixed inset-0 z-[10000] bg-black/50 lg:hidden"
-        onClick={onClose}
-        aria-hidden
-      />
-      <div className="fixed top-0 right-0 z-[10001] h-full w-[min(20rem,88vw)] overflow-y-auto border-l border-border bg-white text-[#142c5b] shadow-xl lg:hidden">
-        <div className="p-6">
-          <div className="mb-6 flex items-center justify-between border-b-2 border-dashed border-[#d3202b]/40 pb-3">
-            <h2 className="!text-2xl font-bold text-[#153675]">Menu</h2>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={onClose}
-              aria-label="Fermer le menu">
-              <X className="size-5" />
-            </Button>
-          </div>
-
-          {config.showAccount && session ? (
-            <div className="mb-6 rounded-lg border border-border bg-primary/5 p-3">
-              <Link
-                href="/mon-compte"
-                onClick={onClose}
-                className="flex items-center gap-3 rounded-md p-1 transition-colors hover:bg-primary/10 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                  <User className="size-5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">
-                    {getClientDisplayName(session)}
-                  </p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {session.user?.email ?? "Compte client"}
-                  </p>
-                </div>
-              </Link>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="mt-3 w-full justify-center text-destructive hover:bg-destructive/10 hover:text-destructive"
-                onClick={() => {
-                  clearClientSession();
-                  onClose();
-                }}>
-                <LogOut className="size-4" />
-                Se deconnecter
-              </Button>
-            </div>
-          ) : config.showAccount ? (
-            <div className="mb-6 flex gap-2">
-              <Button asChild variant="outline" size="sm" className="flex-1">
-                <Link href="/login" onClick={onClose}>
-                  Connexion
-                </Link>
-              </Button>
-              <Button asChild size="sm" className="flex-1">
-                <Link href="/signup" onClick={onClose}>
-                  Inscription
-                </Link>
-              </Button>
-            </div>
-          ) : null}
-
-          <div className="mb-6 space-y-4">
-            {config.mobileLinks.map((link) => (
-              <MobileNavLink
-                key={`${link.label}-${link.url}`}
-                href={link.url || "/"}
-                onClick={onClose}>
-                {link.label || "Link"}
-              </MobileNavLink>
-            ))}
-            <MobileNavLink href="/admin_ben/login" onClick={onClose}>
-              <span className="inline-flex items-center gap-2">
-                <LayoutDashboard className="size-4" />
-                Administration
-              </span>
-            </MobileNavLink>
-          </div>
-
-          <div className="mb-6">
-            <h3 className="mb-3 !text-lg font-semibold text-[#153675]">
-              Catégories
-            </h3>
-            <div className="space-y-2">
-              {categories.slice(0, 8).map((category) => (
-                <Link
-                  key={category.id}
-                  href={`/${category.slug}`}
-                  onClick={onClose}
-                  className="flex items-center gap-3 rounded-lg p-2 font-medium text-[#142c5b] hover:bg-[#153675]/8">
-                  {category.image ? (
-                    <img
-                      src={getImageUrl(category.image)}
-                      alt=""
-                      className="size-6 rounded-full object-cover"
-                    />
-                  ) : null}
-                  <span>{category.title}</span>
-                </Link>
-              ))}
-            </div>
-          </div>
-
-          <div className="rounded-xl border-2 border-dashed border-[#153675]/25 bg-[#153675]/5 p-4">
-            <h3 className="mb-2 flex items-center gap-2 font-semibold text-[#153675]"><Headset className="size-5" aria-hidden="true" />Service client</h3>
-            <div className="space-y-2 text-sm">
-              <div className="flex items-center gap-2">
-                <Phone className="size-4" />
-                <Link
-                  href={telHref(config.phoneNumber)}
-                  className="text-primary">
-                  {config.phoneNumber}
-                </Link>
-              </div>
-              <div className="flex items-center gap-2">
-                <Mail className="size-4" />
-                <Link href={`mailto:${config.contactEmail}`} className="text-primary">
-                  {config.contactEmail}
-                </Link>
-              </div>
-              <div className="flex items-center gap-2">
-                <Clock className="size-4" />
-                <span>{formatOpeningHours(config)}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </>
-  );
-}
-
-function MobileNavLink({
-  href,
-  children,
-  onClick,
-}: {
-  href: string;
-  children: ReactNode;
-  onClick: () => void;
-}) {
-  return (
-    <Link
-      href={href}
-      onClick={onClick}
-      className="block rounded-lg p-3 font-medium text-[#142c5b] hover:bg-[#153675]/8">
-      {children}
     </Link>
   );
 }

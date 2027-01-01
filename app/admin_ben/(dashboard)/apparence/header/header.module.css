@@ -159,6 +159,62 @@
   padding: 0.7rem 0.9rem;
 }
 
+.drawerAccount {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+  padding: 0.7rem 0.9rem 0.2rem;
+}
+
+.drawerAccount span {
+  border: 1px solid #153675;
+  border-radius: 0.5rem;
+  color: #153675;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.4rem;
+  text-align: center;
+}
+
+.drawerAccount span:last-child {
+  background: #153675;
+  color: #ffffff;
+}
+
+.drawerCategories {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.7rem 0.9rem;
+}
+
+.drawerCategories strong {
+  color: #5c6670;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+}
+
+.drawerCategories span {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.5rem;
+}
+
+.drawerCategories i {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: #e8edf6;
+}
+
+.drawerCategories b {
+  width: 8rem;
+  height: 0.5rem;
+  border-radius: 1rem;
+  background: #e8edf6;
+}
+
 .drawerFoot {
   background: #f4f6fa;
   color: #5c6670;

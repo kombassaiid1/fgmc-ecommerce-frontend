@@ -1,5 +1,5 @@
 type RefundLine = { index: number; quantity: number; amountCents: number };
-type RefundMethod = "stripe" | "external" | "voucher";
+type RefundMethod = "stripe" | "paypal" | "external" | "voucher";
 
 export type RefundInput = {
   requestId: string;
@@ -24,7 +24,7 @@ export type OrderRefund = {
 
 export type RefundContext = {
   refunds: OrderRefund[];
-  payment: { method: "stripe" | "external"; livemode: boolean | null } | null;
+  payment: { method: "stripe" | "paypal" | "external"; livemode: boolean | null } | null;
   remainingCents: number;
   paymentError: string | null;
 };

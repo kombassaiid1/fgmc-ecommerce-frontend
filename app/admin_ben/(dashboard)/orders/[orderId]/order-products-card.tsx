@@ -137,7 +137,7 @@ export function OrderProductsCard({ order, preview, onCancelRefund, onRefundSave
   const payment = refundContext?.payment;
   const fieldsDisabled = submitting || locked;
   const canSubmit = Boolean(payment && !refundLoadError && refundTotal > 0 && refundTotal <= (refundContext?.remainingCents ?? 0) &&
-    (voucher || payment.method === "stripe" || externalDone));
+    (voucher || payment.method === "stripe" || payment.method === "paypal" || externalDone));
 
   useEffect(() => {
     if (refunding) focusTarget.current?.focus();
@@ -426,6 +426,7 @@ export function OrderProductsCard({ order, preview, onCancelRefund, onRefundSave
                 <input type="checkbox" checked={externalDone} disabled={fieldsDisabled} onChange={(event) => setExternalDone(event.target.checked)} className="size-4 accent-[var(--pm-blue)]" />
                 Le remboursement a été effectué en dehors de la boutique
               </label> : null}
+              {payment?.method === "paypal" && !voucher ? <p>{payment.livemode ? "Le remboursement sera envoyé à l’acheteur via PayPal." : "Le remboursement sera traité par PayPal en mode test."}</p> : null}
               {payment?.method === "stripe" && !voucher ? <p>{payment.livemode ? "Le remboursement sera envoyé au moyen de paiement d’origine via Stripe." : "Le remboursement sera traité par Stripe en mode test."}</p> : null}
               <p>Un avoir PDF sera disponible dans Documents.</p>
             </div>

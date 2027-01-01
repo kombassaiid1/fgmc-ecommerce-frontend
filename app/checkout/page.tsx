@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { CheckoutClient } from "./checkout-client";
 import { StripeReturn } from "./stripe-return";
+import { PayPalPayment } from "./paypal-payment";
 
 export const metadata: Metadata = {
   title: "Commande",
@@ -26,6 +27,11 @@ export default async function CheckoutPage({
   // The link the shop e-mails for an order it placed on the customer's behalf.
   const dueOrderId = first(params.stripe_pay);
 
+  const paypalOrderId = first(params.paypal_pay);
+
+  if (paypalOrderId) {
+    return <PayPalPayment key={paypalOrderId} orderId={paypalOrderId} />;
+  }
   if (paidOrderId && sessionId) {
     return <StripeReturn kind="paid" orderId={paidOrderId} sessionId={sessionId} />;
   }

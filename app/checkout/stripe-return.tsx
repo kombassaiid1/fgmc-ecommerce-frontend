@@ -7,6 +7,7 @@ import { AlertCircle, CreditCard, Loader2, PackageCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getImageUrl } from "@/lib/api";
 import { getOrder, type PublicOrder, type StoredOrderProduct } from "@/lib/api/orders";
+import { getPayPalPublicConfig } from "@/lib/api/paypal";
 import { confirmStripePayment, createStripeCheckoutSession } from "@/lib/api/stripe";
 import { Fireworks } from "./fireworks";
 
@@ -29,6 +30,13 @@ export function StripeReturn(props: Props) {
   const [order, setOrder] = useState<PublicOrder | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [isRetrying, setIsRetrying] = useState(false);
+  const [hasPayPal, setHasPayPal] = useState(false);
+
+  useEffect(() => {
+    getPayPalPublicConfig()
+      .then((config) => setHasPayPal(config.enabled))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (kind !== "paid" || !sessionId) return;
@@ -82,7 +90,7 @@ export function StripeReturn(props: Props) {
     unpaid: { title: "Paiement non confirmé", text: "Stripe n'a pas encore confirmé le règlement de cette commande." },
     error: { title: "Vérification impossible", text: "Nous n'avons pas pu confirmer le paiement." },
     cancelled: { title: "Paiement annulé", text: "Aucun débit n'a été effectué. Votre commande est enregistrée et attend son règlement." },
-    due: { title: "Réglez votre commande", text: "Votre commande est enregistrée et attend son règlement par carte bancaire." },
+    due: { title: "Réglez votre commande", text: "Votre commande est enregistrée et attend son règlement en ligne." },
   };
   const current = copy[status];
   const canRetry = status === "cancelled" || status === "unpaid" || status === "due";
@@ -120,6 +128,11 @@ export function StripeReturn(props: Props) {
               {status === "due" ? "Payer ma commande" : "Reprendre le paiement"}
             </Button>
           ) : null}
+          {canRetry && hasPayPal ? (
+            <Button asChild variant="outline" className="h-12 font-bold">
+              <Link href={`/checkout?paypal_pay=${encodeURIComponent(orderId)}`}>Payer avec PayPal ou en 4X</Link>
+            </Button>
+          ) : null}
           <Button asChild variant={canRetry ? "outline" : "default"} className="h-12">
             <Link href="/">Continuer mes achats</Link>
           </Button>
@@ -129,14 +142,16 @@ export function StripeReturn(props: Props) {
   );
 }
 
-function PaidReceipt({
+export function PaidReceipt({
   orderId,
   order,
   testMode,
+  method = "Carte bancaire · Stripe",
 }: {
   orderId: string;
   order: PublicOrder | null;
   testMode: boolean;
+  method?: string;
 }) {
   const products: StoredOrderProduct[] = Array.isArray(order?.products)
     ? (order.products as StoredOrderProduct[])
@@ -162,7 +177,7 @@ function PaidReceipt({
               Paiement reçu
             </h1>
             <p className="mt-3! max-w-md text-base! leading-6 text-muted-foreground">
-              Merci, votre commande est confirmée et réglée par carte bancaire.
+              Merci, votre commande est confirmée et réglée.
             </p>
             <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3 text-sm">
               <div>
@@ -178,7 +193,7 @@ function PaidReceipt({
               <div>
                 <dt className="text-muted-foreground">Paiement</dt>
                 <dd className="flex flex-wrap items-center gap-2 font-semibold">
-                  Carte bancaire · Stripe
+                  {method}
                   {testMode ? (
                     <span className="rounded-sm bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">
                       Paiement de test

@@ -91,7 +91,7 @@ export type OrderTotalsPayload = {
   couponCode?: string;
   paymentMethod?: "En_ligne" | "COD";
   /** How the customer chose to pay, shown in the admin order list. */
-  paymentType?: "Paiement par carte bancaire" | "Paiement à la livraison" | "Virement bancaire";
+  paymentType?: "Paiement par carte bancaire" | "Paiement à la livraison" | "Virement bancaire" | "PayPal";
   /** Carrier chosen at checkout. The server recomputes and checks its price. */
   shipping?: { carrierId: string; countryCode: string };
 };
@@ -482,7 +482,7 @@ export type OrderPayment = {
   currency: string;
   invoiceKind: PaymentInvoiceKind | null;
   invoiceReference: string | null;
-  source: "manual" | "stripe" | "stripe-test";
+  source: "manual" | "stripe" | "stripe-test" | "paypal" | "paypal-test";
 };
 
 export type OrderPayments = {

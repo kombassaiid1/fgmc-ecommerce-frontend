@@ -31,6 +31,7 @@ import {
   normalizeHeaderConfig,
   type HeaderConfig,
   type HeaderLink,
+  type MobileMenuSettings,
 } from "@/lib/header-config";
 import { pmFonts } from "../../products/fonts";
 import "../../products/products-table.css";
@@ -46,7 +47,7 @@ const SECTIONS: Array<{ id: TabId; label: string; help: string; icon: typeof Pal
   { id: "appearance", label: "Logo et couleurs", help: "Identité visuelle de l'en-tête", icon: Palette },
   { id: "promo", label: "Barre du haut", help: "Contact et horaires", icon: BadgePercent },
   { id: "desktop", label: "Menu ordinateur", help: "Liens de navigation", icon: AlignJustify },
-  { id: "mobile", label: "Menu mobile", help: "Liens du menu sur téléphone", icon: Menu },
+  { id: "mobile", label: "Menu mobile", help: "Contenu du menu sur téléphone", icon: Menu },
   { id: "actions", label: "Recherche et panier", help: "Boutons affichés et position", icon: ShoppingBag },
 ];
 
@@ -221,6 +222,7 @@ export default function AdminHeaderAppearancePage() {
           />
         ) : null}
         {activeTab === "mobile" ? (
+          <>
           <LinksSection
             intro="Ces liens apparaissent dans le menu qui s’ouvre sur téléphone."
             links={config.mobileLinks}
@@ -229,6 +231,8 @@ export default function AdminHeaderAppearancePage() {
             onMove={(index, offset) => moveLink("mobileLinks", index, offset)}
             onChange={(index, key, value) => updateLink("mobileLinks", index, key, value)}
           />
+          <MobileMenuSection config={config} onChange={updateConfig} />
+          </>
         ) : null}
         {activeTab === "actions" ? <ActionsSection config={config} onChange={updateConfig} /> : null}
       </div>
@@ -430,6 +434,46 @@ function LinksSection({
         </button>
       </div>
     </Group>
+  );
+}
+
+function MobileMenuSection({ config, onChange }: { config: HeaderConfig; onChange: OnChange }) {
+  const menu = config.mobileMenu;
+  const update = <Key extends keyof MobileMenuSettings>(key: Key, value: MobileMenuSettings[Key]) =>
+    onChange("mobileMenu", { ...menu, [key]: value });
+
+  return (
+    <>
+      <Group title="Compte" help="Boutons « Connexion » et « Inscription » en haut du menu. Ce réglage vaut aussi pour l'en-tête sur ordinateur.">
+        <div className={styles.toggleList}>
+          <ToggleRow label="Compte client" help="Connexion, inscription ou nom du client connecté." checked={config.showAccount} onChange={(c) => onChange("showAccount", c)} />
+        </div>
+      </Group>
+      <Group title="Catégories" help="La liste des catégories sous les liens.">
+        <div className={styles.toggleList}>
+          <ToggleRow label="Afficher les catégories" help="Avec leurs sous-catégories dépliables." checked={menu.showCategories} onChange={(c) => update("showCategories", c)} />
+          {menu.showCategories ? (
+            <ToggleRow label="Images des catégories" help="Petite vignette devant chaque nom." checked={menu.showCategoryImages} onChange={(c) => update("showCategoryImages", c)} />
+          ) : null}
+        </div>
+        {menu.showCategories ? (
+          <div className={styles.formGrid}>
+            <Field label="Titre" maxLength={60} value={menu.categoriesTitle} onChange={(v) => update("categoriesTitle", v)} />
+            <RangeField label="Nombre de catégories" value={menu.maxCategories} min={1} max={30} suffix="" onChange={(v) => update("maxCategories", v)} />
+          </div>
+        ) : null}
+      </Group>
+      <Group title="Service client" help="Téléphone, e-mail et horaires se modifient dans « Barre du haut ».">
+        <div className={styles.toggleList}>
+          <ToggleRow label="Afficher le bloc contact" help="En bas du menu." checked={menu.showContact} onChange={(c) => update("showContact", c)} />
+        </div>
+        {menu.showContact ? (
+          <div className={styles.formGrid}>
+            <Field label="Titre" maxLength={60} value={menu.contactTitle} onChange={(v) => update("contactTitle", v)} />
+          </div>
+        ) : null}
+      </Group>
+    </>
   );
 }
 
@@ -645,16 +689,40 @@ function DrawerPreview({ config }: { config: HeaderConfig }) {
           <img src={config.logoUrl || "/logo.png"} alt={config.logoAlt} />
           <X size={18} aria-hidden="true" />
         </div>
+        {config.showAccount ? (
+          <div className={styles.drawerAccount}>
+            <span>Connexion</span>
+            <span>Inscription</span>
+          </div>
+        ) : null}
         <div className={styles.drawerLinks}>
           {config.mobileLinks.map((link, index) => (
             <span key={index}>{link.label.trim() || "Lien"}</span>
           ))}
         </div>
-        <div className={styles.drawerFoot}>
-          {config.phoneNumber}
-          <br />
-          {config.openingDays} {config.openingTime}–{config.closingTime}
-        </div>
+        {config.mobileMenu.showCategories ? (
+          <div className={styles.drawerCategories}>
+            <strong>{config.mobileMenu.categoriesTitle}</strong>
+            {/* The names come from the shop; the mock-up only shows their place. */}
+            {Array.from({ length: Math.min(3, config.mobileMenu.maxCategories) }, (_, index) => (
+              <span key={index} aria-hidden="true">
+                {config.mobileMenu.showCategoryImages ? <i /> : null}
+                <b />
+              </span>
+            ))}
+          </div>
+        ) : null}
+        {config.mobileMenu.showContact ? (
+          <div className={styles.drawerFoot}>
+            <strong>{config.mobileMenu.contactTitle}</strong>
+            <br />
+            {config.phoneNumber}
+            <br />
+            {config.contactEmail}
+            <br />
+            {config.openingDays} {config.openingTime}–{config.closingTime}
+          </div>
+        ) : null}
       </div>
     </div>
   );

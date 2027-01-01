@@ -12,6 +12,16 @@ export type SocialLink = {
   isVisible?: boolean;
 };
 
+/** What the phone menu shows besides its links. */
+export type MobileMenuSettings = {
+  showCategories: boolean;
+  categoriesTitle: string;
+  maxCategories: number;
+  showCategoryImages: boolean;
+  showContact: boolean;
+  contactTitle: string;
+};
+
 export const RECOMMENDATIONS_SECTION_TITLE = "À découvrir";
 
 export type HeaderConfig = {
@@ -39,6 +49,16 @@ export type HeaderConfig = {
   links: HeaderLink[];
   mobileLinks: HeaderLink[];
   socialLinks: SocialLink[];
+  mobileMenu: MobileMenuSettings;
+};
+
+export const DEFAULT_MOBILE_MENU: MobileMenuSettings = {
+  showCategories: true,
+  categoriesTitle: "Catégories",
+  maxCategories: 8,
+  showCategoryImages: true,
+  showContact: true,
+  contactTitle: "Service client",
 };
 
 export const DEFAULT_HEADER_CONFIG: HeaderConfig = {
@@ -78,6 +98,7 @@ export const DEFAULT_HEADER_CONFIG: HeaderConfig = {
     { platform: "Facebook", url: "https://facebook.com", isVisible: true },
     { platform: "Instagram", url: "https://instagram.com", isVisible: true },
   ],
+  mobileMenu: DEFAULT_MOBILE_MENU,
 };
 
 export function normalizeHeaderConfig(
@@ -96,5 +117,6 @@ export function normalizeHeaderConfig(
     socialLinks: Array.isArray(value?.socialLinks)
       ? value.socialLinks
       : DEFAULT_HEADER_CONFIG.socialLinks,
+    mobileMenu: { ...DEFAULT_MOBILE_MENU, ...value?.mobileMenu },
   };
 }

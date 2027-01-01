@@ -31,6 +31,7 @@ import { AlertCircle,
   Trash2,
   Truck,
   User,
+  Wallet,
   X,
 } from "lucide-react";
 import { VacationReminder } from "@/components/vacation-reminder";
@@ -67,6 +68,10 @@ import {
   getStripePublicConfig,
   type StripePublicConfig,
 } from "@/lib/api/stripe";
+import { getPayPalPublicConfig, type PayPalPublicConfig } from "@/lib/api/paypal";
+import { PayLaterMessage } from "@/components/payments/pay-later-message";
+import { PayPalButtons } from "@/components/payments/paypal-buttons";
+import { PayPalPayment } from "./paypal-payment";
 import {
   clearClientSession,
   getClientSession,
@@ -96,7 +101,7 @@ type CheckoutForm = {
   postalCode: string;
   country: string;
   deliveryMethod: "standard" | "pickup";
-  paymentMethod: "cash" | "bank" | "card";
+  paymentMethod: "cash" | "bank" | "card" | "paypal";
   notes: string;
 };
 
@@ -427,6 +432,8 @@ export function CheckoutClient() {
   const [hasTouchedForm, setHasTouchedForm] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  /** Set once PayPal has answered for an order paid from this page. */
+  const [paypalDone, setPaypalDone] = useState<{ orderId: string; paid: boolean; pending: boolean; mode: "sandbox" | "live" } | null>(null);
   const [completedOrderId, setCompletedOrderId] = useState<string | null>(null);
   const [completedReference, setCompletedReference] = useState<string | null>(null);
   const [selectedAddressId, setSelectedAddressId] = useState("");
@@ -449,6 +456,20 @@ export function CheckoutClient() {
   const [paymentNotice, setPaymentNotice] = useState<string | null>(null);
   const [isRedirecting, setIsRedirecting] = useState(false);
   const [stripeConfig, setStripeConfig] = useState<StripePublicConfig | null>(null);
+
+  const [paypalConfig, setPaypalConfig] = useState<PayPalPublicConfig | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getPayPalPublicConfig()
+      .then((config) => {
+        if (!cancelled) setPaypalConfig(config);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -797,8 +818,14 @@ export function CheckoutClient() {
   }
 
   /** Payment on delivery is no longer offered. Card is the default when online payment is on, bank transfer otherwise. */
+  const onlineChoices = [
+    ...(stripeConfig?.enabled ? (["card"] as const) : []),
+    ...(paypalConfig?.enabled ? (["paypal"] as const) : []),
+  ];
   const paymentChoice: CheckoutForm["paymentMethod"] =
-    visibleForm.paymentMethod === "bank" ? "bank" : stripeConfig?.enabled ? "card" : "bank";
+    visibleForm.paymentMethod === "bank"
+      ? "bank"
+      : (onlineChoices.find((choice) => choice === visibleForm.paymentMethod) ?? onlineChoices[0] ?? "bank");
 
   const stepStatus = (step: number): "done" | "open" | "locked" => (step <= doneUpTo ? "done" : step === doneUpTo + 1 ? "open" : "locked");
 
@@ -875,9 +902,9 @@ export function CheckoutClient() {
     return "";
   };
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (items.length === 0) return;
+  /** Everything that can be checked at once. Says what is missing and returns false. */
+  function readyToOrder(): boolean {
+    if (items.length === 0) return false;
     if (doneUpTo < 3) {
       const first = [1, 2, 3].find((step) => step > doneUpTo) ?? 1;
       setStepError({ step: first, message: "Validez cette étape avant de passer au paiement.", fromPay: true });
@@ -886,7 +913,7 @@ export function CheckoutClient() {
         const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         document.getElementById(`checkout-error-${first}`)?.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
       });
-      return;
+      return false;
     }
 
     const currentForm = selectedAddress
@@ -898,24 +925,24 @@ export function CheckoutClient() {
           ? "Le calcul des frais de livraison est en cours. Réessayez dans un instant."
           : "Aucun mode de livraison n'est disponible pour cette commande. Vérifiez votre adresse.",
       );
-      return;
+      return false;
     }
     // A GLS carrier needs what only the customer can give: a relay point, and a mobile number for the text message.
     if (carrierMode && chosenOption?.glsType === "RELAY" && !glsRelay) {
       setSubmitError("Choisissez un point relais GLS pour cette livraison.");
-      return;
+      return false;
     }
     if (carrierMode && (chosenOption?.glsType === "RELAY" || chosenOption?.glsType === "FLEX") && !/^\+?[0-9 ().-]{6,20}$/.test(glsMobile.trim())) {
       setSubmitError("Indiquez un numéro de mobile valide : GLS vous envoie un SMS pour cette livraison.");
-      return;
+      return false;
     }
     if (carrierMode && chosenOption?.colissimoType === "RELAY" && !colissimoRelay) {
       setSubmitError("Choisissez un point de retrait Colissimo pour cette livraison.");
-      return;
+      return false;
     }
     if (carrierMode && chosenOption?.colissimoType === "RELAY" && (glsMobile.trim() || colissimoPhoneRequired) && !/^\+?[0-9 ().-]{6,20}$/.test(glsMobile.trim())) {
       setSubmitError(colissimoPhoneRequired ? "Indiquez un numéro de mobile valide : Colissimo l’utilise pour vous prévenir de l’arrivée du colis." : "Le numéro de mobile n’est pas valide : corrigez-le ou laissez le champ vide.");
-      return;
+      return false;
     }
     if (pricing.blocking) {
       setSubmitError(
@@ -923,17 +950,25 @@ export function CheckoutClient() {
           ? pricing.issues.map((issue) => issue.message).join(" ")
           : "Les prix de votre panier sont en cours de vérification. Réessayez dans un instant.",
       );
-      return;
+      return false;
     }
+    return true;
+  }
+
+  /** Saves the order (creating the account first when signed out). Returns null, with the reason on screen, if it cannot. */
+  async function placeOrder() {
+    const currentForm = selectedAddress
+      ? checkoutFormWithAddress(visibleForm, selectedAddress)
+      : visibleForm;
     setIsSubmitting(true);
     setSubmitError(null);
 
     try {
-      const payOnline = paymentChoice === "card" && Boolean(stripeConfig?.enabled);
+      const payOnline = paymentChoice === "card" || paymentChoice === "paypal";
       const payload = {
         ...buildOrderTotalsPayload(items, totals, pricing.quote?.couponCode),
         paymentMethod: payOnline ? ("En_ligne" as const) : ("COD" as const),
-        paymentType: payOnline ? PAYMENT_LABELS.card : paymentChoice === "bank" ? PAYMENT_LABELS.bank : PAYMENT_LABELS.cash,
+        paymentType: paymentChoice === "paypal" ? PAYMENT_LABELS.paypal : payOnline ? PAYMENT_LABELS.card : paymentChoice === "bank" ? PAYMENT_LABELS.bank : PAYMENT_LABELS.cash,
         ...(carrierMode && chosenOption
           ? {
               shipping: {
@@ -973,8 +1008,7 @@ export function CheckoutClient() {
             setStepError({ step: 1, message: "Un compte existe déjà avec cette adresse e-mail. Connectez-vous avec « Déjà client ? » ci-dessus, ou utilisez « Mot de passe oublié »." });
             setShowLoginForm(true);
             setLoginEmail(currentForm.email.trim());
-            setIsSubmitting(false);
-            return;
+            return null;
           }
           throw error;
         }
@@ -983,28 +1017,7 @@ export function CheckoutClient() {
 
       // Order confirmed: fire-and-forget PURCHASE for attributed products.
       trackRecoPurchase(items.map((item) => item.productId));
-
-      if (payOnline) {
-        try {
-          const { url } = await createStripeCheckoutSession(order.id);
-          setIsRedirecting(true);
-          markCartOrdered(order.id);
-          clearCart();
-          window.location.assign(url);
-          return;
-        } catch (error) {
-          setPaymentNotice(
-            `Votre commande est enregistrée, mais le paiement en ligne n'a pas pu démarrer (${
-              error instanceof Error ? error.message : "erreur inconnue"
-            }). Nous vous contacterons pour finaliser le règlement.`,
-          );
-        }
-      }
-
-      setCompletedOrderId(order.id);
-      setCompletedReference(order.reference ?? null);
-      markCartOrdered(order.id);
-      clearCart();
+      return order;
     } catch (error) {
       // 409: the prices moved. 422: a product can no longer be bought. Either way, show the real cart again.
       if (error instanceof ApiError && (error.status === 409 || error.status === 422)) pricing.refresh();
@@ -1013,9 +1026,48 @@ export function CheckoutClient() {
           ? error.message
           : "Impossible de confirmer la commande. Reessayez dans un instant.",
       );
+      return null;
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  /** The order is saved: the cart has done its job. */
+  function closeCart(orderId: string) {
+    markCartOrdered(orderId);
+    clearCart();
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    // PayPal has its own buttons, which save the order themselves.
+    if (paymentChoice === "paypal" || !readyToOrder()) return;
+    const order = await placeOrder();
+    if (!order) return;
+
+    if (paymentChoice === "card" && stripeConfig?.enabled) {
+      try {
+        const { url } = await createStripeCheckoutSession(order.id);
+        setIsRedirecting(true);
+        closeCart(order.id);
+        window.location.assign(url);
+        return;
+      } catch (error) {
+        setPaymentNotice(
+          `Votre commande est enregistrée, mais le paiement en ligne n'a pas pu démarrer (${
+            error instanceof Error ? error.message : "erreur inconnue"
+          }). Nous vous contacterons pour finaliser le règlement.`,
+        );
+      }
+    }
+
+    setCompletedOrderId(order.id);
+    setCompletedReference(order.reference ?? null);
+    closeCart(order.id);
+  }
+
+  if (paypalDone) {
+    return <PayPalPayment orderId={paypalDone.orderId} initialResult={paypalDone} />;
   }
 
   if (completedOrderId) {
@@ -1440,9 +1492,24 @@ export function CheckoutClient() {
                       badge: stripeConfig.mode === "sandbox" ? "Mode test" : undefined,
                     }]
                   : []),
+                ...(paypalConfig?.enabled
+                  ? [{
+                      value: "paypal",
+                      label: "PayPal · 4X",
+                      hint: "En une ou quatre fois",
+                      icon: Wallet,
+                      badge: paypalConfig.mode === "sandbox" ? "Mode test" : undefined,
+                    }]
+                  : []),
                 { value: "bank", label: "Virement bancaire", hint: "Par virement à la commande", icon: Landmark },
               ]}
             />
+            {paymentChoice === "paypal" ? (
+              <div className="space-y-2 rounded-lg border border-dashed border-border bg-muted/50 px-4 py-3 text-sm! leading-6 text-muted-foreground">
+                <p>Payez en une fois, ou en 4X si votre achat est éligible. Votre commande est enregistrée à l&apos;ouverture de PayPal.</p>
+                <PayLaterMessage amount={totals.subtotalTtc} />
+              </div>
+            ) : null}
             {paymentChoice === "card" && stripeConfig?.enabled ? (
               <p className="rounded-lg border border-dashed border-border bg-muted/50 px-4 py-3 text-sm! leading-6 text-muted-foreground">
                 {stripeConfig.mode === "sandbox" ? (
@@ -1587,6 +1654,27 @@ export function CheckoutClient() {
                 Validez d’abord l’étape {stepError.step} : {["Vos coordonnées", "Adresse de livraison", "Livraison"][stepError.step - 1]}.
               </p>
             ) : null}
+              {paymentChoice === "paypal" ? (
+                pricing.blocking || (carrierMode && (quoteLoading || !chosenOption)) ? (
+                  <p role="status" className="rounded-xl bg-white/10 px-3 py-3 text-center text-sm! font-semibold">Les boutons PayPal s&apos;affichent dès que le total est confirmé.</p>
+                ) : (
+                  <PayPalButtons
+                    onDark
+                    amount={totals.subtotalTtc}
+                    prepare={() => (readyToOrder() ? async () => (await placeOrder())?.id ?? null : null)}
+                    onDone={(orderId, result) => {
+                      closeCart(orderId);
+                      setPaypalDone({ orderId, ...result });
+                    }}
+                    onAbort={(orderId) => {
+                      // The order is saved: it is paid from its own page, never ordered a second time.
+                      setIsRedirecting(true);
+                      closeCart(orderId);
+                      window.location.assign(`/checkout?paypal_pay=${encodeURIComponent(orderId)}`);
+                    }}
+                  />
+                )
+              ) : (
               <Button
                 type="submit"
                 disabled={isSubmitting || isRedirecting || pricing.blocking || (carrierMode && (quoteLoading || !chosenOption))}
@@ -1597,7 +1685,7 @@ export function CheckoutClient() {
                     {isRedirecting ? "Redirection vers Stripe..." : "Confirmation..."}
                   </>
                 ) : (
-                  paymentChoice === "card" && stripeConfig?.enabled ? (
+                  paymentChoice === "card" ? (
                     <>
                       <LockKeyhole className="size-4" aria-hidden="true" />
                       Payer {formatEuro(totals.subtotalTtc)}
@@ -1607,6 +1695,7 @@ export function CheckoutClient() {
                   )
                 )}
               </Button>
+              )}
 
             <p className="mt-2.5 flex items-center justify-center gap-1.5 text-xs text-white/65">
               <LockKeyhole className="size-3.5" aria-hidden="true" />

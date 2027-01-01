@@ -40,6 +40,7 @@ import { RichTextDisplay } from "@/components/ui/rich-text-display";
 import { ProductCard, type ProductCardProduct } from "@/components/product-card";
 import { SwatchFilter } from "@/components/product-detail/swatch-filter";
 import { FollowButton } from "./follow-button";
+import { PayLaterMessage } from "@/components/payments/pay-later-message";
 import { FavoriteButton } from "@/components/favorite-button";
 import { QuoteRequest } from "@/components/product-detail/quote-request";
 import { getProductById, getProducts } from "@/lib/api/products";
@@ -772,6 +773,7 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
                   </p>
                 ) : null}
                 <p className="pd-ht"><b>{formatEuroNumber(displayedHt)} {"€"}</b> HT</p>
+                <PayLaterMessage amount={displayedTtc} className="mt-2" />
                 {hasDiscount ? (
                   <div className="pd-deal">
                     <p className="pd-save"><Check className="size-4" aria-hidden="true" />Vous économisez {formatEuroNumber(originalTtc - displayedTtc)} {"€"}</p>

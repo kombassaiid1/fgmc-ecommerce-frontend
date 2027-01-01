@@ -89,14 +89,14 @@ export function OrderPaymentsCard({ order, canEdit, statusControl }: { order: Or
   function toggleDetails(payment: OrderPayment) {
     const open = expandedId !== payment.id;
     setExpandedId(open ? payment.id : null);
-    if (open && payment.source !== "manual" && !cardLookups[payment.id]) {
+    if (open && payment.source.startsWith("stripe") && !cardLookups[payment.id]) {
       void loadCard(payment.id);
     }
   }
 
   function paymentDetails(payment: OrderPayment) {
     const lookup = cardLookups[payment.id];
-    if (payment.source !== "manual" && lookup && "loading" in lookup) {
+    if (payment.source.startsWith("stripe") && lookup && "loading" in lookup) {
       return <p role="status">Chargement des détails…</p>;
     }
     if (lookup && "error" in lookup) {
@@ -108,7 +108,7 @@ export function OrderPaymentsCard({ order, canEdit, statusControl }: { order: Or
       );
     }
     const card = lookup && "card" in lookup ? lookup.card : null;
-    const details = payment.source === "manual"
+    const details = !payment.source.startsWith("stripe")
       ? [
           ["Origine", "Saisie manuelle"],
           ["ID de la transaction", payment.transactionId ?? "Non défini"],
@@ -213,7 +213,7 @@ export function OrderPaymentsCard({ order, canEdit, statusControl }: { order: Or
                           <td className="whitespace-nowrap">{formatDate(payment.paidAt)}</td>
                           <td className="break-words">
                             {payment.method}
-                            {payment.source === "stripe-test" ? <span className="ml-1 text-xs text-[var(--pm-muted)]">(test)</span> : null}
+                            {payment.source.endsWith("-test") ? <span className="ml-1 text-xs text-[var(--pm-muted)]">(test)</span> : null}
                           </td>
                           <td><span className="block truncate" title={payment.transactionId ?? undefined}>{payment.transactionId ?? "—"}</span></td>
                           <td>{formatAmount(payment)}</td>

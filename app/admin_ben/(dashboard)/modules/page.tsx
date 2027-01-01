@@ -7,7 +7,7 @@ import { Badge, Button, Icon, Text } from "@shopify/polaris";
 import { AppsIcon, SearchIcon } from "@shopify/polaris-icons";
 import "./modules-page.css";
 
-type ModuleId = "prestashop" | "dolibarr" | "stripe" | "gls" | "colissimo";
+type ModuleId = "prestashop" | "dolibarr" | "stripe" | "paypal" | "gls" | "colissimo";
 type ModuleFilter = "all" | "configured" | "needs-setup";
 type ModuleCategory = "all" | "erp" | "catalog" | "payment" | "shipping";
 
@@ -62,6 +62,18 @@ const modules: ModuleEntry[] = [
     accent: "indigo",
   },
   {
+    id: "paypal",
+    name: "PayPal",
+    category: "payment",
+    categoryLabel: "Paiement",
+    image: "/modules/paypal-payments.svg",
+    description:
+      "Acceptez PayPal et le paiement en 4X. Gardez vos identifiants sandbox et live, et choisissez l’environnement actif.",
+    configHref: "/admin_ben/modules/paypal",
+    configLabel: "Configurer PayPal",
+    accent: "indigo",
+  },
+  {
     id: "gls",
     name: "GLS France",
     category: "shipping",
@@ -98,6 +110,7 @@ export default function AdminModulesPage() {
     prestashop: null,
     dolibarr: null,
     stripe: null,
+    paypal: null,
     gls: null,
     colissimo: null,
   });
@@ -110,6 +123,7 @@ export default function AdminModulesPage() {
       ["prestashop", "/frontend-api/admin/prestashop-integration"],
       ["dolibarr", "/frontend-api/admin/dolibarr-integration"],
       ["stripe", "/frontend-api/admin/stripe-integration"],
+      ["paypal", "/frontend-api/admin/paypal-integration"],
       ["gls", "/frontend-api/admin/gls-integration"],
       ["colissimo", "/frontend-api/admin/colissimo-integration"],
     ];
