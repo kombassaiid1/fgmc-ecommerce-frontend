@@ -242,7 +242,7 @@ export function TopNavBar() {
       </div>
 
       <nav
-        className="hd-tape pt-2 text-white lg:py-1"
+        className="hd-tape py-1 text-white"
         style={{ "--header-text": "#ffffff", "--header-accent": "#ffffff" } as CSSProperties}
         aria-label="Navigation principale">
         <div className="mx-auto flex min-h-11 max-w-[1500px] items-center justify-between gap-6 px-4 lg:min-h-9">

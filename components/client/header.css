@@ -20,27 +20,9 @@
   .hd-tape { background: linear-gradient(90deg, var(--hd-navy) 0%, var(--hd-navy) 22%, var(--hd-blue) 29%, var(--hd-white) 38%, var(--hd-white) 68%, var(--hd-red) 77%, var(--hd-red-deep) 100%); }
 }
 
-/* The navigation bar is a measuring tape: ticks every 8px, a longer one every 40px. */
+/* The navigation bar. */
 .hd-tape {
   position: relative;
-}
-
-.hd-tape::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 9px;
-  pointer-events: none;
-  background-image:
-    repeating-linear-gradient(90deg, rgba(130, 145, 180, 0.55) 0 1px, transparent 1px 8px),
-    repeating-linear-gradient(90deg, rgba(130, 145, 180, 0.95) 0 1px, transparent 1px 40px);
-  background-size: 100% 4px, 100% 9px;
-  background-repeat: no-repeat;
-}
-
-/* On computers the menu bar is plain, without the ruler marks. */
-@media (min-width: 1024px) {
-  .hd-tape::before { display: none; }
 }
 
 .hd-tape::after {
