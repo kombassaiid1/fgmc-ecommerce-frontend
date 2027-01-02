@@ -17,6 +17,7 @@ export type ProductDetailsResponse = {
   /** Stock quantity as string in API payload. */
   qty?: string | null;
   stockStatus?: string;
+  allowBackorders?: string | null;
   specificPrices?: Array<{
     currency?: string; country?: string; group?: string; customer?: string;
     fromDate?: string; toDate?: string; fromQuantity?: number; leaveInitialPrice?: boolean;

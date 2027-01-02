@@ -12,11 +12,11 @@ const SHOP_ADDRESS = "www.fgmc.pro";
 /** Where the QR code leads. */
 const QR_ORIGIN = "https://francegeneralmachinesacoudre.fr";
 
-const SIZE = 1500;
+const SIZE = 600;
 /** Strip under the photo holding the address. */
-const BAND = 130;
-const QR_SIZE = 270;
-const MARGIN = 30;
+const BAND = 52;
+const QR_SIZE = 132; // Larger than to scale, so that a phone can still read it.
+const MARGIN = 12;
 
 /** Pictures made here are uploaded as « …-qr.jpg », and the backend keeps that ending in their address. */
 const isStamped = (url: string) => /-qr\.(jpe?g|png|webp)(\?.*)?$/i.test(url);
@@ -48,7 +48,7 @@ async function stamp(imageUrl: string, productUrl: string): Promise<Blob> {
   context.drawImage(code, MARGIN, MARGIN, QR_SIZE, QR_SIZE);
 
   context.fillStyle = "#153675";
-  context.font = "bold 72px Arial, sans-serif";
+  context.font = "bold 29px Arial, sans-serif";
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.fillText(SHOP_ADDRESS, SIZE / 2, SIZE - BAND / 2);

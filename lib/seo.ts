@@ -57,6 +57,7 @@ function rateToFraction(rate: number | null | undefined): number {
 function availability(product: ProductDetailsResponse): string {
   const qty = product.qty != null ? parseInt(String(product.qty).replace(/[^0-9-]/g, ""), 10) : NaN;
   const status = String(product.stockStatus ?? "").toLowerCase();
+  if (status === "sold") return "https://schema.org/SoldOut";
   if (status === "undeliverable") return "https://schema.org/OutOfStock";
   if (status === "onbackorder") return "https://schema.org/BackOrder";
   if (status === "preorder") return "https://schema.org/PreOrder";

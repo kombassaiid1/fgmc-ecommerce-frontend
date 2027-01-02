@@ -20,6 +20,7 @@ const STATUS_HELP: Record<string, string> = {
   discontinued: "N’est plus vendu",
   undeliverable: "Commande impossible",
   nolongermade: "Fabrication arrêtée",
+  sold: "Article déjà vendu",
 };
 
 // The same values as the checkout (backend, orders/order-pricing.ts).

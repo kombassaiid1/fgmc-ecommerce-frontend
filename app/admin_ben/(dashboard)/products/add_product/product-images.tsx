@@ -113,7 +113,7 @@ export function ProductImages({
       <div className="pe-gallery-title">
         <h2>Photos du produit</h2>
         {images.length ? <span className="pm-muted">{`${images.length} photo${images.length > 1 ? "s" : ""}`}</span> : null}
-        <p className="pm-muted">Carrées (1:1), 1500 × 1500 px conseillé, 1000 × 1000 px au minimum.</p>
+        <p className="pm-muted">Carrées (1:1), 600 × 600 px.</p>
       </div>
 
       {error ? (

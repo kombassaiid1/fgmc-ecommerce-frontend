@@ -6,7 +6,7 @@ import { cartToast } from "@/components/shared/cart-toast";
 
 import { OptimizedImage } from "@/components/shared/optimized-image";
 import { apiFetch, getImageUrl } from "@/lib/api";
-import { isBlockedStatus, isOnOrderStatus, isUnavailableStatus, stockStatusLabel } from "@/lib/stock-status";
+import { acceptsBackorders, isBlockedStatus, isOnOrderStatus, isUnavailableStatus, stockStatusLabel } from "@/lib/stock-status";
 import { useCartStore } from "@/lib/stores/cart-store";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +22,7 @@ type SwatchProduct = {
   ref: string | null;
   qty: string | null;
   stockStatus: string | null;
+  allowBackorders?: string | null;
   price: string;
   taxRate: number | null;
   termIds: string[];
@@ -33,7 +34,7 @@ type SwatchFilterData =
 /** Stock of a product as a whole number, or null when the shop does not track it. */
 function stockOf(product: SwatchProduct): number | null {
   if (isBlockedStatus(product.stockStatus)) return 0;
-  if (isOnOrderStatus(product.stockStatus) || product.qty == null) return null;
+  if (isOnOrderStatus(product.stockStatus) || acceptsBackorders(product.allowBackorders) || product.qty == null) return null;
   const n = parseInt(String(product.qty).replace(/[^0-9-]/g, ""), 10);
   return Number.isFinite(n) ? Math.max(0, n) : null;
 }
@@ -174,7 +175,7 @@ export function SwatchFilter({ categorySlug, currentProductId }: Props) {
           <ul className="sw-grid">
             {visible.map((product) => {
               const stock = stockOf(product);
-              const out = stock != null ? stock <= 0 : isUnavailableStatus(product.stockStatus);
+              const out = stock != null ? stock <= 0 : !acceptsBackorders(product.allowBackorders) && isUnavailableStatus(product.stockStatus);
               const qty = quantities[product.id] ?? 0;
               return (
                 <li key={product.id} className={cn("sw-card", product.id === currentProductId && "is-current")}>
@@ -187,7 +188,7 @@ export function SwatchFilter({ categorySlug, currentProductId }: Props) {
                     <span className={out ? "is-out" : "is-in"}>
                       {out
                         ? isUnavailableStatus(product.stockStatus) ? stockStatusLabel(product.stockStatus) : "Rupture de stock"
-                        : isOnOrderStatus(product.stockStatus) ? stockStatusLabel(product.stockStatus) : stock == null ? "En stock" : `Quantité en stock : ${stock}`}
+                        : isOnOrderStatus(product.stockStatus) ? stockStatusLabel(product.stockStatus) : acceptsBackorders(product.allowBackorders) ? "Disponible sur commande" : stock == null ? "En stock" : `Quantité en stock : ${stock}`}
                     </span>
                   </p>
                   <div className="sw-qty" role="group" aria-label={`Quantité ${product.title}`}>

@@ -22,6 +22,7 @@ export type ProductListItem = {
   qty: string;
   combinaisons?: ProductVariantPayload[];
   stockStatus: string;
+  allowBackorders?: string | null;
   sparePartIds?: string[];
   associatedIds?: string[];
   attachments?: ProductAttachment[];
@@ -264,6 +265,8 @@ export async function getProducts(params?: {
   page?: number;
   limit?: number;
   search?: string;
+  /** Part of a reference or SKU. */
+  reference?: string;
   categoryId?: string;
   includeDescendants?: boolean;
   status?: "DRAFT" | "PUBLIC";
@@ -279,6 +282,9 @@ export async function getProducts(params?: {
   }
   if (params?.search?.trim()) {
     query.set("search", params.search.trim());
+  }
+  if (params?.reference?.trim()) {
+    query.set("reference", params.reference.trim());
   }
   if (params?.categoryId?.trim()) {
     query.set("categoryId", params.categoryId.trim());
@@ -332,6 +338,7 @@ export async function getProductHistory(id: string) {
 export async function exportMondialTissus(request: {
   ids?: string[];
   search?: string;
+  reference?: string;
   categoryId?: string;
   status?: "DRAFT" | "PUBLIC";
 }): Promise<Blob> {

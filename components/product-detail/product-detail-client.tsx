@@ -28,7 +28,7 @@ import {
 } from "react-icons/pi";
 
 import { canClientReviewProduct, fetchProductReviews, getAttachmentAccess, submitProductReview, type ProductDetailsResponse, type ProductReviewsResponse } from "@/lib/product-details-api";
-import { isBlockedStatus, isOnOrderStatus, isUnavailableStatus, stockStatusLabel } from "@/lib/stock-status";
+import { acceptsBackorders, isBlockedStatus, isOnOrderStatus, isUnavailableStatus, stockStatusLabel } from "@/lib/stock-status";
 import { getImageUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { OfferCountdown } from "./offer-countdown";
@@ -104,6 +104,7 @@ type Combinaison = {
   price?: string | null;
   qty?: string | null;
   stockStatus?: string | null;
+  allowBackorders?: string | null;
   sku?: string | null;
   image?: string | null;
   options?: unknown;
@@ -456,20 +457,26 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
     : product.sku;
 
   const onOrder = isOnOrderStatus(displayedStockStatus);
+  // Orders without stock are accepted: the quantity and the status do not limit the sale, a blocked status still does.
+  const backorders = !isBlockedStatus(displayedStockStatus) && acceptsBackorders(product.allowBackorders);
 
   const maxPurchasableQty = useMemo(() => {
     if (isBlockedStatus(displayedStockStatus)) return 0;
-    if (onOrder) return null;
+    if (onOrder || backorders) return null;
     const raw = hasCombinaisons ? resolved?.qty : product.qty;
     const n = parseQty(raw);
     if (n == null) return null;
     return Math.max(0, n);
-  }, [displayedStockStatus, hasCombinaisons, onOrder, product.qty, resolved?.qty]);
+  }, [backorders, displayedStockStatus, hasCombinaisons, onOrder, product.qty, resolved?.qty]);
 
   const stockBadgeLabel = useMemo(() => {
     const status = String(displayedStockStatus ?? "").toLowerCase();
     const qty = maxPurchasableQty;
     if (isOnOrderStatus(status)) return stockStatusLabel(status) ?? "Disponible";
+    if (backorders) {
+      const left = parseQty(hasCombinaisons ? resolved?.qty : product.qty);
+      return left != null && left > 0 ? "En stock" : "Disponible sur commande";
+    }
     if (qty != null) {
       if (qty <= 0) return isUnavailableStatus(status) ? (stockStatusLabel(status) ?? "Rupture de stock") : "Rupture de stock";
       return "En stock";
@@ -477,7 +484,7 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
     if (status === "instock") return "En stock";
     if (isUnavailableStatus(status)) return stockStatusLabel(status) ?? "Rupture de stock";
     return "Disponible";
-  }, [displayedStockStatus, maxPurchasableQty]);
+  }, [backorders, displayedStockStatus, hasCombinaisons, maxPurchasableQty, product.qty, resolved?.qty]);
 
   const effectiveQuantity = useMemo(() => {
     if (maxPurchasableQty == null) return Math.max(1, quantity);
@@ -528,7 +535,7 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
     ? `/${categorySlug}/${product.slug}.html`
     : `/${product.slug}.html`;
 
-  const soldOut = maxPurchasableQty != null ? maxPurchasableQty <= 0 : isUnavailableStatus(displayedStockStatus);
+  const soldOut = maxPurchasableQty != null ? maxPurchasableQty <= 0 : !backorders && isUnavailableStatus(displayedStockStatus);
   const unavailable = combinationMissing || soldOut;
   // « Plus livrable » and « Plus fabriquée »: nothing to buy, the client asks for another product instead.
   const blocked = isBlockedStatus(displayedStockStatus);
@@ -813,7 +820,7 @@ export function ProductDetailClient({ categorySlug, product }: Props) {
             <p className={cn("pd-stock", inStock ? "is-in" : "is-out")}>
               {inStock ? <Check className="size-4" aria-hidden="true" /> : <Close className="size-4" aria-hidden="true" />}
               <strong>{lowStock ? `Plus que ${maxPurchasableQty} en stock` : stockBadgeLabel}</strong>
-              {inStock && !onOrder ? <span>Expédié sous 48 à 72 h</span> : null}
+              {inStock && !onOrder && !backorders ? <span>Expédié sous 48 à 72 h</span> : null}
             </p>
 
             {blocked ? askSimilar : (

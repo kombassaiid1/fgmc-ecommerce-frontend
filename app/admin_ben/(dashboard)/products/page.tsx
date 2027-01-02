@@ -31,6 +31,7 @@ import {
   type ProductListItem,
 } from "@/lib/api/products";
 import { CategoryFilterCombobox, flattenTree } from "@/components/admin/category-filter-combobox";
+import { acceptsBackorders, isBlockedStatus, isOnOrderStatus, isUnavailableStatus, stockStatusLabel } from "@/lib/stock-status";
 import { pmFonts } from "./fonts";
 import { Modal } from "./modal";
 import { SparePartsDialog } from "./spare-parts-dialog";
@@ -59,6 +60,37 @@ function stockFor(product: ProductListItem) {
     );
   }
   return Number(product.qty) || 0;
+}
+
+type StockState = { tone: "ok" | "wait" | "out"; label: string };
+
+/** Same rule as the product page: the quantity decides, the stock status only when there is none. */
+function lineState(qty: string | null | undefined, status: string | undefined, backorders: boolean): StockState {
+  const label = stockStatusLabel(status);
+  if (isBlockedStatus(status)) return { tone: "out", label: label ?? "Rupture de stock" };
+  if (isOnOrderStatus(status)) return { tone: "wait", label: label ?? "Sur commande" };
+  const quantity = Number.parseInt(String(qty ?? ""), 10);
+  if (Number.isFinite(quantity) ? quantity > 0 : !isUnavailableStatus(status)) return { tone: "ok", label: "En stock" };
+  if (backorders) return { tone: "wait", label: "Commandable sans stock" };
+  return { tone: "out", label: (isUnavailableStatus(status) && label) || "Rupture de stock" };
+}
+
+/** What a customer can buy. With combinations, one available combination keeps the product available. */
+function stockStateFor(product: ProductListItem): StockState & { detail?: string } {
+  const variants = (product.combinaisons ?? []).filter((variant) => variant.isActive !== false);
+  // A blocked product blocks all its combinations.
+  if (!variants.length || isBlockedStatus(product.stockStatus)) {
+    // Combinations that are all switched off leave nothing to buy.
+    if (!variants.length && product.combinaisons?.length) return { tone: "out", label: "Rupture de stock" };
+    return lineState(product.qty, product.stockStatus, acceptsBackorders(product.allowBackorders));
+  }
+  const states = variants.map((variant) => lineState(variant.qty, variant.stockStatus || product.stockStatus, acceptsBackorders(product.allowBackorders)));
+  const best = states.find((state) => state.tone === "ok") ?? states.find((state) => state.tone === "wait") ?? states[0];
+  const out = states.filter((state) => state.tone === "out").length;
+  return {
+    ...best,
+    detail: out > 0 && out < states.length ? `${out} déclinaison${out > 1 ? "s" : ""} sur ${states.length} en rupture` : undefined,
+  };
 }
 
 function priceWithTax(product: ProductListItem) {
@@ -274,6 +306,7 @@ function AdminProductsList({
           limit: PAGE_SIZE,
           sort: "added",
           search: filters.name.trim() || undefined,
+          reference: filters.reference.trim() || undefined,
           categoryId: filters.category || undefined,
           status: filters.status || undefined,
           });
@@ -303,7 +336,7 @@ function AdminProductsList({
       active = false;
       clearTimeout(timeout);
     };
-  }, [page, filters.name, filters.category, filters.status, refreshKey]);
+  }, [page, filters.name, filters.reference, filters.category, filters.status, refreshKey]);
 
   // Keep the URL in step with the filters. replaceState (not router.replace) updates
   // the address without a server round trip or a new history entry, and Next.js
@@ -316,26 +349,23 @@ function AdminProductsList({
   }, [filters, categorySearch, page, onQueryWritten]);
 
   const visibleItems = useMemo(() => {
-    const referenceQuery = filters.reference.trim().toLocaleLowerCase("fr");
     const categoryQuery = categorySearch.trim().toLocaleLowerCase("fr");
     return items.filter((product) => {
       const categoriesText = (product.categories ?? [])
         .map((item) => item.category?.title ?? "")
         .join(" ")
         .toLocaleLowerCase("fr");
-      const reference = (product.reference || product.sku || "").toLocaleLowerCase("fr");
       return (
-        (!referenceQuery || reference.includes(referenceQuery)) &&
         (!categoryQuery || categoriesText.includes(categoryQuery)) &&
         matchesRange(Number(product.price) || 0, filters.minPrice, filters.maxPrice) &&
         matchesRange(stockFor(product), filters.minQuantity, filters.maxQuantity)
       );
     });
-  }, [items, filters.reference, filters.minPrice, filters.maxPrice, filters.minQuantity, filters.maxQuantity, categorySearch]);
+  }, [items, filters.minPrice, filters.maxPrice, filters.minQuantity, filters.maxQuantity, categorySearch]);
 
   const updateFilter = <K extends keyof Filters>(key: K, value: Filters[K]) => {
     setSelectedIds([]);
-    if (page !== 1 || key === "name" || key === "category" || key === "status") {
+    if (page !== 1 || key === "name" || key === "reference" || key === "category" || key === "status") {
       setLoading(true);
     }
     setPage(1);
@@ -395,9 +425,9 @@ function AdminProductsList({
   const exportForMondialTissus = async () => {
     setError(null);
     // These filters only narrow the page on screen: the server cannot apply them to a full export.
-    const pageOnlyFilter = [filters.reference, categorySearch, filters.minPrice, filters.maxPrice, filters.minQuantity, filters.maxQuantity].some((value) => value.trim());
+    const pageOnlyFilter = [categorySearch, filters.minPrice, filters.maxPrice, filters.minQuantity, filters.maxQuantity].some((value) => value.trim());
     if (!selectedIds.length && pageOnlyFilter) {
-      setError("Les filtres référence, recherche de catégorie, prix et quantité ne s’appliquent qu’à la page affichée. Sélectionnez les produits à exporter, ou effacez ces filtres.");
+      setError("Les filtres recherche de catégorie, prix et quantité ne s’appliquent qu’à la page affichée. Sélectionnez les produits à exporter, ou effacez ces filtres.");
       return;
     }
     setExporting(true);
@@ -407,6 +437,7 @@ function AdminProductsList({
           ? { ids: selectedIds }
           : {
               search: filters.name.trim() || undefined,
+              reference: filters.reference.trim() || undefined,
               categoryId: filters.category || undefined,
               status: filters.status || undefined,
             },
@@ -764,6 +795,7 @@ function AdminProductsList({
                   .join(", ");
                 const online = product.status === "PUBLIC";
                 const stock = stockFor(product);
+                const stockState = stockStateFor(product);
                 const reference = product.reference || product.sku;
                 const editUrl = `/admin_ben/products/add_product?id=${product.id}`;
                 const selected = selectedIds.includes(product.id);
@@ -826,7 +858,9 @@ function AdminProductsList({
                       <span className="pm-muted">{money(Number(product.price) || 0)} HT</span>
                     </td>
                     <td data-label="Stock" className="pm-col-amount">
-                      {stock > 0 ? <strong>{count(stock)}</strong> : <span className="pm-stock-out">Rupture</span>}
+                      <strong>{count(stock)}</strong>
+                      <span className={`pm-stock is-${stockState.tone}`}>{stockState.label}</span>
+                      {stockState.detail ? <span className="pm-muted">{stockState.detail}</span> : null}
                     </td>
                     <td data-label="Statut">
                       <button

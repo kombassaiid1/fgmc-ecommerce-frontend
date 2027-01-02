@@ -9,7 +9,7 @@ import { cartToast } from "@/components/shared/cart-toast";
 import { FavoriteButton } from "@/components/favorite-button";
 import { OptimizedImage } from "@/components/shared/optimized-image";
 import { getImageUrl } from "@/lib/api";
-import { isBlockedStatus, isOnOrderStatus, isUnavailableStatus, stockStatusLabel } from "@/lib/stock-status";
+import { acceptsBackorders, isBlockedStatus, isOnOrderStatus, isUnavailableStatus, stockStatusLabel } from "@/lib/stock-status";
 import { resolveSpecificPrice, type StorefrontSpecificPrice } from "@/lib/specific-pricing";
 import { cartItemKey, useCartStore } from "@/lib/stores/cart-store";
 import { cn } from "@/lib/utils";
@@ -80,6 +80,7 @@ export type ProductCardProduct = {
   qty?: string | null;
   /** Used when no quantity is stored. */
   stockStatus?: string | null;
+  allowBackorders?: string | null;
   createdAt?: string;
 };
 
@@ -148,7 +149,7 @@ function stockOf(product: ProductCardProduct): number {
 /** Same rule as the product page: the stored quantity decides, the stock status only when there is none. */
 export function isSoldOut(product: ProductCardProduct): boolean {
   if (isBlockedStatus(product.stockStatus)) return true;
-  if (isOnOrderStatus(product.stockStatus)) return false;
+  if (isOnOrderStatus(product.stockStatus) || acceptsBackorders(product.allowBackorders)) return false;
   const quantity = Number.parseInt(String(product.qty ?? "").trim(), 10);
   if (Number.isFinite(quantity)) return quantity <= 0;
   return isUnavailableStatus(product.stockStatus);
