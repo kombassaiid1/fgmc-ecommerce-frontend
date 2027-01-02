@@ -308,6 +308,13 @@ a.pd-brand.has-logo:hover { border-color: var(--pd-ink); }
 .pd-rich :where(h1, h2, h3, h4):not([style*="color"]) { color: var(--pd-ink) !important; }
 .pd-rich :where(img) { max-width: min(100%, 420px); height: auto; margin: 12px 0; border-radius: 12px; }
 .pd-rich :where(ul, ol) { padding-left: 1.2em; }
+/* Descriptions are often pasted from other sites with fixed sizes (a 1111px video, a wide table): nothing may be wider than the screen. */
+.pd-panel, .pd-rich { min-width: 0; }
+.pd-rich { overflow-wrap: anywhere; }
+.pd-rich :where(*:not(img)) { max-width: 100% !important; box-sizing: border-box; }
+.pd-rich iframe, .pd-rich video { display: block; width: 100% !important; height: auto !important; aspect-ratio: 16 / 9; }
+.pd-rich table { display: block; width: 100% !important; overflow-x: auto; overflow-wrap: normal; }
+.pd-rich pre { white-space: pre-wrap; }
 
 .pd-files { max-width: 900px; }
 .pd-docs { display: grid; gap: 8px; margin-bottom: 14px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
