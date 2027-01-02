@@ -6,10 +6,10 @@ import { useRouter } from "next/navigation";
 import { Banner, BlockStack, Button, Card, InlineGrid, Spinner, Text } from "./ui";
 import { useAdminSession } from "@/components/admin/admin-session";
 import { openClientAccount } from "@/lib/api/admin-clients";
-import { syncOrderToDolibarr, getInvoicePdfUrl, getAdminOrder, getDeliverySlipUrl, getOrderPreview, getProFormaUrl, updateOrderStatus, type OrderDetail, type OrderPreview } from "@/lib/api/orders";
+import { updateOrderInDolibarr, syncOrderToDolibarr, getInvoicePdfUrl, getAdminOrder, getDeliverySlipUrl, getOrderPreview, getProFormaUrl, updateOrderStatus, type OrderDetail, type OrderPreview } from "@/lib/api/orders";
 import { useOrderStates } from "@/lib/use-order-states";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowLeftRight, ArrowRight, ChevronDown, File, History, Printer, ReceiptText, RefreshCw, RotateCcw, Truck } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, ArrowRight, ChevronDown, File, History, Printer, ReceiptText, RefreshCw, RotateCcw, Truck, UploadCloud } from "lucide-react";
 import { GlsShippingCard } from "./gls-shipping-card";
 import { CarrierEdit } from "./carrier-edit";
 import { ColissimoShippingCard } from "./colissimo-shipping-card";
@@ -71,6 +71,7 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
   const [openingClientAccount, setOpeningClientAccount] = useState(false);
   const [nextStatus, setNextStatus] = useState("");
   const [syncing, setSyncing] = useState(false);
+  const [updating, setUpdating] = useState(false);
   // A failed sync can leave a half-made Dolibarr order: the button stays usable to finish it.
   const [syncFailed, setSyncFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -172,6 +173,25 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
       toast.error("Rechargez la page pour voir l’état de la synchronisation.");
     } finally {
       setSyncing(false);
+    }
+  };
+
+  const updateInDolibarr = async () => {
+    if (!order || !canEditOrder || updating || syncing) return;
+    if (!window.confirm("Mettre à jour cette commande dans Dolibarr ?\n\nSes lignes seront remplacées par celles de la boutique et la facture brouillon sera recréée. Les modifications faites à la main dans Dolibarr sur ces lignes seront perdues. Une facture déjà validée n’est pas modifiée.")) return;
+    setUpdating(true);
+    try {
+      const { linesUpdated } = await updateOrderInDolibarr(order.id);
+      toast.success(linesUpdated ? "Commande mise à jour dans Dolibarr." : "Référence client mise à jour. Les lignes sont verrouillées dans Dolibarr et n’ont pas changé.");
+    } catch (updateError) {
+      toast.error(updateError instanceof Error ? updateError.message : "Mise à jour Dolibarr impossible.");
+    }
+    try {
+      setOrder(await getAdminOrder(orderId));
+    } catch {
+      toast.error("Rechargez la page pour voir l’état de la commande.");
+    } finally {
+      setUpdating(false);
     }
   };
 
@@ -297,13 +317,24 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
           </a>
           <button
             type="button"
-            disabled={!canEditOrder || syncing || synced}
+            disabled={!canEditOrder || syncing || updating || synced}
             aria-busy={syncing}
             onClick={() => void syncToDolibarr()}
             className={orderActionClass}
           >
             <RefreshCw aria-hidden="true" className={`size-4 ${syncing ? "animate-spin motion-reduce:animate-none" : ""}`} />
             {syncing ? "Synchronisation…" : synced ? "Synchronisée avec Dolibarr" : "Synchroniser avec Dolibarr"}
+          </button>
+          <button
+            type="button"
+            disabled={!canEditOrder || syncing || updating || !order.dolibarrId}
+            aria-busy={updating}
+            title={order.dolibarrId ? undefined : "Synchronisez d’abord la commande avec Dolibarr"}
+            onClick={() => void updateInDolibarr()}
+            className={orderActionClass}
+          >
+            <UploadCloud aria-hidden="true" className="size-4" />
+            {updating ? "Mise à jour…" : "Mettre à jour dans Dolibarr"}
           </button>
           <button type="button" onClick={() => window.print()} className={orderActionClass}>
             <Printer aria-hidden="true" className="size-4" /> Imprimer la commande

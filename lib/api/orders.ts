@@ -360,6 +360,14 @@ export async function syncOrderToDolibarr(id: string): Promise<void> {
   if (!response.ok) throw new Error(Array.isArray(data.message) ? data.message.join(", ") : data.message || "Synchronisation Dolibarr impossible.");
 }
 
+/** Replaces Dolibarr's version of a synced order with the shop's. The lines stay when Dolibarr has locked them. */
+export async function updateOrderInDolibarr(id: string): Promise<{ linesUpdated: boolean }> {
+  const response = await fetch(`/frontend-api/admin/dolibarr-integration/sync/orders/${encodeURIComponent(id)}/update`, { method: "POST", cache: "no-store" });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(Array.isArray(data.message) ? data.message.join(", ") : data.message || "Mise à jour Dolibarr impossible.");
+  return data as { linesUpdated: boolean };
+}
+
 export async function createClientAddress(
   token: string,
   payload: CreateAddressPayload,
