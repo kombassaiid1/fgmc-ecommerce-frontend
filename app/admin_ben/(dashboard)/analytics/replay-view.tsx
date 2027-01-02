@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Pause, Play, Radio, RotateCcw } from "lucide-react";
+import { CalendarDays, Gauge, Pause, Play, Radio, RotateCcw } from "lucide-react";
 import type { eventWithTime } from "@rrweb/types";
 import type { Replayer } from "rrweb";
 import "rrweb/dist/style.css";
@@ -14,6 +14,7 @@ import "rrweb/dist/style.css";
 import { analyticsApi } from "@/lib/api/analytics";
 import { DEVICE_LABELS, duration, pathLabel, place } from "./format";
 import styles from "./analytics.module.css";
+import { Select } from "./controls";
 
 const SPEEDS = [1, 2, 4, 8];
 /** Behind the visitor, so that the next slice is there when it is needed. */
@@ -180,9 +181,14 @@ function Player({ id, online }: { id: string; online: boolean }) {
               </div>
             </div>
             <span>{duration(time / 1000)} / {duration(total / 1000)}</span>
-            <select value={speed} aria-label="Vitesse" onChange={(event) => { const next = Number(event.target.value); setSpeed(next); player.current?.setConfig({ speed: next }); }}>
-              {SPEEDS.map((value) => <option key={value} value={value}>×{value}</option>)}
-            </select>
+            <Select
+              up
+              label="Vitesse"
+              icon={<Gauge aria-hidden="true" />}
+              value={speed}
+              onChange={(next) => { setSpeed(next); player.current?.setConfig({ speed: next }); }}
+              options={SPEEDS.map((value) => ({ value, label: `×${value}` }))}
+            />
           </>
         )}
       </div>
@@ -200,10 +206,7 @@ export function ReplayView({ selected, onSelect }: { selected: string | null; on
       <aside className={styles.panel}>
         <header className={styles.panelHead}>
           <h3>Visites</h3>
-          <select value={days} aria-label="Période" onChange={(event) => setDays(Number(event.target.value))}>
-            <option value={1}>24 h</option>
-            <option value={7}>7 jours</option>
-          </select>
+          <Select label="Période" icon={<CalendarDays aria-hidden="true" />} value={days} onChange={setDays} options={[{ value: 1, label: "24 h" }, { value: 7, label: "7 jours" }]} />
         </header>
         {sessions.error ? <p role="alert" className={styles.error}>{sessions.error.message}</p> : null}
         {sessions.data?.length === 0 ? <p className={styles.empty}>Aucun enregistrement.</p> : null}

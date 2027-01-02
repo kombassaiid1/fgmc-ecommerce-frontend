@@ -6,37 +6,20 @@ import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Monitor, PlayCircle, Smartphone, Tablet } from "lucide-react";
 
-import { analyticsApi, type Tally, type Visit } from "@/lib/api/analytics";
+import { analyticsApi, type Visit } from "@/lib/api/analytics";
 import { count, countryName, DEVICE_LABELS, duration, euro, pathLabel, place } from "./format";
 import styles from "./analytics.module.css";
+import { Journey } from "./journey";
+import { Segmented } from "./controls";
 
 const LiveGlobe = dynamic(() => import("./globe"), { ssr: false, loading: () => <p className={`${styles.globeArea} ${styles.globeLoading}`}>Chargement de la Terre…</p> });
 
 const DEVICE_ICONS = { desktop: Monitor, tablet: Tablet, mobile: Smartphone };
 const PERIODS = [
-  { days: 1, label: "24 h" },
-  { days: 7, label: "7 jours" },
-  { days: 30, label: "30 jours" },
+  { value: 1, label: "24 h" },
+  { value: 7, label: "7 jours" },
+  { value: 30, label: "30 jours" },
 ];
-
-function Bars({ title, data, label = (name: string) => name }: { title: string; data: Tally; label?: (name: string) => string }) {
-  const max = Math.max(1, ...data.map((row) => row.count));
-  return (
-    <section className={styles.panel}>
-      <h3>{title}</h3>
-      {data.length === 0 ? <p className={styles.empty}>Rien sur cette période.</p> : null}
-      <ul className={styles.bars}>
-        {data.slice(0, 5).map((row) => (
-          <li key={row.name}>
-            <i style={{ width: `${(row.count / max) * 100}%` }} aria-hidden="true" />
-            <span title={label(row.name)}>{label(row.name)}</span>
-            <strong>{count.format(row.count)}</strong>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
 
 export function LiveView({ onWatch, canReplay }: { onWatch: (id: string) => void; canReplay: boolean }) {
   const [days, setDays] = useState(7);
@@ -134,28 +117,18 @@ export function LiveView({ onWatch, canReplay }: { onWatch: (id: string) => void
         </div>
       </div>
 
-      <div className={styles.periodRow}>
-        <h2>D’où viennent vos visiteurs</h2>
-        {overview.data ? (
-          <p>
-            <strong>{count.format(overview.data.visitors)}</strong> visiteurs · <strong>{count.format(overview.data.visits)}</strong> visites · durée moyenne <strong>{duration(overview.data.averageSeconds)}</strong> · <strong>{overview.data.bounceRate} %</strong> ne voient qu’une page
-          </p>
-        ) : <p />}
-        <div className={styles.segmented} role="group" aria-label="Période">
-          {PERIODS.map((period) => (
-            <button key={period.days} type="button" aria-pressed={days === period.days} onClick={() => setDays(period.days)}>{period.label}</button>
-          ))}
+      <section className={styles.panel} aria-label="D’où viennent vos visiteurs">
+        <div className={styles.periodRow}>
+          <h2>D’où viennent vos visiteurs</h2>
+          {overview.data ? (
+            <p>
+              <strong>{count.format(overview.data.visitors)}</strong> visiteurs · <strong>{count.format(overview.data.visits)}</strong> visites · durée moyenne <strong>{duration(overview.data.averageSeconds)}</strong> · <strong>{overview.data.bounceRate} %</strong> ne voient qu’une page
+            </p>
+          ) : <p />}
+          <Segmented label="Période" options={PERIODS} value={days} onChange={setDays} />
         </div>
-      </div>
-      {overview.data ? (
-        <div className={styles.grid}>
-          <Bars title="Pays" data={overview.data.countries} label={countryName} />
-          <Bars title="Provenance" data={overview.data.sources} />
-          <Bars title="Pages d’arrivée" data={overview.data.entryPages} label={pathLabel} />
-          <Bars title="Appareils" data={overview.data.devices} label={(name) => DEVICE_LABELS[name as keyof typeof DEVICE_LABELS] ?? name} />
-          {overview.data.campaigns.length ? <Bars title="Campagnes" data={overview.data.campaigns} /> : null}
-        </div>
-      ) : overview.error ? <p role="alert" className={styles.error}>{overview.error.message}</p> : <p className={styles.empty}>Chargement…</p>}
+        {overview.data ? <Journey data={overview.data} /> : overview.error ? <p role="alert" className={styles.error}>{overview.error.message}</p> : <p className={styles.empty}>Chargement…</p>}
+      </section>
     </div>
   );
 }

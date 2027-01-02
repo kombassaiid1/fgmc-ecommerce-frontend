@@ -6,12 +6,13 @@
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Globe, { type GlobeMethods } from "react-globe.gl";
-import { Eye, EyeOff, Maximize, Minus, Plus } from "lucide-react";
+import { Eye, EyeOff, Globe2, Maximize, Minus, Plus } from "lucide-react";
 import { MeshBasicMaterial } from "three";
 
 import type { Place, Visit } from "@/lib/api/analytics";
 import { place as placeName } from "./format";
 import styles from "./analytics.module.css";
+import { Select } from "./controls";
 
 /** Where the arcs end: the shop. « latitude,longitude », France by default. */
 const [SHOP_LAT, SHOP_LON] = (process.env.NEXT_PUBLIC_SHOP_COORDS ?? "46.6,2.4").split(",").map(Number);
@@ -228,9 +229,14 @@ export default function LiveGlobe({ visitors, places, focus }: { visitors: Visit
           <button type="button" aria-label="Dézoomer" title="Dézoomer" onClick={() => zoom(1.4)}><Minus aria-hidden="true" /></button>
           <button type="button" aria-label="Zoomer" title="Zoomer" onClick={() => zoom(0.7)}><Plus aria-hidden="true" /></button>
         </span>
-        <select value={region} aria-label="Région affichée" onChange={(event) => setRegion(event.target.value as Region)}>
-          {Object.entries(REGIONS).map(([value, item]) => <option key={value} value={value}>{item.label}</option>)}
-        </select>
+        <Select
+          up
+          label="Région affichée"
+          icon={<Globe2 aria-hidden="true" />}
+          value={region}
+          onChange={setRegion}
+          options={Object.entries(REGIONS).map(([value, item]) => ({ value: value as Region, label: item.label }))}
+        />
         <button type="button" aria-pressed={lines} aria-label="Afficher les trajets" title="Afficher les trajets" onClick={() => setLines(!lines)}>
           {lines ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
         </button>

@@ -5,6 +5,7 @@ import { Flame, Globe2, MonitorPlay } from "lucide-react";
 
 import { useAdminSession } from "@/components/admin/admin-session";
 import { pmFonts } from "../products/fonts";
+import { Segmented } from "./controls";
 import { HeatmapView } from "./heatmap-view";
 import { LiveView } from "./live-view";
 import { ReplayView } from "./replay-view";
@@ -26,14 +27,14 @@ export default function AnalyticsPage() {
     <div className={`${styles.page} ${pmFonts}`}>
       <header className={styles.head}>
         <h1>Analyses</h1>
-        <nav className={styles.tabs} aria-label="Vues">
-          {TABS.filter((item) => item.key !== "replays" || canReplay).map((item) => (
-            <button key={item.key} type="button" aria-current={tab === item.key ? "page" : undefined} onClick={() => setTab(item.key)}>
-              <item.icon aria-hidden="true" />
-              {item.label}
-            </button>
-          ))}
-        </nav>
+        <Segmented
+          navigation
+          label="Vues"
+          className={styles.tabs}
+          value={tab}
+          onChange={setTab}
+          options={TABS.filter((item) => item.key !== "replays" || canReplay).map((item) => ({ value: item.key, label: item.label, icon: <item.icon aria-hidden="true" /> }))}
+        />
       </header>
       {tab === "live" ? <LiveView canReplay={canReplay} onWatch={(id) => { setVisit(id); setTab("replays"); }} /> : null}
       {tab === "heatmap" ? <HeatmapView /> : null}

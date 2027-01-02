@@ -22,10 +22,14 @@ export function duration(seconds: number) {
   return minutes ? `${minutes} min ${String(value % 60).padStart(2, "0")}` : `${value} s`;
 }
 
+const PAGE_NAMES: Record<string, string> = {
+  "/": "Accueil", "/cart": "Panier", "/checkout": "Paiement", "/contact": "Contact", "/favoris": "Favoris", "/informations": "Aide & SAV",
+};
+
 export const pathLabel = (path: string) => {
   const clean = path.replace(/^\/fr(?=\/|$)/, "") || "/";
   try {
-    return clean === "/" ? "Accueil" : decodeURIComponent(clean);
+    return PAGE_NAMES[clean] ?? decodeURIComponent(clean);
   } catch {
     return clean;
   }
