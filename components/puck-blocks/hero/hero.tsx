@@ -597,7 +597,7 @@ export function CategoryPanel({
             type="button"
             onClick={() => setOpen((value) => !value)}
             aria-expanded={open}
-            className={cn("hidden min-h-[60px] w-full cursor-pointer items-center justify-between gap-1 px-4 pb-2 text-lg font-semibold text-white transition-colors hover:bg-black/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white lg:flex", mirrored ? "flex-row-reverse text-right" : "text-left")}
+            className={cn("hidden min-h-10 w-full cursor-pointer items-center justify-between gap-1 px-3 pb-1.5 text-sm font-semibold text-white transition-colors hover:bg-black/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white lg:flex", mirrored ? "flex-row-reverse text-right" : "text-left")}
           >
             {title}
             <ChevronDown

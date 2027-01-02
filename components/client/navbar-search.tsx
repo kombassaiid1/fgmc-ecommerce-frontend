@@ -132,7 +132,8 @@ function Skeleton() {
 
 type Panel = { left: number; width: number; maxHeight: number };
 
-export function NavbarSearch({ className }: { className?: string }) {
+/** `onNavigate`: called when the visitor leaves for a result. */
+export function NavbarSearch({ className, onNavigate }: { className?: string; onNavigate?: () => void }) {
   const router = useRouter();
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -235,6 +236,7 @@ export function NavbarSearch({ className }: { className?: string }) {
     setValue("");
     setPhoto(null);
     close();
+    onNavigate?.();
   };
 
   const accept = (text: string) => {

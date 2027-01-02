@@ -64,6 +64,7 @@ export const productShowcaseBlock: ComponentConfig<ProductShowcaseProps> = {
           type: "select",
           label: "Produits affichés",
           options: [
+            { label: "Les plus vendus", value: "bestsellers" },
             { label: "Les plus récents", value: "newest" },
             { label: "Une catégorie (ordre « Classer les produits »)", value: "category" },
             { label: "Produits en promotion", value: "offers" },

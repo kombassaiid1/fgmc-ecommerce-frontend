@@ -1,21 +1,21 @@
 "use client";
 
-import { useId, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useCallback, useId, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ImageIcon } from "lucide-react";
 
 import { ProductCard } from "@/components/product-card";
 import { getImageUrl } from "@/lib/api";
-import { featuredProductsQuery, offerCandidatesQuery } from "@/lib/api/featured-products";
+import { featuredProductsQuery, isBestSellersTab, offerCandidatesQuery } from "@/lib/api/featured-products";
 import { cn } from "@/lib/utils";
 
 import { getOffer, type OfferProduct } from "../daily-offers/offers";
 
 export type ShowcaseTab = {
   label: string;
-  /** "newest": latest products · "category": a category, in its « Classer les produits » order · "offers": products on promotion. */
-  source: "newest" | "category" | "offers";
+  /** "bestsellers": most sold · "newest": latest products · "category": a category, in its « Classer les produits » order · "offers": products on promotion. */
+  source: "newest" | "category" | "offers" | "bestsellers";
   categoryId: string;
 };
 
@@ -39,7 +39,7 @@ export const PRODUCT_SHOWCASE_DEFAULTS: ProductShowcaseProps = {
   bannerSide: "left",
   tabs: [
     { label: "Nouveautés", source: "newest", categoryId: "" },
-    { label: "Meilleures ventes", source: "category", categoryId: "" },
+    { label: "Meilleures ventes", source: "bestsellers", categoryId: "" },
     { label: "Meilleures offres", source: "offers", categoryId: "" },
   ],
   columns: 4,
@@ -71,10 +71,21 @@ export function ProductShowcase(props: Partial<ProductShowcaseProps> & { isEditi
   const tab = tabs[active];
   const count = columns * rows;
 
+  // The height of one product card, so that the picture can be as tall as the block's rows, even when a tab fills fewer.
+  const [cardHeight, setCardHeight] = useState(0);
+  const measureCard = useCallback((node: HTMLLIElement | null) => {
+    if (!node) return;
+    const observer = new ResizeObserver(() => setCardHeight(node.offsetHeight));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  // 61px of tabs above the products, then the rows and the 12px gaps between them.
+  const bannerHeight = cardHeight ? 61 + rows * cardHeight + (rows - 1) * 12 : 0;
+
   // Both requests are light and shared with the other blocks; the first tab's one is made by the server on the home page.
   const isOffers = tab.source === "offers";
   const cardsQuery = useQuery({
-    ...featuredProductsQuery(tab.source === "category" ? tab.categoryId : "", count),
+    ...featuredProductsQuery(tab.source === "category" ? tab.categoryId : "", count, undefined, isBestSellersTab(tab) ? "bestsellers" : undefined),
     enabled: !isOffers,
   });
   const offersQuery = useQuery({ ...offerCandidatesQuery(), enabled: isOffers });
@@ -98,21 +109,21 @@ export function ProductShowcase(props: Partial<ProductShowcaseProps> & { isEditi
 
   const banner = bannerImage ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={getImageUrl(bannerImage)} alt={bannerAlt} className="size-full object-cover" />
+    <img src={getImageUrl(bannerImage)} alt={bannerAlt} className="block h-auto w-full rounded-2xl object-contain lg:h-[var(--banner-height,44rem)] lg:w-auto lg:max-w-[31vw]" style={bannerHeight ? ({ "--banner-height": `${bannerHeight}px` } as CSSProperties) : undefined} />
   ) : null;
 
   return (
     <section className="px-4 py-8 sm:px-6" style={{ background: background || undefined, color: INK }}>
       <div
-        className={cn("mx-auto grid gap-5", (banner || isEditing) && (bannerSide === "right" ? "lg:grid-cols-[minmax(0,1fr)_31%]" : "lg:grid-cols-[31%_minmax(0,1fr)]"))}
+        className={cn("mx-auto grid gap-5", (banner || isEditing) && (bannerSide === "right" ? "lg:grid-cols-[minmax(0,1fr)_auto]" : "lg:grid-cols-[auto_minmax(0,1fr)]"))}
         style={{ maxWidth }}>
         {banner || isEditing ? (
-          // On large screens the picture takes the height of the product grid and never stretches it.
-          <div className={cn("relative mx-auto w-full max-w-md overflow-hidden rounded-2xl lg:max-w-none", bannerSide === "right" && "lg:order-2")}>
+          // The picture is never cropped: on large screens it is as tall as the product rows, and its column takes its width.
+          <div className={cn("relative mx-auto w-full max-w-md overflow-hidden rounded-2xl lg:w-auto lg:max-w-none lg:self-start", bannerSide === "right" && "lg:order-2")}>
             {banner ? (
-              <div className="lg:absolute lg:inset-0">
+              <div>
                 {bannerHref ? (
-                  <Link href={bannerHref} onClick={guard} aria-label={bannerAlt || "Voir l’offre"} className="block size-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px]">
+                  <Link href={bannerHref} onClick={guard} aria-label={bannerAlt || "Voir l’offre"} className="block focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px]">
                     {banner}
                   </Link>
                 ) : (
@@ -120,7 +131,7 @@ export function ProductShowcase(props: Partial<ProductShowcaseProps> & { isEditi
                 )}
               </div>
             ) : (
-              <div className="grid size-full min-h-64 place-items-center gap-2 rounded-2xl border-2 border-dashed p-6 text-center text-sm" style={{ borderColor: LINE, color: MUTED }}>
+              <div className="grid size-full min-h-64 place-items-center lg:w-72 gap-2 rounded-2xl border-2 border-dashed p-6 text-center text-sm" style={{ borderColor: LINE, color: MUTED }}>
                 <ImageIcon size={32} aria-hidden="true" />
                 Choisissez l’image publicitaire dans le panneau de droite.
               </div>
@@ -161,8 +172,8 @@ export function ProductShowcase(props: Partial<ProductShowcaseProps> & { isEditi
               </p>
             ) : (
               <ul className={cn("grid grid-cols-2 gap-3", COLUMN_CLASS[columns])}>
-                {products.map((product) => (
-                  <li key={product.id} className="flex">
+                {products.map((product, index) => (
+                  <li key={product.id} ref={index === 0 ? measureCard : undefined} className="flex">
                     <ProductCard product={product} variant="featured" style={{ accentColor }} isEditing={isEditing} onLinkClick={guard} />
                   </li>
                 ))}

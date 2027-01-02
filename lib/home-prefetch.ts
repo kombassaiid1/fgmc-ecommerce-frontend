@@ -3,7 +3,7 @@ import type { Data } from "@puckeditor/core";
 
 import type { Category } from "@/lib/api/categories";
 import { CATEGORY_MENU_QUERY_KEY, toCategoryMenu } from "@/lib/api/category-menu";
-import { featuredProductsQuery, offerCandidatesQuery } from "@/lib/api/featured-products";
+import { featuredProductsQuery, isBestSellersTab, offerCandidatesQuery } from "@/lib/api/featured-products";
 import { getBackendBaseUrl } from "@/lib/backend-url";
 
 /** A block saved without a maximum shows this many (FEATURED_PRODUCTS_DEFAULTS, which is a client module). */
@@ -37,7 +37,7 @@ export async function prefetchHomeBlocks(data: Data) {
   const queryClient = new QueryClient();
   const hasPanels = blocksOfType(data, "Hero").some((props) => props.showPanels !== false);
   const offers = () => queryClient.prefetchQuery(offerCandidatesQuery(TIMEOUT_MS));
-  const cards = (categoryId: string, count: number) => queryClient.prefetchQuery(featuredProductsQuery(categoryId, count, TIMEOUT_MS));
+  const cards = (categoryId: string, count: number, sort?: "bestsellers") => queryClient.prefetchQuery(featuredProductsQuery(categoryId, count, TIMEOUT_MS, sort));
 
   await Promise.all([
     hasPanels ? queryClient.prefetchQuery({ queryKey: CATEGORY_MENU_QUERY_KEY, queryFn: fetchCategoryMenu }) : null,
@@ -46,7 +46,7 @@ export async function prefetchHomeBlocks(data: Data) {
     ...blocksOfType(data, "ProductShowcase").map(({ tabs, columns = SHOWCASE_DEFAULTS.columns, rows = SHOWCASE_DEFAULTS.rows }) => {
       const first = tabs?.[0];
       if (first?.source === "offers") return offers();
-      return cards(first?.source === "category" ? (first.categoryId ?? "") : "", columns * rows);
+      return cards(first?.source === "category" ? (first.categoryId ?? "") : "", columns * rows, isBestSellersTab(first) ? "bestsellers" : undefined);
     }),
     ...blocksOfType(data, "FeaturedProducts")
       .filter((props) => props.source !== "recommendations")

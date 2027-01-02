@@ -64,12 +64,12 @@ function subscribeToScroll(onStoreChange: () => void) {
 }
 
 /**
- * The header shrinks once the page is scrolled, and shrinking makes the page ~28px shorter. With a single threshold,
+ * The header shrinks once the page is scrolled (the top bar folds away too), and shrinking makes the page ~64px shorter. With a single threshold,
  * a visitor stopped right at it saw the header flip back and forth (the shrink moved the scroll position across the
  * threshold, which expanded it, which moved it back). Two thresholds, further apart than that jump, end the flicker:
- * it shrinks past 60px and only expands again near the very top.
+ * it shrinks past 100px and only expands again near the very top.
  */
-const SHRINK_AT = 60;
+const SHRINK_AT = 100;
 const EXPAND_AT = 8;
 let headerShrunk = false;
 
@@ -202,7 +202,11 @@ export function TopNavBar() {
         <span className="flex-1 bg-[#D6202E]" />
       </div>
       {headerConfig.showUtilityBar ? <div
-        className="hidden h-9 bg-[#10295f] text-xs text-white lg:block"
+        className={cn(
+          "hidden overflow-hidden bg-[#10295f] text-xs text-white transition-[height,visibility] duration-200 motion-reduce:transition-none lg:block",
+          // Folds away on scroll; invisible also takes its links out of the Tab order.
+          isScrolled && headerConfig.sticky ? "invisible h-0" : "h-9",
+        )}
         style={{ backgroundColor: headerConfig.utilityColor, color: headerConfig.utilityTextColor }}>
         <div className="mx-auto flex h-full max-w-[1500px] items-center justify-end gap-6 px-4">
           <div className="flex shrink-0 items-center gap-5 font-medium">
@@ -225,7 +229,8 @@ export function TopNavBar() {
           isScrolled ? "py-2" : "py-3.5",
         )}>
         <HeaderLogo config={headerConfig} compact={isScrolled} />
-        <div className="order-3 flex min-w-0 basis-full items-stretch lg:order-none lg:flex-1 lg:basis-0">
+        {/* On phones the search is in the bottom bar. */}
+        <div className="order-3 hidden min-w-0 basis-full items-stretch md:flex lg:order-none lg:flex-1 lg:basis-0">
           {headerConfig.showSearch ? (
             <NavbarSearch className="min-w-0 flex-1" />
           ) : null}
@@ -240,11 +245,11 @@ export function TopNavBar() {
         className="hd-tape pt-2 text-white"
         style={{ "--header-text": "#ffffff", "--header-accent": "#ffffff" } as CSSProperties}
         aria-label="Navigation principale">
-        <div className="mx-auto flex min-h-[48px] max-w-[1500px] items-center justify-between gap-6 px-4">
+        <div className="mx-auto flex min-h-11 max-w-[1500px] items-center justify-between gap-6 px-4 lg:min-h-9">
           <div className="hidden min-w-0 items-center gap-8 lg:flex">
             <DesktopHeaderLinks links={headerConfig.links} categories={parentCategories} />
           </div>
-          <span className="hidden shrink-0 items-center gap-2 rounded-full border border-dashed border-white/40 bg-white/10 px-3.5 py-1 text-xs font-semibold lg:inline-flex"><Truck className="size-4" aria-hidden="true" />Livraison France &amp; Europe</span>
+          <span className="hidden shrink-0 items-center gap-2 rounded-full border border-dashed border-white/40 bg-white/10 px-3 py-px text-[11px] font-semibold lg:inline-flex"><Truck className="size-3.5" aria-hidden="true" />Livraison France &amp; Europe</span>
           <button
             type="button"
             className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold lg:hidden"
@@ -285,7 +290,7 @@ function TopNavBarSkeleton({ isScrolled }: { isScrolled: boolean }) {
         <SkeletonBar className="h-12 min-w-0 flex-1 rounded-md" />
         <SkeletonBar className="h-10 w-36 rounded-md" />
       </div>
-      <div className="flex min-h-[50px] items-center gap-8 bg-[#153675] px-8">
+      <div className="flex min-h-11 items-center gap-8 bg-[#153675] px-8">
         <SkeletonBar className="h-4 w-28 bg-white/30" />
         <SkeletonBar className="h-4 w-28 bg-white/30" />
         <SkeletonBar className="h-4 w-24 bg-white/30" />
@@ -466,7 +471,7 @@ function CategoriesDropdown({
       <Button
         type="button"
         variant="ghost"
-        className="flex items-center gap-1 text-[var(--header-text)] hover:bg-current/10"
+        className="flex h-7 items-center gap-1 text-[13px] text-[var(--header-text)] hover:bg-current/10"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-controls={menuId}
@@ -585,7 +590,7 @@ function NavLink({ href, children }: { href: string; children: ReactNode }) {
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "hd-link relative my-2.5 rounded-[7px] px-3.5 py-1.5 text-sm font-semibold tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-white",
+        "hd-link relative my-1 rounded-[7px] px-3 py-1 text-[13px] font-semibold tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-white",
         active ? "text-white" : "text-white/85 hover:text-white",
       )}>
       <span aria-hidden="true" className="hd-patch" />

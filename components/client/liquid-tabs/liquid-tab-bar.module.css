@@ -1,0 +1,108 @@
+.root,
+.overlay {
+  --glass-tint: rgb(255 255 255 / 0.58);
+  --glass-rim: rgb(255 255 255 / 0.95);
+  --glass-edge: rgb(15 31 69 / 0.14);
+  --glass-shadow: rgb(15 31 69 / 0.28);
+  --tab-ink: rgb(15 31 69 / 0.62);
+  --tab-ink-active: rgb(15 31 69);
+  --drop-tint: rgb(196 222 214 / 0.55);
+  --tab-badge: rgb(211 32 43);
+  --tab-badge-ink: rgb(255 255 255);
+  --sheet-tint: rgb(242 245 250 / 0.9);
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.shadow {
+  fill: none;
+  stroke: var(--glass-shadow);
+  stroke-width: 6;
+  filter: blur(9px);
+  translate: 0 6px;
+}
+
+.glass {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.22), transparent 55%), var(--glass-tint);
+  -webkit-backdrop-filter: blur(16px) saturate(1.8);
+  backdrop-filter: blur(16px) saturate(1.8);
+}
+
+/* Light caught inside the edge of the glass. */
+.glow {
+  fill: none;
+  stroke: var(--glass-rim);
+  stroke-width: 10;
+  filter: blur(4px);
+}
+
+.edge {
+  fill: none;
+  stroke: var(--glass-edge);
+  stroke-width: 1;
+}
+
+.tab {
+  color: var(--tab-ink);
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tab[aria-current="page"] {
+  color: var(--tab-ink-active);
+}
+
+/* A soft light behind the current tab, which turns into the tint of the drop while it is in the air. */
+.halo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 46px;
+  height: 46px;
+  translate: -50% -50%;
+  border-radius: 9999px;
+  background: radial-gradient(circle, var(--drop-tint) 35%, transparent 72%);
+  opacity: var(--lift, 0);
+}
+
+.tab[aria-current="page"] .halo {
+  opacity: max(var(--lift, 0), 0.75);
+}
+
+.badge {
+  background: var(--tab-badge);
+  color: var(--tab-badge-ink);
+}
+
+.sheet {
+  background: var(--sheet-tint);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+}
+
+.close {
+  color: var(--tab-ink-active);
+}
+
+/* The drop once it has left the bar, on its way to the top. */
+.drop {
+  color: var(--tab-ink-active);
+  background: linear-gradient(var(--drop-tint), var(--drop-tint)), var(--glass-tint);
+  box-shadow:
+    inset 0 0 8px var(--glass-rim),
+    0 0 0 1px var(--glass-edge),
+    0 8px 18px -6px var(--glass-shadow);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .root {
+    --glass-tint: rgb(255 255 255 / 0.96);
+  }
+}

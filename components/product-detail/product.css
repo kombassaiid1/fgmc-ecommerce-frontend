@@ -416,6 +416,11 @@ a.pd-brand.has-logo:hover { border-color: var(--pd-ink); }
   background: #fff; box-shadow: 0 -1px 0 var(--pd-line);
 }
 @media (min-width: 1024px) { .pd-bar { display: none; } }
+/* On phones it sits on top of the bottom navigation, and under the menu and the jumping drop of that bar. */
+@media (max-width: 767.98px) {
+  .pd-bar { bottom: calc(4.75rem + env(safe-area-inset-bottom)); z-index: 30; padding-bottom: 10px; box-shadow: 0 0 0 1px var(--pd-line); }
+  body:has(.pd-bar) [data-tab-spacer] { height: calc(9.5rem + env(safe-area-inset-bottom)); }
+}
 .pd-bar-price { min-width: 0; line-height: 1.1; }
 .pd-bar-price strong { display: block; font-family: var(--pd-display); font-size: 1.375rem; font-weight: 500; color: var(--pd-red); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pd-bar-price small { font-size: 0.75rem; color: var(--pd-muted); }

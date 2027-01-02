@@ -408,7 +408,7 @@ export default function CartPage() {
 
       {/* Phone: the total and the order button stay in reach. */}
       {hasItems ? (
-        <div className="fixed inset-x-0 bottom-0 z-40 flex flex-wrap items-center justify-between gap-4 bg-[var(--cart-ink)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-white shadow-[0_-8px_24px_rgba(15,31,69,0.25)] lg:hidden">
+        <div className="fixed inset-x-0 bottom-0 max-md:bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 flex flex-wrap items-center justify-between gap-4 bg-[var(--cart-ink)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-white shadow-[0_-8px_24px_rgba(15,31,69,0.25)] lg:hidden">
           <VacationReminder className="-mb-1 w-full" />
           <div>
             <p className="text-[11px] text-white/70">Total TTC hors livraison</p>
