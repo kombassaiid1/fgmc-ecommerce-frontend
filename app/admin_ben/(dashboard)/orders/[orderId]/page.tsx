@@ -6,10 +6,10 @@ import { useRouter } from "next/navigation";
 import { Banner, BlockStack, Button, Card, InlineGrid, Spinner, Text } from "./ui";
 import { useAdminSession } from "@/components/admin/admin-session";
 import { openClientAccount } from "@/lib/api/admin-clients";
-import { getInvoicePdfUrl, getAdminOrder, getDeliverySlipUrl, getOrderPreview, getProFormaUrl, updateOrderStatus, type OrderDetail, type OrderPreview } from "@/lib/api/orders";
+import { syncOrderToDolibarr, getInvoicePdfUrl, getAdminOrder, getDeliverySlipUrl, getOrderPreview, getProFormaUrl, updateOrderStatus, type OrderDetail, type OrderPreview } from "@/lib/api/orders";
 import { useOrderStates } from "@/lib/use-order-states";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowLeftRight, ArrowRight, ChevronDown, File, History, Printer, ReceiptText, RotateCcw, Truck } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, ArrowRight, ChevronDown, File, History, Printer, ReceiptText, RefreshCw, RotateCcw, Truck } from "lucide-react";
 import { GlsShippingCard } from "./gls-shipping-card";
 import { CarrierEdit } from "./carrier-edit";
 import { ColissimoShippingCard } from "./colissimo-shipping-card";
@@ -70,6 +70,9 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
   const [saving, setSaving] = useState(false);
   const [openingClientAccount, setOpeningClientAccount] = useState(false);
   const [nextStatus, setNextStatus] = useState("");
+  const [syncing, setSyncing] = useState(false);
+  // A failed sync can leave a half-made Dolibarr order: the button stays usable to finish it.
+  const [syncFailed, setSyncFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<"status" | "documents" | "carriers" | "returns">("status");
   const [refundOrderId, setRefundOrderId] = useState<string | null>(null);
@@ -151,6 +154,27 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
     }
   };
 
+  const syncToDolibarr = async () => {
+    if (!order || !canEditOrder || syncing) return;
+    setSyncing(true);
+    try {
+      await syncOrderToDolibarr(order.id);
+      setSyncFailed(false);
+      toast.success("Commande synchronisée avec Dolibarr.");
+    } catch (syncError) {
+      setSyncFailed(true);
+      toast.error(syncError instanceof Error ? syncError.message : "Synchronisation Dolibarr impossible.");
+    }
+    // Reloaded in both cases, without the page spinner: the order may now have its Dolibarr ID.
+    try {
+      setOrder(await getAdminOrder(orderId));
+    } catch {
+      toast.error("Rechargez la page pour voir l’état de la synchronisation.");
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   const currentPreview = preview?.id === orderId ? (preview.data ?? null) : null;
   const onNoteSaved = can("orders.edit") ? (privateNote: string | null) => {
     setOrder((current) => current?.id === orderId ? { ...current, privateNote } : current);
@@ -177,6 +201,7 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
     ? `${order.Client.Titre === "Mme" ? "Mme" : order.Client.Titre === "Autre" ? "" : "M"} ${order.Client.firstName} ${order.Client.lastName}`.trim()
     : order.guestName || "Client invité";
   const refunding = refundOrderId === orderId;
+  const synced = Boolean(order.dolibarrId) && !syncFailed;
   const refundContext = refunds?.orderId === orderId ? refunds.context : null;
   const orderRefunds = refundContext?.refunds ?? [];
   // The validated Dolibarr invoice, opened through the shop (it does not need a public link made in Dolibarr).
@@ -270,6 +295,16 @@ function AdminOrderDetail({ orderId }: { orderId: string }) {
             <ReceiptText aria-hidden="true" className="size-4" />
             Voir la facture
           </a>
+          <button
+            type="button"
+            disabled={!canEditOrder || syncing || synced}
+            aria-busy={syncing}
+            onClick={() => void syncToDolibarr()}
+            className={orderActionClass}
+          >
+            <RefreshCw aria-hidden="true" className={`size-4 ${syncing ? "animate-spin motion-reduce:animate-none" : ""}`} />
+            {syncing ? "Synchronisation…" : synced ? "Synchronisée avec Dolibarr" : "Synchroniser avec Dolibarr"}
+          </button>
           <button type="button" onClick={() => window.print()} className={orderActionClass}>
             <Printer aria-hidden="true" className="size-4" /> Imprimer la commande
           </button>

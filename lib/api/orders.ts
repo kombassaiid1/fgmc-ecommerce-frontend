@@ -354,6 +354,12 @@ export async function updateOrderStatus(id: string, etat: string): Promise<Order
   return data as OrderListItem;
 }
 
+export async function syncOrderToDolibarr(id: string): Promise<void> {
+  const response = await fetch(`/frontend-api/admin/dolibarr-integration/sync/orders/${encodeURIComponent(id)}`, { method: "POST", cache: "no-store" });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(Array.isArray(data.message) ? data.message.join(", ") : data.message || "Synchronisation Dolibarr impossible.");
+}
+
 export async function createClientAddress(
   token: string,
   payload: CreateAddressPayload,
