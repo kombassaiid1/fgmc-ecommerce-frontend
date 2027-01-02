@@ -74,6 +74,7 @@ export default function LiveGlobe({ visitors, places, focus }: { visitors: Visit
   const [countries, setCountries] = useState<object[]>([]);
   const [region, setRegion] = useState<Region>("world");
   const [lines, setLines] = useState(true);
+  const [hovered, setHovered] = useState(false);
   const still = useSyncExternalStore(watchMotion, reducedMotion, () => true);
   const [material] = useState(() => new MeshBasicMaterial({ color: "#f5f9ff" }));
 
@@ -126,11 +127,15 @@ export default function LiveGlobe({ visitors, places, focus }: { visitors: Visit
   useEffect(() => {
     if (!ready || !globe.current) return;
     const controls = globe.current.controls();
-    controls.autoRotate = !still && !focus && region === "world";
+    // The Earth holds still under the mouse, so that what is aimed at stays there.
+    controls.autoRotate = !still && !focus && !hovered && region === "world";
     controls.autoRotateSpeed = 0.35;
-    // The mouse wheel keeps scrolling the page: zooming is done with the two buttons.
-    controls.enableZoom = false;
-  }, [ready, still, focus, region]);
+    // Over the globe the mouse wheel zooms, within the same limits as the two buttons.
+    controls.enableZoom = true;
+    const radius = globe.current.getGlobeRadius();
+    controls.minDistance = radius * 1.35;
+    controls.maxDistance = radius * 5;
+  }, [ready, still, focus, region, hovered]);
 
   useEffect(() => {
     if (!ready) return;
@@ -153,7 +158,7 @@ export default function LiveGlobe({ visitors, places, focus }: { visitors: Visit
 
   return (
     <div ref={box} className={styles.globeArea} role="group" aria-label={`Globe terrestre : ${visitors.length} visiteurs en ligne. La liste à côté donne le détail.`}>
-      <div ref={frame} className={styles.globeFrame}>
+      <div ref={frame} className={styles.globeFrame} onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)}>
         {size.width > 0 && (
           <Globe
             ref={globe}
