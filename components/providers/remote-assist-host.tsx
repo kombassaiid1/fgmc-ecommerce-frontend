@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { MousePointer2 } from "lucide-react";
 import type { eventWithTime } from "@rrweb/types";
+import { setRemoteSharing } from "@/lib/analytics/recording-lock";
 
 import { ApiError, apiRequest } from "@/lib/api/http-client";
 import { getClientSession } from "@/lib/client-auth";
@@ -159,6 +160,7 @@ export function RemoteAssistHost() {
       const { record } = await import("rrweb");
       if (stopped) return;
       hover = createRemoteHover();
+      setRemoteSharing(true);
       const connect = async (offer: string) => {
         direct?.close();
         const answered = await answerDirect<{ commands: AssistCommand[] }>(offer, {
@@ -273,6 +275,7 @@ export function RemoteAssistHost() {
       document.removeEventListener("pointerover", ownPointer);
       direct?.close();
       stopRecording?.();
+      setRemoteSharing(false);
       hover?.dispose();
       releaseLock?.();
     };

@@ -92,6 +92,8 @@ export function setCartCarrier(name: string | undefined) {
 
 /** Call before emptying the cart of a placed order: it was bought, not abandoned. */
 export function markCartOrdered(orderId: string) {
+  // The live globe marks where the order came from.
+  window.dispatchEvent(new Event("fgmc:ordered"));
   const token = readToken(false);
   if (!token) return;
   try {

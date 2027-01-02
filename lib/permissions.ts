@@ -22,6 +22,7 @@ export const PERMISSION_MODULES: ReadonlyArray<PermissionModule> = [
 
 /** Longest matching prefix wins. */
 const ROUTE_PERMISSIONS: Array<[prefix: string, permission: string]> = [
+  ["/admin_ben/analytics", "dashboard.view"],
   ["/admin_ben/products", "products.view"],
   ["/admin_ben/orders", "orders.view"],
   ["/admin_ben/clients", "clients.view"],

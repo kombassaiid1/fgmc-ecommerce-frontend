@@ -15,6 +15,7 @@ import { ReactQueryProvider } from "@/components/providers/react-query-provider"
 import { ClientVisitTracker } from "@/components/providers/client-visit-tracker";
 import { RecoTracker } from "@/components/providers/reco-tracker";
 import { CartTracker } from "@/components/providers/cart-tracker";
+import { VisitAnalytics } from "@/components/providers/visit-analytics";
 import { RemoteAssistHost } from "@/components/providers/remote-assist-host";
 import { SiteFooter } from "@/components/footer/site-footer";
 import { SplashScreen } from "@/components/splash/splash-screen";
@@ -127,6 +128,8 @@ export default async function RootLayout({
             <CartTracker />
             <ClientVisitTracker />
             <RemoteAssistHost />
+            {/* The staff browsing the shop are not visitors. */}
+            {admin ? null : <VisitAnalytics />}
           </AgentThemeProvider>
         </ReactQueryProvider>
       </body>

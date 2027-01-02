@@ -13,7 +13,7 @@ import {
   TopBar,
 } from "@shopify/polaris";
 import {
-  Blocks, Clock, ExternalLink, Globe, LayoutDashboard, Mail, Package, Palette, Send, Settings, ShoppingBag, Star, Truck, User, UserCog,
+  Activity, Blocks, Clock, ExternalLink, Globe, LayoutDashboard, Mail, Package, Palette, Send, Settings, ShoppingBag, Star, Truck, User, UserCog,
 } from "lucide-react";
 import en from "@shopify/polaris/locales/en.json";
 
@@ -67,7 +67,9 @@ type NavItem = SidebarItem & { permission: string };
 // Every section of the back office, grouped by what one comes to do.
 const NAV_GROUPS: Array<{ title?: string; items: NavItem[] }> = [
   {
-    items: [{ label: "Tableau de bord", url: "/admin_ben", icon: LayoutDashboard, exact: true, permission: "dashboard.view" }],
+    items: [
+      { label: "Tableau de bord", url: "/admin_ben", icon: LayoutDashboard, exact: true, permission: "dashboard.view" },
+      { label: "Analyses", url: "/admin_ben/analytics", icon: Activity, permission: "dashboard.view" }],
   },
   {
     title: "Ventes",
@@ -247,6 +249,9 @@ export function AdminShell({ children, user, agentName }: AdminShellProps) {
           ) : pathname === "/admin_ben/products" || pathname === "/admin_ben/products/add_product" ? (
             // The product list and editor lay out their own panels, over the full width.
             <div className="p-4">{children}</div>
+          ) : pathname === "/admin_ben/analytics" ? (
+            // The globe and the heat maps take the whole width.
+            <div className="p-3">{children}</div>
           ) : pathname === "/admin_ben" ? (
             // The dashboard lays out its own panels, over the full width.
             <Page fullWidth>{children}</Page>
