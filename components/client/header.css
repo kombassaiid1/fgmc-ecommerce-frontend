@@ -2,17 +2,27 @@
 
 .hd-mat {
   background-color: #fff;
-  background-image:
-    linear-gradient(#e8edf6 1px, transparent 1px),
-    linear-gradient(90deg, #e8edf6 1px, transparent 1px);
-  background-size: 24px 24px;
-  background-position: -1px -1px;
+}
+
+/* The French flag on the top bar and the menu bar: blue under the menu, red under the right side. */
+.hd-flag,
+.hd-tape {
+  --hd-navy: #0f2350;
+  --hd-blue: #1d4fa8;
+  --hd-white: #ffffff;
+  --hd-red: #d81e34;
+  --hd-red-deep: #c8102e;
+  background: linear-gradient(90deg, var(--hd-navy) 0%, var(--hd-navy) 14%, var(--hd-blue) 22%, var(--hd-white) 32%, var(--hd-white) 60%, var(--hd-red) 67%, var(--hd-red-deep) 100%);
+}
+
+@media (max-width: 960px) {
+  .hd-flag,
+  .hd-tape { background: linear-gradient(90deg, var(--hd-navy) 0%, var(--hd-navy) 22%, var(--hd-blue) 29%, var(--hd-white) 38%, var(--hd-white) 68%, var(--hd-red) 77%, var(--hd-red-deep) 100%); }
 }
 
 /* The navigation bar is a measuring tape: ticks every 8px, a longer one every 40px. */
 .hd-tape {
   position: relative;
-  background-color: #153675;
 }
 
 .hd-tape::before {
@@ -22,10 +32,15 @@
   height: 9px;
   pointer-events: none;
   background-image:
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.5) 0 1px, transparent 1px 8px),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.9) 0 1px, transparent 1px 40px);
+    repeating-linear-gradient(90deg, rgba(130, 145, 180, 0.55) 0 1px, transparent 1px 8px),
+    repeating-linear-gradient(90deg, rgba(130, 145, 180, 0.95) 0 1px, transparent 1px 40px);
   background-size: 100% 4px, 100% 9px;
   background-repeat: no-repeat;
+}
+
+/* On computers the menu bar is plain, without the ruler marks. */
+@media (min-width: 1024px) {
+  .hd-tape::before { display: none; }
 }
 
 .hd-tape::after {
@@ -49,14 +64,14 @@
 .hd-thread-line {
   height: 3px;
   width: calc(var(--p, 0) * 100%);
-  background: repeating-linear-gradient(90deg, #ff4d57 0 8px, transparent 8px 12px);
+  background: repeating-linear-gradient(90deg, #ffd23f 0 8px, transparent 8px 12px);
 }
 
 .hd-needle {
   position: absolute;
   bottom: -7px;
   left: calc(var(--p, 0) * (100% - 22px));
-  color: #ff4d57;
+  color: #ffd23f;
   filter: drop-shadow(0 1px 1px rgba(11, 31, 77, 0.35));
   opacity: calc(var(--p, 0) * 40);
 }

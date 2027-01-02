@@ -196,18 +196,18 @@ export function TopNavBar() {
         isScrolled && "shadow-lg",
       )}
       style={headerVars}>
-      <div className="flex h-[3px]" aria-hidden="true">
+      <div className={cn("flex h-[3px]", headerConfig.showUtilityBar && "lg:hidden")} aria-hidden="true">
         <span className="flex-1 bg-[#0A224F]" />
         <span className="flex-1 bg-[#FFFFFF]" />
         <span className="flex-1 bg-[#D6202E]" />
       </div>
       {headerConfig.showUtilityBar ? <div
         className={cn(
-          "hidden overflow-hidden bg-[#10295f] text-xs text-white transition-[height,visibility] duration-200 motion-reduce:transition-none lg:block",
+          "hd-flag hidden overflow-hidden text-xs text-white transition-[height,visibility] duration-200 motion-reduce:transition-none lg:block",
           // Folds away on scroll; invisible also takes its links out of the Tab order.
           isScrolled && headerConfig.sticky ? "invisible h-0" : "h-9",
         )}
-        style={{ backgroundColor: headerConfig.utilityColor, color: headerConfig.utilityTextColor }}>
+        style={{ color: headerConfig.utilityTextColor }}>
         <div className="mx-auto flex h-full max-w-[1500px] items-center justify-end gap-6 px-4">
           <div className="flex shrink-0 items-center gap-5 font-medium">
             <Link href={telHref(headerConfig.phoneNumber)} className="inline-flex items-center gap-1.5 transition-opacity hover:opacity-80">
@@ -242,7 +242,7 @@ export function TopNavBar() {
       </div>
 
       <nav
-        className="hd-tape pt-2 text-white"
+        className="hd-tape pt-2 text-white lg:py-1"
         style={{ "--header-text": "#ffffff", "--header-accent": "#ffffff" } as CSSProperties}
         aria-label="Navigation principale">
         <div className="mx-auto flex min-h-11 max-w-[1500px] items-center justify-between gap-6 px-4 lg:min-h-9">
@@ -278,19 +278,19 @@ export function TopNavBar() {
 
 function TopNavBarSkeleton({ isScrolled }: { isScrolled: boolean }) {
   return (
-    <header className={cn("sticky top-[var(--admin-bar-height,0px)] z-[9999] bg-white", isScrolled && "shadow-lg")} aria-busy="true" aria-label="Header loading">
+    <header className={cn("hd-mat sticky top-[var(--admin-bar-height,0px)] z-[9999]", isScrolled && "shadow-lg")} aria-busy="true" aria-label="Header loading">
       <div className="flex h-[3px]" aria-hidden="true">
         <span className="flex-1 bg-[#0A224F]" />
         <span className="flex-1 bg-[#FFFFFF]" />
         <span className="flex-1 bg-[#D6202E]" />
       </div>
-      <div className="hidden h-9 bg-[#10295f] lg:block" />
+      <div className="hd-flag hidden h-9 lg:block" />
       <div className="mx-auto flex min-h-[96px] max-w-[1500px] items-center gap-6 px-4 py-3">
         <SkeletonBar className="h-12 w-56 rounded-md" />
         <SkeletonBar className="h-12 min-w-0 flex-1 rounded-md" />
         <SkeletonBar className="h-10 w-36 rounded-md" />
       </div>
-      <div className="flex min-h-11 items-center gap-8 bg-[#153675] px-8">
+      <div className="hd-flag flex min-h-11 items-center gap-8 px-8">
         <SkeletonBar className="h-4 w-28 bg-white/30" />
         <SkeletonBar className="h-4 w-28 bg-white/30" />
         <SkeletonBar className="h-4 w-24 bg-white/30" />
